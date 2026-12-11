@@ -1,20 +1,19 @@
-import type { ComponentType, SVGProps } from 'react'
-import { CalendarIcon, GoalsIcon, HabitsIcon, MoreIcon, TodayIcon } from '@/client/components/ui/icons'
+import { Calendar, CircleCheck, Ellipsis, Repeat, Target, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: '/today' | '/calendar' | '/habits' | '/goals' | '/more'
   label: string
-  icon: ComponentType<SVGProps<SVGSVGElement>>
+  icon: LucideIcon
   /** Dodatkowe prefiksy ścieżek, przy których pozycja jest aktywna. */
   alsoActiveFor?: string[]
 }
 
 export const navItems: NavItem[] = [
-  { to: '/today', label: 'Dziś', icon: TodayIcon },
-  { to: '/calendar', label: 'Kalendarz', icon: CalendarIcon },
-  { to: '/habits', label: 'Nawyki', icon: HabitsIcon },
-  { to: '/goals', label: 'Cele', icon: GoalsIcon },
-  { to: '/more', label: 'Więcej', icon: MoreIcon, alsoActiveFor: ['/review', '/stats', '/journal', '/projects', '/settings'] },
+  { to: '/today', label: 'Dziś', icon: CircleCheck },
+  { to: '/calendar', label: 'Kalendarz', icon: Calendar },
+  { to: '/habits', label: 'Nawyki', icon: Repeat },
+  { to: '/goals', label: 'Cele', icon: Target },
+  { to: '/more', label: 'Więcej', icon: Ellipsis, alsoActiveFor: ['/review', '/stats', '/journal', '/projects', '/settings'] },
 ]
 
 export interface MoreLink {

@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { createRootRouteWithContext, Link, Outlet } from '@tanstack/react-router'
-import { ToastViewport } from '@/client/components/ui/Toast'
+import { Toaster } from '@/client/components/organisms/Toaster'
 
 export interface RouterContext {
   queryClient: QueryClient
@@ -10,7 +10,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: () => (
     <>
       <Outlet />
-      <ToastViewport />
+      <Toaster />
     </>
   ),
   notFoundComponent: () => (

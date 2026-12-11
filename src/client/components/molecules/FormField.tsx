@@ -1,6 +1,9 @@
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
+import { Input } from '@/client/components/atoms/Input'
+import { Label } from '@/client/components/atoms/Label'
+import { cn } from '@/client/lib/utils'
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface FormFieldProps extends Omit<ComponentProps<'input'>, 'children'> {
   label: string
   error?: string
   hint?: string
@@ -8,10 +11,8 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   trailing?: ReactNode
 }
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, error, hint, trailing, id, className = '', ...rest },
-  ref,
-) {
+/** Label + Input + podpowiedź + błąd, połączone przez aria-describedby. */
+export function FormField({ label, error, hint, trailing, id, className, ...rest }: FormFieldProps) {
   const autoId = useId()
   const inputId = id ?? autoId
   const hintId = `${inputId}-hint`
@@ -19,32 +20,27 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-sm font-medium text-text">
-        {label}
-      </label>
+      <Label htmlFor={inputId}>{label}</Label>
       <div className="relative">
-        <input
-          ref={ref}
+        <Input
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`min-h-[52px] w-full rounded-ctl border bg-surface px-3.5 text-base text-text placeholder:text-text-muted ${
-            error ? 'border-warning' : 'border-border'
-          } ${trailing ? 'pr-24' : ''} ${className}`}
+          className={cn(trailing && 'pr-24', className)}
           {...rest}
         />
         {trailing ? <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div> : null}
       </div>
       {error ? (
-        <p id={errorId} role="alert" className="text-sm text-warning">
+        <p id={errorId} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       ) : null}
       {hint ? (
-        <p id={hintId} className="text-sm text-text-muted">
+        <p id={hintId} className="text-sm text-muted-foreground">
           {hint}
         </p>
       ) : null}
     </div>
   )
-})
+}

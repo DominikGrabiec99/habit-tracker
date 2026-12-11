@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
-import { Button } from '@/client/components/ui/Button'
-import { PasswordInput } from '@/client/components/ui/PasswordInput'
+import { Button } from '@/client/components/atoms/Button'
+import { PasswordInput } from '@/client/components/molecules/PasswordInput'
 import { isApiError } from '@/client/lib/api'
 import { safeRedirect } from '@/client/lib/redirect'
 import { loginFormSchema } from '@/shared/schemas/auth'
@@ -59,10 +59,10 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
     <div className="flex flex-col gap-4">
       {showPasskey ? (
         <>
-          <Button size="lg" fullWidth onClick={onPasskey} loading={passkeyLogin.isPending} loadingText="Logowanie…" disabled={busy}>
+          <Button size="lg" className="w-full" onClick={onPasskey} loading={passkeyLogin.isPending} loadingText="Logowanie…" disabled={busy}>
             Zaloguj kluczem dostępu
           </Button>
-          <p className="text-center text-sm text-text-muted">lub hasłem</p>
+          <p className="text-center text-sm text-muted-foreground">lub hasłem</p>
         </>
       ) : null}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
@@ -78,20 +78,20 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
           error={fieldError}
         />
         {info ? (
-          <p role="status" className="rounded-ctl bg-accent-light px-3.5 py-3 text-[15px] text-accent-dark">
+          <p role="status" className="rounded-ctl bg-secondary px-3.5 py-3 text-[15px] text-secondary-foreground">
             {info}
           </p>
         ) : null}
         {formError ? (
-          <p role="alert" className="rounded-ctl bg-warning-bg px-3.5 py-3 text-[15px] text-warning">
+          <p role="alert" className="rounded-ctl bg-warning-bg px-3.5 py-3 text-[15px] text-destructive">
             {formError}
           </p>
         ) : null}
         <Button
           type="submit"
           size="lg"
-          fullWidth
-          variant={showPasskey ? 'secondary' : 'primary'}
+          className="w-full"
+          variant={showPasskey ? 'outline' : 'default'}
           loading={passwordLogin.isPending}
           loadingText="Logowanie…"
           disabled={busy}

@@ -15,9 +15,9 @@ export function AuthLayout({
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-5 py-10">
       {top}
       <header>
-        <p className="font-display text-sm font-semibold uppercase tracking-wide text-accent">Habit Tracker</p>
+        <p className="font-display text-sm font-semibold uppercase tracking-wide text-primary">Habit Tracker</p>
         <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">{title}</h1>
-        <p className="mt-2 text-[15px] text-text-muted">{subtitle}</p>
+        <p className="mt-2 text-[15px] text-muted-foreground">{subtitle}</p>
       </header>
       {children}
     </main>

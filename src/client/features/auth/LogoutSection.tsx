@@ -1,7 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Button } from '@/client/components/ui/Button'
+import { Button } from '@/client/components/atoms/Button'
+import { Card, CardTitle } from '@/client/components/molecules/Card'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/client/components/organisms/AlertDialog'
 import { isApiError } from '@/client/lib/api'
 import { useLogoutMutation } from './hooks'
 
@@ -9,7 +20,7 @@ export function LogoutSection() {
   const router = useRouter()
   const qc = useQueryClient()
   const logout = useLogoutMutation()
-  const [confirming, setConfirming] = useState(false)
+  const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const confirm = () => {
@@ -24,32 +35,49 @@ export function LogoutSection() {
   }
 
   return (
-    <section aria-labelledby="logout-heading" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-      <h2 id="logout-heading" className="font-display text-lg font-semibold">
-        Sesja
-      </h2>
-      {confirming ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-[15px]">Na pewno chcesz się wylogować z tego urządzenia?</p>
-          {error ? (
-            <p role="alert" className="text-[15px] text-warning">
-              {error}
-            </p>
-          ) : null}
-          <div className="flex gap-3">
-            <Button variant="danger" onClick={confirm} loading={logout.isPending} loadingText="Wylogowywanie…">
-              Wyloguj
-            </Button>
-            <Button variant="secondary" onClick={() => setConfirming(false)} disabled={logout.isPending}>
-              Anuluj
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button variant="secondary" onClick={() => setConfirming(true)}>
-          Wyloguj
-        </Button>
-      )}
-    </section>
+    <Card asChild>
+      <section aria-labelledby="logout-heading">
+        <CardTitle id="logout-heading">Sesja</CardTitle>
+        <AlertDialog
+          open={open}
+          onOpenChange={(next) => {
+            // Nie zamykamy okna w trakcie wylogowywania.
+            if (logout.isPending) return
+            setOpen(next)
+            if (next) setError(null)
+          }}
+        >
+          <AlertDialogTrigger asChild>
+            <Button variant="outline">Wyloguj</Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Wylogować się?</AlertDialogTitle>
+              <AlertDialogDescription>Na pewno chcesz się wylogować z tego urządzenia?</AlertDialogDescription>
+            </AlertDialogHeader>
+            {error ? (
+              <p role="alert" className="text-[15px] text-destructive">
+                {error}
+              </p>
+            ) : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={logout.isPending}>Anuluj</AlertDialogCancel>
+              <Button
+                variant="destructive"
+                loading={logout.isPending}
+                loadingText="Wylogowywanie…"
+                onClick={(e) => {
+                  // Okno zostaje otwarte na czas żądania i ewentualny błąd.
+                  e.preventDefault()
+                  confirm()
+                }}
+              >
+                Wyloguj
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </section>
+    </Card>
   )
 }

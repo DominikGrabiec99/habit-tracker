@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { EmptyState } from '@/client/components/ui/EmptyState'
-import { ScreenHeader } from '@/client/components/ui/ScreenHeader'
+import { EmptyState } from '@/client/components/organisms/EmptyState'
+import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 import { formatDayLongPl, todayInWarsaw } from '@/client/lib/date'
 
 export const Route = createFileRoute('/_app/today')({

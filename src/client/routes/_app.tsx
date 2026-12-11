@@ -1,8 +1,8 @@
 import { createFileRoute, Outlet, redirect, useRouter } from '@tanstack/react-router'
-import { BottomNav } from '@/client/components/ui/BottomNav'
-import { ErrorState } from '@/client/components/ui/ErrorState'
-import { FullScreenLoader } from '@/client/components/ui/FullScreenLoader'
+import { ErrorState } from '@/client/components/organisms/ErrorState'
+import { FullScreenLoader } from '@/client/components/organisms/FullScreenLoader'
 import { meQueryOptions, setupStatusQueryOptions } from '@/client/features/auth/queries'
+import { AppBottomNav } from '@/client/features/navigation/AppBottomNav'
 import { isApiError } from '@/client/lib/api'
 
 export const Route = createFileRoute('/_app')({
@@ -30,7 +30,7 @@ function AppLayout() {
       <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
         <Outlet />
       </main>
-      <BottomNav />
+      <AppBottomNav />
     </>
   )
 }

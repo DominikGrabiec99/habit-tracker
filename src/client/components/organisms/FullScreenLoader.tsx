@@ -1,4 +1,4 @@
-import { Skeleton } from './Skeleton'
+import { Skeleton } from '@/client/components/atoms/Skeleton'
 
 export function FullScreenLoader() {
   return (

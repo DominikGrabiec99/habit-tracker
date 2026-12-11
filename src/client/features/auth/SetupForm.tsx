@@ -1,10 +1,11 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
-import { FaceIdIcon } from '@/client/components/ui/icons'
-import { Button } from '@/client/components/ui/Button'
-import { Input } from '@/client/components/ui/Input'
-import { PasswordInput } from '@/client/components/ui/PasswordInput'
-import { toast } from '@/client/components/ui/toastStore'
+import { ScanFace } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/client/components/atoms/Button'
+import { Icon } from '@/client/components/atoms/Icon'
+import { FormField } from '@/client/components/molecules/FormField'
+import { PasswordInput } from '@/client/components/molecules/PasswordInput'
 import { isApiError } from '@/client/lib/api'
 import { setupFormSchema } from '@/shared/schemas/auth'
 import { fieldErrors } from './forms'
@@ -62,7 +63,7 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-      <Input
+      <FormField
         label="Kod konfiguracji"
         name="setupCode"
         type="text"
@@ -95,22 +96,22 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
         error={errors.passwordConfirm}
       />
       {formError ? (
-        <p role="alert" className="rounded-ctl bg-warning-bg px-3.5 py-3 text-[15px] text-warning">
+        <p role="alert" className="rounded-ctl bg-warning-bg px-3.5 py-3 text-[15px] text-destructive">
           {formError}
         </p>
       ) : null}
-      <div className="flex items-start gap-3 rounded-2xl bg-surface p-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-ctl bg-accent-light text-accent">
-          <FaceIdIcon />
+      <div className="flex items-start gap-3 rounded-2xl bg-card p-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-ctl bg-secondary text-primary">
+          <Icon icon={ScanFace} />
         </span>
         <div>
           <p className="text-[15px] font-semibold">Krok 2: Face ID</p>
-          <p className="mt-1 text-[13px] text-text-muted">
+          <p className="mt-1 text-[13px] text-muted-foreground">
             Po zapisaniu hasła telefon poprosi o Face ID lub odcisk palca. Potem logujesz się bez wpisywania hasła.
           </p>
         </div>
       </div>
-      <Button type="submit" size="lg" fullWidth loading={mutation.isPending} loadingText="Tworzenie konta…">
+      <Button type="submit" size="lg" className="w-full" loading={mutation.isPending} loadingText="Tworzenie konta…">
         Utwórz konto
       </Button>
     </form>

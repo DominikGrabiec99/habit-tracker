@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Card } from '@/client/components/molecules/Card'
 
 export function EmptyState({
   title,
@@ -12,15 +13,15 @@ export function EmptyState({
   icon?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-card border border-line bg-surface px-6 py-10 text-center">
+    <Card className="items-center gap-3 px-6 py-10 text-center">
       {icon ? (
-        <div aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-accent-light text-accent">
+        <div aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-secondary text-primary">
           {icon}
         </div>
       ) : null}
       <h2 className="font-display text-lg font-semibold">{title}</h2>
-      <p className="max-w-xs text-[15px] text-text-muted">{description}</p>
+      <p className="max-w-xs text-[15px] text-muted-foreground">{description}</p>
       {action}
-    </div>
+    </Card>
   )
 }

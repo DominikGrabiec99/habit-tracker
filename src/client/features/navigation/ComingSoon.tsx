@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { EmptyState } from '@/client/components/ui/EmptyState'
-import { ScreenHeader } from '@/client/components/ui/ScreenHeader'
+import { EmptyState } from '@/client/components/organisms/EmptyState'
+import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 
 /** Pusty ekran-szkielet dla modułów z kolejnych etapów. */
 export function ComingSoon({ title, description, backToMore }: { title: string; description: string; backToMore?: boolean }) {

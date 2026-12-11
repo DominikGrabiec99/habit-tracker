@@ -4,6 +4,20 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+// Zasada zależności warstw komponentów (Atomic Design) — zob. CLAUDE.md, „Komponenty UI i ikony”.
+function layerRules() {
+  const featuresAndRoutes = ['**/features/**', '**/routes/**']
+  const layers = [
+    { dir: 'atoms', forbidden: ['**/molecules/**', '**/organisms/**', ...featuresAndRoutes], msg: 'atoms mogą importować tylko lib/ i inne atoms' },
+    { dir: 'molecules', forbidden: ['**/organisms/**', ...featuresAndRoutes], msg: 'molecules mogą importować tylko atoms' },
+    { dir: 'organisms', forbidden: featuresAndRoutes, msg: 'organisms mogą importować atoms i molecules, ale nie features/routes' },
+  ]
+  return layers.map(({ dir, forbidden, msg }) => ({
+    files: [`src/client/components/${dir}/**/*.{ts,tsx}`],
+    rules: { 'no-restricted-imports': ['error', { patterns: [{ group: forbidden, message: msg }] }] },
+  }))
+}
+
 export default tseslint.config(
   {
     ignores: ['dist', '.wrangler', 'node_modules', 'src/client/routeTree.gen.ts', 'drizzle/meta', 'playwright-report', 'test-results'],
@@ -30,6 +44,7 @@ export default tseslint.config(
     files: ['src/client/routes/**/*.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
+  ...layerRules(),
   {
     files: ['scripts/**/*.mjs', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
