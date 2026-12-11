@@ -12,10 +12,17 @@
       "Bash(npx playwright test:*)",
       "Bash(git status)",
       "Bash(git diff:*)",
-      "Bash(git log:*)"
+      "Bash(git log:*)",
+      "Bash(git push -u origin stage-*:*)",
+      "Bash(git push origin stage-*:*)",
+      "Bash(git push -u origin feat/*:*)",
+      "Bash(git push origin feat/*:*)"
     ],
     "deny": [
-      "Bash(git push:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push -u origin main:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
       "Bash(npx wrangler deploy:*)",
       "Bash(wrangler deploy:*)",
       "Bash(npm run deploy:*)",
