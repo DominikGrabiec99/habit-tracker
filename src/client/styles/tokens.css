@@ -12,6 +12,10 @@
   --color-info: #3b7fb5;
   --color-warning: #b54708;
   --color-warning-bg: #fdebd9;
+  --color-heat-empty: #eceae4;
+  --color-heat-partial: #b9d4c3;
+  --color-freeze: #a9c7e0;
+  --color-dot-outline: #8c8f93;
 
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;

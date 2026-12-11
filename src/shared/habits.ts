@@ -1,0 +1,87 @@
+import { addDays, dayNumber, startOfWeek } from './date'
+
+export const HABIT_ICONS = [
+  'check',
+  'dumbbell',
+  'footprints',
+  'droplet',
+  'glass-water',
+  'apple',
+  'salad',
+  'book-open',
+  'brain',
+  'moon',
+  'bed-double',
+  'sun',
+  'pill',
+  'leaf',
+  'sprout',
+  'pen-line',
+  'languages',
+  'code-xml',
+  'heart',
+  'cigarette-off',
+] as const
+export type HabitIconKey = (typeof HABIT_ICONS)[number]
+
+export const HABIT_COLORS = ['green', 'blue', 'teal', 'purple', 'pink', 'red', 'orange', 'graphite'] as const
+export type HabitColorKey = (typeof HABIT_COLORS)[number]
+
+export const HEATMAP_WEEKS = 12
+export const HEATMAP_DAYS = HEATMAP_WEEKS * 7
+/** Ile dni wstecz (od dziś) można zapisać/poprawić wpis. */
+export const LOG_BACKFILL_DAYS = 7
+/** Okno liczenia serii na liście i na ekranie Dziś (szczegół liczy bez okna); dłuższe serie → `currentStreakCapped`. */
+export const STREAK_WINDOW_DAYS = 120
+export const MAX_ACTIVE_HABITS = 50
+export const ALL_DAYS_MASK = 127
+
+export type LogStatus = 'done' | 'partial' | 'skipped' | 'freeze'
+
+export function daysToMask(days: readonly number[]): number {
+  let mask = 0
+  for (const d of days) mask |= 1 << d
+  return mask
+}
+
+export function maskToDays(mask: number): number[] {
+  const days: number[] = []
+  for (let i = 0; i < 7; i++) if ((mask >> i) & 1) days.push(i)
+  return days
+}
+
+export function popcount7(mask: number): number {
+  let n = 0
+  for (let i = 0; i < 7; i++) n += (mask >> i) & 1
+  return n
+}
+
+/** Czy `day` (YYYY-MM-DD) jest dniem należnym dla maski dni. */
+export function isDueOn(day: string, mask: number): boolean {
+  return ((mask >> (((dayNumber(day) % 7) + 7) % 7)) & 1) === 1
+}
+
+/** Liczba dni należnych (wg maski) o numerze <= `d` — odpowiednik SQL `ord(d, m)`. */
+export function dueOrdinal(d: number, mask: number): number {
+  const weeks = Math.floor(d / 7)
+  const dow = ((d % 7) + 7) % 7
+  return weeks * popcount7(mask) + popcount7(mask & ((2 << dow) - 1))
+}
+
+/** Liczba dni należnych w przedziale [from, to] (YYYY-MM-DD, włącznie). */
+export function countDueDays(from: string, to: string, mask: number): number {
+  const a = dayNumber(from)
+  const b = dayNumber(to)
+  if (b < a) return 0
+  return dueOrdinal(b, mask) - dueOrdinal(a - 1, mask)
+}
+
+/** round do 3 miejsc — kroki ilościowe typu 0,1 nie mogą się rozjeżdżać (0.1 + 0.2). */
+export function round3(value: number): number {
+  return Math.round(value * 1000) / 1000
+}
+
+/** Pierwszy dzień (poniedziałek) okna heatmapy/%: 12 tygodni kończących się na bieżącym. */
+export function heatmapFrom(today: string): string {
+  return addDays(startOfWeek(today), -(HEATMAP_DAYS - 7))
+}

@@ -1,0 +1,26 @@
+import { z } from 'zod'
+import { scheduleSchema } from './habits'
+
+export const todayHabitSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  icon: z.string(),
+  color: z.string(),
+  type: z.enum(['bool', 'quantity']),
+  target: z.number().nullable(),
+  unit: z.string().nullable(),
+  step: z.number().nullable(),
+  schedule: scheduleSchema,
+  log: z.object({ status: z.enum(['done', 'partial', 'skipped', 'freeze']), value: z.number() }).nullable(),
+  streakBefore: z.number().int(),
+  streakCapped: z.boolean(),
+  weekDone: z.number().int(),
+})
+export type TodayHabit = z.infer<typeof todayHabitSchema>
+
+/** `z.object` usuwa nieznane klucze — pola dodane w kolejnych etapach (tasks, plan, journal) nie łamią klienta. */
+export const todayResponseSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  habits: z.object({ items: z.array(todayHabitSchema) }),
+})
+export type TodayResponse = z.infer<typeof todayResponseSchema>

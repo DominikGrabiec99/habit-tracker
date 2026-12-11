@@ -39,6 +39,8 @@ export async function resetDb(): Promise<void> {
     env.DB.prepare('DELETE FROM passkeys'),
     env.DB.prepare('DELETE FROM auth_challenges'),
     env.DB.prepare('DELETE FROM throttle'),
+    env.DB.prepare('DELETE FROM habit_logs'),
+    env.DB.prepare('DELETE FROM habits'),
   ])
 }
 
@@ -55,4 +57,55 @@ export async function setupAccount(password = TEST_PASSWORD): Promise<string> {
   const cookie = sessionCookieFrom(res)
   if (res.status !== 201 || !cookie) throw new Error(`setup failed: ${res.status}`)
   return cookie
+}
+
+export const BOOL_HABIT = {
+  type: 'bool',
+  name: 'Czytanie',
+  icon: 'book-open',
+  color: 'green',
+  schedule: { type: 'daily' },
+} as const
+
+export const WATER_HABIT = {
+  type: 'quantity',
+  name: 'Woda',
+  icon: 'droplet',
+  color: 'blue',
+  schedule: { type: 'daily' },
+  target: 2000,
+  unit: 'ml',
+  step: 250,
+} as const
+
+export interface CreatedHabit {
+  id: number
+  name: string
+  type: 'bool' | 'quantity'
+  startDate: string
+  sort: number
+  [key: string]: unknown
+}
+
+/** Tworzy nawyk przez API (domyślnie tak/nie, codziennie). */
+export async function createHabit(cookie: string, overrides: Record<string, unknown> = {}): Promise<CreatedHabit> {
+  const res = await call('/api/habits', { cookie, body: { ...BOOL_HABIT, ...overrides } })
+  if (res.status !== 201) throw new Error(`createHabit failed: ${res.status} ${await res.text()}`)
+  return ((await res.json()) as { habit: CreatedHabit }).habit
+}
+
+export function putLog(cookie: string, habitId: number, date: string, body: unknown): Promise<Response> {
+  return call(`/api/habits/${habitId}/logs/${date}`, { method: 'PUT', cookie, body })
+}
+
+/** Ustawia `start_date` bezpośrednio w bazie (do testów historii dłuższej niż okno zapisu). */
+export async function setStartDate(habitId: number, startDate: string): Promise<void> {
+  await env.DB.prepare('UPDATE habits SET start_date = ? WHERE id = ?').bind(startDate, habitId).run()
+}
+
+/** Wstawia log bezpośrednio do bazy (pomija okno 7 dni). */
+export async function seedLog(habitId: number, date: string, status: string, value = status === 'done' ? 1 : 0): Promise<void> {
+  await env.DB.prepare('INSERT OR REPLACE INTO habit_logs (habit_id, date, value, status, updated_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(habitId, date, value, status, '2026-01-01T00:00:00.000Z')
+    .run()
 }

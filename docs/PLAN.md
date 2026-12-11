@@ -46,8 +46,8 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 
 | Tabela | Najważniejsze kolumny | Uwagi |
 | --- | --- | --- |
-| habits | id, name, icon, color, category?, type (bool / quantity), target, unit, step, schedule_type (daily / weekdays / per_week), schedule_days, per_week, reminder_time, sort, archived_at | Archiwizacja zamiast usuwania |
-| habit_logs | habit_id, date, value, status (done / skipped / freeze) | UNIQUE (habit_id, date) |
+| habits | id, name, icon, color, category?, type (bool / quantity), target, unit, step, schedule_type (daily / weekdays / per_week), schedule_days (maska bitowa: bit0 = pn ... bit6 = nd, daily = 127, per_week = NULL), per_week (1–6), reminder_time ('HH:MM', Warszawa), sort, start_date, created_at, updated_at, archived_at | Archiwizacja zamiast usuwania. `start_date` = dzień utworzenia (obniżany przez wpis z przeszłości); nie wlicza się do % dni sprzed niego |
+| habit_logs | habit_id, date, value, status (done / partial / skipped / freeze), updated_at | PK (habit_id, date). `partial` = nawyk ilościowy z 0 < value < target; status liczony przy zapisie (bez przeliczania wstecz po zmianie celu); wartość 0 bez statusu skipped/freeze usuwa wiersz |
 | tasks | id, title, notes, date, start_time, duration_min, priority, status, parent_id, goal_id, project_id, recurrence, completed_at, sort | parent_id = podzadania |
 | tags, task_tags | id, name, color; task_id, tag_id | |
 | goals | id, title, period (month / week / day), period_start, parent_id, target_value, current_source, unit, status | Hierarchia przez parent_id |
@@ -62,9 +62,11 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 | settings | key, value, updated_at | hash hasła, webauthn_user_id, token .ics, godziny powiadomień |
 | throttle | key (login/setup), failures, window_start, locked_until (ms) | atomowy licznik nieudanych prób logowania hasłem i kodu konfiguracji (5 błędów w 15 min → blokada 15 min) |
 
-Indeksy: `habit_logs(date)`, `tasks(date, status)`, `goals(period, period_start)`, `sessions(expires_at)`, `auth_challenges(expires_at)`.
+Indeksy: `habits(archived_at, sort)`, `habit_logs(date)`, `tasks(date, status)`, `goals(period, period_start)`, `sessions(expires_at)`, `auth_challenges(expires_at)`.
 
-Kategorie nawyków: opcjonalne pole `category` (decyzja otwarta, domyślnie opcjonalne).
+Kategorie nawyków: opcjonalne pole `category` (tekst do 30 znaków, podpowiedzi z istniejących kategorii przez `<datalist>`) — decyzja zamknięta w §7.
+
+Serie i % realizacji (etap 2): seria dzienna = kolejne NALEŻNE dni z `done` (dni nienależne nie przerywają, `freeze` mostkuje bez wydłużania, `skipped` i brak wpisu przerywają, dziś bez wpisu nie przerywa); seria tygodniowa (`per_week`, tydzień pn–nd) liczona w tygodniach, tydzień neutralny gdy done + freeze ≥ cel lub zawiera `start_date`. % realizacji w oknie 12 tygodni obciętym do `start_date`, dni `freeze` poza mianownikiem. Dzisiejszy wpis `skipped` na dniu należnym zeruje obecną serię dzienną (najdłuższa zostaje); `skipped` na dniu nienależnym jest ignorowany; w serii tygodniowej `skipped` nie ma wpływu (liczy się tylko `done`/`freeze`). Seria na liście i ekranie Dziś liczona w oknie 120 dni (`STREAK_WINDOW_DAYS`, zapytanie po PK `(habit_id, date)`, czyta tylko `done`/`freeze` + dzisiejszy `skipped`); gdy obecna seria sięga początku okna, DTO ma `currentStreakCapped`/`streakCapped: true` i UI pokazuje „120+ dni”; szczegół nawyku liczy bez okna (dokładnie). Zmiana harmonogramu przelicza całą historię wg nowego harmonogramu (bez wersjonowania harmonogramów). Wpisy można zmieniać tylko dla dni dziś − 7 … dziś.
 
 ---
 
@@ -111,10 +113,10 @@ Konfiguracja (raz), Logowanie, Dziś, Podsumowanie dnia, Kalendarz, Nawyki, Cele
 - [x] Vitest + Playwright skonfigurowane, README z krokami deployu
 
 ### Etap 2 — Nawyki
-- [ ] CRUD nawyków (typ, harmonogram, przypomnienie, archiwizacja)
-- [ ] Odhaczanie na ekranie Dziś (bool i ilościowe), optimistic update
-- [ ] Serie i „dzień wolny” liczone w SQL
-- [ ] Ekran Nawyki: tydzień z kropkami, heatmapa 12 tygodni
+- [x] CRUD nawyków (typ, harmonogram, przypomnienie, archiwizacja)
+- [x] Odhaczanie na ekranie Dziś (bool i ilościowe), optimistic update
+- [x] Serie i „dzień wolny” liczone w SQL
+- [x] Ekran Nawyki: tydzień z kropkami, heatmapa 12 tygodni
 
 ### Etap 3 — Zadania
 - [ ] CRUD zadań, podzadania, tagi, priorytet
@@ -150,7 +152,7 @@ Konfiguracja (raz), Logowanie, Dziś, Podsumowanie dnia, Kalendarz, Nawyki, Cele
 
 ## 7. Otwarte decyzje
 
-- [ ] Kategorie nawyków: obowiązkowe, opcjonalne (domyślnie) czy wcale
+- [x] Kategorie nawyków: opcjonalne, wolny tekst do 30 znaków z podpowiedziami istniejących (zamknięte w etapie 2)
 
 ## 8. Ryzyka
 

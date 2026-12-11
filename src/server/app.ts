@@ -6,7 +6,9 @@ import type { AppEnv } from './env'
 import { AppError, notFound, onError, requireJson } from './middleware/errors'
 import { sessionMiddleware } from './middleware/session'
 import { authRoutes } from './routes/auth'
+import { habitRoutes } from './routes/habits'
 import { setupRoutes } from './routes/setup'
+import { todayRoutes } from './routes/today'
 
 export const app = new Hono<AppEnv>().basePath('/api')
 
@@ -29,3 +31,5 @@ app.use(sessionMiddleware)
 
 app.route('/setup', setupRoutes)
 app.route('/auth', authRoutes)
+app.route('/habits', habitRoutes)
+app.route('/today', todayRoutes)
