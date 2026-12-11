@@ -1,0 +1,158 @@
+import { Hono } from 'hono'
+import { getDb } from '@/db/client'
+import { consumeChallenge, deleteExpiredChallengesQuery, insertChallengeQuery } from '@/db/queries/challenges'
+import { anyPasskeyQuery, findPasskey, insertPasskeyQuery, listPasskeysQuery, updatePasskeyUsageQuery } from '@/db/queries/passkeys'
+import { deleteExpiredSessionsQuery, deleteSessionQuery } from '@/db/queries/sessions'
+import { getSettings, settingsQuery, upsertSettingQuery } from '@/db/queries/settings'
+import { ERROR_CODES } from '@/shared/api-error'
+import { nowIso } from '@/shared/date'
+import { loginRequestSchema, type Me } from '@/shared/schemas/auth'
+import { registerPasskeyVerifySchema } from '@/shared/schemas/webauthn'
+import type { AppEnv } from '../env'
+import { bytesToBase64Url, randomToken, sha256Hex } from '../lib/crypto'
+import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../lib/cookies'
+import { hashPassword, verifyPassword } from '../lib/password'
+import { buildSession } from '../lib/session'
+import { assertNotLocked, parseThrottle, registerFailure, resetThrottleQuery } from '../lib/throttle'
+import {
+  authenticationOptions,
+  CHALLENGE_TTL_MS,
+  getRpInfo,
+  registrationOptions,
+  verifyAuthentication,
+  verifyRegistration,
+} from '../lib/webauthn'
+import { AppError, parseJson } from '../middleware/errors'
+
+export const authRoutes = new Hono<AppEnv>()
+
+const passkeyFailed = () => new AppError(401, ERROR_CODES.PASSKEY_FAILED, 'Nie udało się zweryfikować klucza dostępu.')
+const challengeExpired = () => new AppError(400, ERROR_CODES.CHALLENGE_EXPIRED, 'Żądanie wygasło. Spróbuj ponownie.')
+
+authRoutes.post('/login/options', async (c) => {
+  const db = getDb(c.env.DB)
+  const now = nowIso()
+  const [passkeys] = await db.batch([listPasskeysQuery(db), deleteExpiredChallengesQuery(db, now)])
+  const options = await authenticationOptions(getRpInfo(c), passkeys)
+  const challengeId = randomToken(16)
+  await insertChallengeQuery(db, {
+    id: challengeId,
+    challenge: options.challenge,
+    purpose: 'login',
+    expiresAt: new Date(Date.parse(now) + CHALLENGE_TTL_MS).toISOString(),
+  })
+  return c.json({ challengeId, options })
+})
+
+authRoutes.post('/login', async (c) => {
+  const db = getDb(c.env.DB)
+  const input = await parseJson(c, loginRequestSchema)
+  const now = nowIso()
+
+  if (input.method === 'password') {
+    const nowMs = Date.now()
+    const settings = await getSettings(db, ['password_hash', 'login_throttle'])
+    const throttle = parseThrottle(settings['login_throttle'])
+    assertNotLocked(throttle, nowMs)
+
+    const stored = settings['password_hash']
+    const result = stored ? await verifyPassword(input.password, stored) : { valid: false, needsRehash: false }
+    if (!stored || !result.valid) {
+      await registerFailure(db, 'login_throttle', throttle, nowMs)
+      throw new AppError(401, ERROR_CODES.INVALID_CREDENTIALS, 'Nieprawidłowe hasło.', 'password')
+    }
+
+    const session = await buildSession(db, input.deviceName ?? null, now)
+    const rehash = result.needsRehash ? [upsertSettingQuery(db, 'password_hash', await hashPassword(input.password), now)] : []
+    await db.batch([session.query, deleteExpiredSessionsQuery(db, now), ...resetThrottleQuery(db, 'login_throttle', throttle), ...rehash])
+    setSessionCookie(c, session.token)
+    return c.json({ ok: true })
+  }
+
+  // passkey
+  const challenge = await consumeChallenge(db, input.challengeId, 'login', now)
+  if (!challenge) throw challengeExpired()
+  const credential = await findPasskey(db, input.response.id)
+  if (!credential) throw passkeyFailed()
+
+  const verification = await verifyAuthentication(input.response, challenge, getRpInfo(c), {
+    credentialId: credential.credentialId,
+    publicKey: credential.publicKey,
+    counter: credential.counter,
+    transports: credential.transports,
+  })
+  if (!verification?.verified) throw passkeyFailed()
+
+  const session = await buildSession(db, input.deviceName ?? null, now)
+  await db.batch([
+    updatePasskeyUsageQuery(db, credential.credentialId, verification.authenticationInfo.newCounter, now),
+    session.query,
+    deleteExpiredSessionsQuery(db, now),
+  ])
+  setSessionCookie(c, session.token)
+  return c.json({ ok: true })
+})
+
+authRoutes.post('/logout', async (c) => {
+  const token = readSessionCookie(c)
+  if (token) await deleteSessionQuery(getDb(c.env.DB), await sha256Hex(token))
+  clearSessionCookie(c)
+  return c.body(null, 204)
+})
+
+authRoutes.get('/me', async (c) => {
+  const db = getDb(c.env.DB)
+  const session = c.get('session')
+  const passkey = await anyPasskeyQuery(db)
+  const body: Me = {
+    authenticated: true,
+    session: { deviceName: session.deviceName, createdAt: session.createdAt },
+    hasPasskey: passkey.length > 0,
+  }
+  return c.json(body)
+})
+
+authRoutes.post('/passkeys/register/options', async (c) => {
+  const db = getDb(c.env.DB)
+  const now = nowIso()
+  const [settings, existing] = await db.batch([settingsQuery(db, ['webauthn_user_id']), listPasskeysQuery(db)])
+  const userHandle = settings[0]?.value
+  if (!userHandle) throw new AppError(500, ERROR_CODES.INTERNAL, 'Coś poszło nie tak. Spróbuj ponownie.')
+
+  const options = await registrationOptions(getRpInfo(c), userHandle, existing)
+  const challengeId = randomToken(16)
+  await db.batch([
+    deleteExpiredChallengesQuery(db, now),
+    insertChallengeQuery(db, {
+      id: challengeId,
+      challenge: options.challenge,
+      purpose: 'register',
+      expiresAt: new Date(Date.parse(now) + CHALLENGE_TTL_MS).toISOString(),
+    }),
+  ])
+  return c.json({ challengeId, options })
+})
+
+authRoutes.post('/passkeys/register/verify', async (c) => {
+  const db = getDb(c.env.DB)
+  const input = await parseJson(c, registerPasskeyVerifySchema)
+  const now = nowIso()
+
+  const challenge = await consumeChallenge(db, input.challengeId, 'register', now)
+  if (!challenge) throw challengeExpired()
+
+  const verification = await verifyRegistration(input.response, challenge, getRpInfo(c))
+  if (!verification?.verified || !verification.registrationInfo) {
+    throw new AppError(400, ERROR_CODES.PASSKEY_FAILED, 'Nie udało się zweryfikować klucza dostępu.')
+  }
+  const { credential } = verification.registrationInfo
+  await insertPasskeyQuery(db, {
+    credentialId: credential.id,
+    publicKey: bytesToBase64Url(credential.publicKey),
+    counter: credential.counter,
+    transports: credential.transports,
+    deviceName: input.deviceName ?? null,
+    now,
+  })
+  return c.json({ ok: true }, 201)
+})

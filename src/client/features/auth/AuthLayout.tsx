@@ -1,0 +1,14 @@
+import type { ReactNode } from 'react'
+
+export function AuthLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-5 py-10">
+      <header>
+        <p className="font-display text-sm font-semibold uppercase tracking-wide text-accent">Habit Tracker</p>
+        <h1 className="mt-2 font-display text-[30px] font-bold leading-tight">{title}</h1>
+        <p className="mt-2 text-[15px] text-text-muted">{subtitle}</p>
+      </header>
+      {children}
+    </main>
+  )
+}

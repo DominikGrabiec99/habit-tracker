@@ -56,11 +56,12 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 | weekly_reviews | week_start, went_well, to_improve, created_at | |
 | projects, milestones | id, name, description, due_date, status; id, project_id, title, due_date, done_at | |
 | sessions | id (hash tokenu), device_name, created_at, last_seen_at, expires_at | |
-| passkeys | credential_id, public_key, counter, device_name, created_at | |
+| passkeys | credential_id, public_key, counter, transports, device_name, created_at, last_used_at | |
+| auth_challenges | id, challenge, purpose (register / login), expires_at | Jednorazowe wyzwania WebAuthn, 5 min |
 | push_subscriptions | endpoint, p256dh, auth, created_at | |
-| settings | key, value | hash hasła, token .ics, godziny powiadomień |
+| settings | key, value, updated_at | hash hasła, webauthn_user_id, throttling logowania/konfiguracji, token .ics, godziny powiadomień |
 
-Indeksy: `habit_logs(date)`, `tasks(date, status)`, `goals(period, period_start)`, `sessions(expires_at)`.
+Indeksy: `habit_logs(date)`, `tasks(date, status)`, `goals(period, period_start)`, `sessions(expires_at)`, `auth_challenges(expires_at)`.
 
 Kategorie nawyków: opcjonalne pole `category` (decyzja otwarta, domyślnie opcjonalne).
 
@@ -73,6 +74,8 @@ Kategorie nawyków: opcjonalne pole `category` (decyzja otwarta, domyślnie opcj
 | `GET /api/setup/status` | Czy konto istnieje |
 | `POST /api/setup` | Jednorazowo: SETUP_CODE, hash hasła, pierwszy passkey, sesja; potem 403 |
 | `POST /api/auth/login` | Hasło lub passkey → sesja na 1 rok |
+| `POST /api/auth/login/options` | Wyzwanie WebAuthn do logowania (publiczne) |
+| `POST /api/auth/passkeys/register/{options,verify}`, `GET /api/auth/me` | Dodanie passkeya (sesja), dane bieżącej sesji |
 | `POST /api/auth/devices` | Kod / QR do dodania passkey na nowym urządzeniu |
 | `POST /api/auth/logout`, `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id` | Sesje |
 | `GET /api/today` | Ekran Dziś jednym żądaniem (`db.batch()`) |
@@ -99,12 +102,12 @@ Konfiguracja (raz), Logowanie, Dziś, Podsumowanie dnia, Kalendarz, Nawyki, Cele
 ## 6. Etapy realizacji
 
 ### Etap 1 — Fundament i logowanie
-- [ ] Vite + React + TS, TanStack Router/Query, Tailwind z tokenami, Hono w jednym Workerze (`wrangler.toml`, static assets)
-- [ ] D1 + Drizzle, pierwsza migracja (settings, sessions, passkeys)
-- [ ] Ekran Konfiguracja + `/api/setup*` (SETUP_CODE, PBKDF2, passkey)
-- [ ] Ekran Logowanie + sesja na 1 rok z przedłużaniem, middleware sesji
-- [ ] Szkielet nawigacji i pustych ekranów
-- [ ] Vitest + Playwright skonfigurowane, README z krokami deployu
+- [x] Vite + React + TS, TanStack Router/Query, Tailwind z tokenami, Hono w jednym Workerze (`wrangler.toml`, static assets)
+- [x] D1 + Drizzle, pierwsza migracja (settings, sessions, passkeys)
+- [x] Ekran Konfiguracja + `/api/setup*` (SETUP_CODE, PBKDF2, passkey)
+- [x] Ekran Logowanie + sesja na 1 rok z przedłużaniem, middleware sesji
+- [x] Szkielet nawigacji i pustych ekranów
+- [x] Vitest + Playwright skonfigurowane, README z krokami deployu
 
 ### Etap 2 — Nawyki
 - [ ] CRUD nawyków (typ, harmonogram, przypomnienie, archiwizacja)
