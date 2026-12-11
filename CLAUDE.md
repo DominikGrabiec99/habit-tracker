@@ -125,7 +125,8 @@ Każdy widok i każda akcja asynchroniczna ma stany loading, empty, error (z „
 
 ## Czego nie robić
 
-- Nie uruchamiaj `wrangler deploy`, `git push`, migracji na zdalnej bazie (`--remote`) ani nie zmieniaj secretów bez wyraźnej prośby.
+- Nie uruchamiaj `wrangler deploy`, migracji na zdalnej bazie (`--remote`) ani nie zmieniaj secretów bez wyraźnej prośby.
+- `git push` tylko na gałęzie `stage-*` i `feat/*`, potem PR. Nigdy push do `main` ani `--force` — merge robi właściciel.
 - Nie czytaj ani nie commituj `.dev.vars` / `.env*`.
 - Nie edytuj starych migracji — zmiana schematu to zawsze nowa migracja.
 - Nie dodawaj rejestracji ani wielu użytkowników: aplikacja ma jedno konto.
