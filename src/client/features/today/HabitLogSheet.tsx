@@ -1,0 +1,87 @@
+import { Snowflake, SkipForward, Undo2 } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '@/client/components/atoms/Button'
+import { Icon } from '@/client/components/atoms/Icon'
+import { Input } from '@/client/components/atoms/Input'
+import { Label } from '@/client/components/atoms/Label'
+import { Stepper } from '@/client/components/molecules/Stepper'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/client/components/organisms/Sheet'
+import { formatNumber } from '@/client/features/habits/format'
+import { useHabitLogMutation } from '@/client/features/habits/hooks'
+import { round3 } from '@/shared/habits'
+import type { TodayHabit } from '@/shared/schemas/today'
+
+export function HabitLogSheet({ habit, date, onClose }: { habit: TodayHabit | null; date: string; onClose: () => void }) {
+  return (
+    <Sheet open={habit !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent aria-describedby={undefined}>
+        {habit ? <HabitLogSheetBody key={habit.id} habit={habit} date={date} onClose={onClose} /> : null}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function HabitLogSheetBody({ habit, date, onClose }: { habit: TodayHabit; date: string; onClose: () => void }) {
+  const mutation = useHabitLogMutation(habit.id)
+  const quantity = habit.type === 'quantity' && habit.target !== null
+  const step = habit.step ?? 1
+  const initial = habit.log && (habit.log.status === 'done' || habit.log.status === 'partial') ? habit.log.value : 0
+  const [draft, setDraft] = useState(String(initial).replace('.', ','))
+  const parsed = Number(draft.trim().replace(',', '.'))
+  const valid = draft.trim() !== '' && Number.isFinite(parsed) && parsed >= 0
+  const current = valid ? parsed : 0
+
+  const run = (action: Parameters<typeof mutation.mutate>[0]['action']) => {
+    mutation.mutate({ date, action })
+    onClose()
+  }
+
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle>{habit.name}</SheetTitle>
+        <SheetDescription className="sr-only">Opcje wpisu na dziś.</SheetDescription>
+      </SheetHeader>
+      {quantity ? (
+        <div className="flex flex-col gap-3">
+          <Stepper
+            value={`${formatNumber(current)} ${habit.unit ?? ''}`.trim()}
+            decrementLabel={`Zmniejsz o ${formatNumber(step)}`}
+            incrementLabel={`Zwiększ o ${formatNumber(step)}`}
+            decrementDisabled={current <= 0}
+            onDecrement={() => setDraft(String(Math.max(0, round3(current - step))).replace('.', ','))}
+            onIncrement={() => setDraft(String(round3(current + step)).replace('.', ','))}
+          />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="habit-log-value">Ustaw wartość</Label>
+            <div className="flex gap-2">
+              <Input id="habit-log-value" inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} aria-invalid={!valid || undefined} />
+              <Button size="lg" disabled={!valid} onClick={() => run({ type: 'set', value: current })}>
+                Zapisz
+              </Button>
+            </div>
+            {!valid ? (
+              <p role="alert" className="text-sm text-destructive">
+                Podaj liczbę nie mniejszą niż 0.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-2">
+        <Button variant="outline" onClick={() => run({ type: 'status', status: 'freeze' })}>
+          <Icon icon={Snowflake} size={18} />
+          Oznacz jako dzień wolny
+        </Button>
+        <Button variant="outline" onClick={() => run({ type: 'status', status: 'skipped' })}>
+          <Icon icon={SkipForward} size={18} />
+          Pomiń dziś
+        </Button>
+        <Button variant="ghost" onClick={() => run({ type: 'clear' })}>
+          <Icon icon={Undo2} size={18} />
+          Wyczyść dzisiejszy wpis
+        </Button>
+      </div>
+    </>
+  )
+}

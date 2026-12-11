@@ -30,8 +30,8 @@ test('dolna nawigacja ma 5 linków, każdy otwiera ekran z nagłówkiem i pustym
     await expect(page.getByRole('heading', { name: item.heading, level: 1 })).toBeVisible()
     await expect(nav.getByRole('link', { name: item.link })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
-    if (item.path === '/today') {
-      await expect(page.getByRole('heading', { name: 'Nic na dziś' })).toBeVisible()
+    if (item.path === '/today' || item.path === '/habits') {
+      // Zawartość zależy od danych (nawyki) — sprawdzamy tylko nagłówek ekranu.
     } else if (item.path === '/more') {
       await expect(page.getByRole('navigation', { name: 'Więcej' }).getByRole('link')).toHaveCount(5)
     } else {

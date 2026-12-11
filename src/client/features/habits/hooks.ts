@@ -1,0 +1,192 @@
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { isApiError } from '@/client/lib/api'
+import { queryKeys } from '@/client/lib/queryKeys'
+import { round3 } from '@/shared/habits'
+import type { HabitInput, HabitsListResponse } from '@/shared/schemas/habits'
+import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
+import { habitsApi } from './api'
+
+function invalidateHabitData(qc: QueryClient) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: queryKeys.habits }),
+    qc.invalidateQueries({ queryKey: queryKeys.today }),
+  ])
+}
+
+export function useCreateHabit() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: HabitInput) => habitsApi.create(input),
+    onSuccess: async () => {
+      await invalidateHabitData(qc)
+      toast.success('Dodano nawyk')
+    },
+  })
+}
+
+export function useUpdateHabit() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: HabitInput }) => habitsApi.update(id, input),
+    onSuccess: async () => {
+      await invalidateHabitData(qc)
+      toast.success('Zapisano zmiany')
+    },
+  })
+}
+
+export function useRestoreHabit() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => habitsApi.restore(id),
+    onSuccess: () => invalidateHabitData(qc),
+    onError: () => toast.error('Nie udało się przywrócić nawyku.'),
+  })
+}
+
+export function useArchiveHabit() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id }: { id: number; name: string }) => habitsApi.archive(id),
+    onSuccess: async (_data, { id }) => {
+      await invalidateHabitData(qc)
+      toast('Zarchiwizowano', {
+        action: {
+          label: 'Cofnij',
+          onClick: () => {
+            habitsApi
+              .restore(id)
+              .then(() => invalidateHabitData(qc))
+              .catch(() => toast.error('Nie udało się przywrócić nawyku.'))
+          },
+        },
+      })
+    },
+  })
+}
+
+export function useReorderHabits() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: ['habitsOrder'],
+    mutationFn: (ids: number[]) => habitsApi.reorder(ids),
+    onMutate: async (ids) => {
+      await qc.cancelQueries({ queryKey: queryKeys.habitsList })
+      const previous = qc.getQueryData<HabitsListResponse>(queryKeys.habitsList)
+      if (previous) {
+        const byId = new Map(previous.active.map((h) => [h.id, h]))
+        const active = ids.flatMap((id) => {
+          const h = byId.get(id)
+          return h ? [h] : []
+        })
+        qc.setQueryData<HabitsListResponse>(queryKeys.habitsList, { ...previous, active })
+      }
+      return { previous }
+    },
+    onError: (error, _ids, context) => {
+      if (context?.previous) qc.setQueryData(queryKeys.habitsList, context.previous)
+      toast.error(isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zmienić kolejności.')
+    },
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['habitsOrder'] }) === 1) void qc.invalidateQueries({ queryKey: queryKeys.habitsList })
+    },
+  })
+}
+
+// --- Odhaczanie (optimistic update) -------------------------------------------------------------
+
+export type LogAction =
+  | { type: 'toggle' }
+  | { type: 'increment' }
+  | { type: 'set'; value: number }
+  | { type: 'status'; status: 'skipped' | 'freeze' }
+  | { type: 'clear' }
+
+export interface LogVariables {
+  date: string
+  action: LogAction
+}
+
+type TodayLog = TodayHabit['log']
+
+function sameLog(a: TodayLog, b: TodayLog): boolean {
+  if (a === null || b === null) return a === b
+  return a.status === b.status && a.value === b.value
+}
+
+function quantityLog(value: number, target: number): TodayLog {
+  const v = round3(value)
+  if (v <= 0) return null
+  return { status: v >= target ? 'done' : 'partial', value: v }
+}
+
+/** Wynik akcji względem aktualnego wpisu (czysta funkcja — łatwa do testowania). */
+export function applyLogAction(habit: Pick<TodayHabit, 'type' | 'target' | 'step'>, current: TodayLog, action: LogAction): TodayLog {
+  switch (action.type) {
+    case 'clear':
+      return null
+    case 'status':
+      return { status: action.status, value: 0 }
+    case 'toggle':
+      return current?.status === 'done' ? null : { status: 'done', value: habit.type === 'quantity' ? (habit.target ?? 1) : 1 }
+    case 'set':
+      return habit.type === 'quantity' && habit.target ? quantityLog(action.value, habit.target) : current
+    case 'increment': {
+      if (habit.type !== 'quantity' || !habit.target) return current
+      const base = current && (current.status === 'done' || current.status === 'partial') ? current.value : 0
+      return quantityLog(base + (habit.step ?? 1), habit.target)
+    }
+  }
+}
+
+function updateTodayLog(qc: QueryClient, habitId: number, log: TodayLog) {
+  qc.setQueryData<TodayResponse>(queryKeys.today, (data) =>
+    data ? { ...data, habits: { items: data.habits.items.map((h) => (h.id === habitId ? { ...h, log } : h)) } } : data,
+  )
+}
+
+function readTodayLog(qc: QueryClient, habitId: number): TodayLog | undefined {
+  return qc.getQueryData<TodayResponse>(queryKeys.today)?.habits.items.find((h) => h.id === habitId)?.log
+}
+
+/**
+ * Odhaczanie z optimistic update (jedno wywołanie hooka = jeden nawyk): zmiana widoczna od razu,
+ * żądania jednego nawyku idą po kolei (scope),
+ * a przy błędzie wpis wraca do poprzedniej wartości (o ile nikt go w międzyczasie nie zmienił).
+ * Na serwer wysyłamy stan z cache (wynik kolejnych dotknięć), więc szybkie tapnięcia się nie gubią.
+ */
+export function useHabitLogMutation(habitId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: ['habitLog'],
+    scope: { id: `habitLog-${habitId}` },
+    mutationFn: async ({ date }: LogVariables) => {
+      const log = readTodayLog(qc, habitId)
+      if (log === undefined) return
+      if (log === null) return habitsApi.deleteLog(habitId, date)
+      const habit = qc.getQueryData<TodayResponse>(queryKeys.today)?.habits.items.find((h) => h.id === habitId)
+      if (log.status === 'skipped' || log.status === 'freeze') return habitsApi.putLog(habitId, date, { status: log.status })
+      if (habit?.type === 'quantity') return habitsApi.putLog(habitId, date, { value: log.value })
+      return habitsApi.putLog(habitId, date, { status: 'done' })
+    },
+    onMutate: async ({ action }) => {
+      await qc.cancelQueries({ queryKey: queryKeys.today })
+      const habit = qc.getQueryData<TodayResponse>(queryKeys.today)?.habits.items.find((h) => h.id === habitId)
+      if (!habit) return { previous: undefined, applied: undefined }
+      const applied = applyLogAction(habit, habit.log, action)
+      updateTodayLog(qc, habitId, applied)
+      return { previous: habit.log, applied }
+    },
+    onError: (error, _variables, context) => {
+      if (context && context.applied !== undefined && context.previous !== undefined) {
+        const current = readTodayLog(qc, habitId)
+        if (current !== undefined && sameLog(current, context.applied)) updateTodayLog(qc, habitId, context.previous)
+      }
+      toast.error(isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zapisać, spróbuj ponownie.')
+    },
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['habitLog'] }) === 1) void invalidateHabitData(qc)
+    },
+  })
+}

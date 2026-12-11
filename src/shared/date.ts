@@ -38,3 +38,53 @@ export function formatDayLongPl(day: string): string {
   if (!y || !m || !d) return day
   return longDayFormatter.format(new Date(Date.UTC(y, m - 1, d)))
 }
+
+const MS_PER_DAY = 86_400_000
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+/** Poniedziałek 2000-01-03 = dzień numer 0 (SQL: julianday(date) - 2451546.5). */
+const DAY_EPOCH_MS = Date.UTC(2000, 0, 3)
+
+function dayToUtcMs(day: string): number {
+  const match = DAY_RE.exec(day)
+  if (!match) throw new Error(`Invalid day: ${day}`)
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+}
+
+function utcMsToDay(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+/** Czy to prawdziwa data kalendarzowa w formacie YYYY-MM-DD (np. odrzuca 2026-02-30). */
+export function isValidDay(day: string): boolean {
+  if (!DAY_RE.test(day)) return false
+  return utcMsToDay(dayToUtcMs(day)) === day
+}
+
+/** Przesuwa dzień kalendarzowy o `days` dni (bez udziału stref czasowych — DST nie ma znaczenia). */
+export function addDays(day: string, days: number): string {
+  return utcMsToDay(dayToUtcMs(day) + days * MS_PER_DAY)
+}
+
+/** Dzień tygodnia: 0 = poniedziałek ... 6 = niedziela. */
+export function weekdayIndex(day: string): number {
+  return (new Date(dayToUtcMs(day)).getUTCDay() + 6) % 7
+}
+
+/** Poniedziałek tygodnia, w którym leży `day`. */
+export function startOfWeek(day: string): string {
+  return addDays(day, -weekdayIndex(day))
+}
+
+/** Liczba dni od 2000-01-03 (poniedziałek); tydzień = floor(n / 7), dzień tygodnia = n % 7. */
+export function dayNumber(day: string): number {
+  return Math.round((dayToUtcMs(day) - DAY_EPOCH_MS) / MS_PER_DAY)
+}
+
+/** Różnica w dniach `to - from`. */
+export function diffDays(from: string, to: string): number {
+  return Math.round((dayToUtcMs(to) - dayToUtcMs(from)) / MS_PER_DAY)
+}
+
+export function capitalizeFirst(text: string): string {
+  return text.charAt(0).toLocaleUpperCase('pl-PL') + text.slice(1)
+}

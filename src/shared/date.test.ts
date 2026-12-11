@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDaysIso, formatDayLongPl, todayInWarsaw } from './date'
+import { addDays, addDaysIso, capitalizeFirst, dayNumber, diffDays, formatDayLongPl, isValidDay, startOfWeek, todayInWarsaw, weekdayIndex } from './date'
 
 describe('date', () => {
   it('todayInWarsaw uses Europe/Warsaw (winter, UTC+1)', () => {
@@ -23,5 +23,52 @@ describe('date', () => {
 
   it('formatDayLongPl formats Polish long date', () => {
     expect(formatDayLongPl('2026-12-11')).toBe('piątek, 11 grudnia')
+  })
+
+  it('todayInWarsaw around DST switch back (2026-10-25)', () => {
+    expect(todayInWarsaw(new Date('2026-10-24T21:59:00Z'))).toBe('2026-10-24')
+    expect(todayInWarsaw(new Date('2026-10-24T22:00:00Z'))).toBe('2026-10-25')
+    expect(todayInWarsaw(new Date('2026-10-25T22:59:00Z'))).toBe('2026-10-25')
+    expect(todayInWarsaw(new Date('2026-10-25T23:00:00Z'))).toBe('2026-10-26')
+  })
+
+  it('addDays works across months, years and DST days', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
+    expect(addDays('2026-03-28', 2)).toBe('2026-03-30')
+    expect(addDays('2026-10-24', 2)).toBe('2026-10-26')
+    expect(addDays('2024-02-28', 1)).toBe('2024-02-29')
+  })
+
+  it('weekdayIndex: 0 = Monday ... 6 = Sunday', () => {
+    expect(weekdayIndex('2026-12-07')).toBe(0)
+    expect(weekdayIndex('2026-12-11')).toBe(4)
+    expect(weekdayIndex('2026-12-13')).toBe(6)
+  })
+
+  it('startOfWeek returns Monday', () => {
+    expect(startOfWeek('2026-12-13')).toBe('2026-12-07')
+    expect(startOfWeek('2026-12-07')).toBe('2026-12-07')
+    expect(startOfWeek('2027-01-01')).toBe('2026-12-28')
+  })
+
+  it('dayNumber counts days since Monday 2000-01-03 and is stable over DST', () => {
+    expect(dayNumber('2000-01-03')).toBe(0)
+    expect(dayNumber('2000-01-10')).toBe(7)
+    expect(dayNumber('2026-03-30') - dayNumber('2026-03-28')).toBe(2)
+    expect(dayNumber('2026-10-26') - dayNumber('2026-10-24')).toBe(2)
+    expect(dayNumber('2026-12-07') % 7).toBe(0)
+  })
+
+  it('diffDays and isValidDay', () => {
+    expect(diffDays('2026-12-01', '2026-12-11')).toBe(10)
+    expect(isValidDay('2026-02-30')).toBe(false)
+    expect(isValidDay('2026-2-3')).toBe(false)
+    expect(isValidDay('2024-02-29')).toBe(true)
+  })
+
+  it('capitalizeFirst', () => {
+    expect(capitalizeFirst('piątek, 11 grudnia')).toBe('Piątek, 11 grudnia')
+    expect(capitalizeFirst('')).toBe('')
   })
 })
