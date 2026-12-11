@@ -1,0 +1,155 @@
+# Habit Tracker — plan projektu
+
+Status: zakres i stack zatwierdzone, makiety gotowe (8 ekranów). Jedna osoba, darmowy plan Cloudflare, bez AI i bez automatycznych backupów.
+
+- Plan (dokument): https://claude.ai/artifact/5EhQBm97ybzw52sE9LFLqd
+- Makiety (canvas): https://claude.ai/artifact/GpgT549g18GBGdMjUpmHBG
+
+---
+
+## 1. Zakres
+
+| Moduł | Co robi |
+| --- | --- |
+| Nawyki | Typ tak/nie lub ilościowy (cel + jednostka), harmonogram (codziennie / wybrane dni / X razy w tygodniu), seria, „dzień wolny” nieprzerywający serii, heatmapa |
+| Zadania | Data, opcjonalnie godzina i czas trwania, priorytet, tagi, podzadania, powtarzanie, przenoszenie niezrobionych na jutro |
+| Cele | Hierarchia miesiąc → tydzień → dzień, postęp % liczony automatycznie, cele liczbowe |
+| Plan dnia | Rano „Top 3”, wieczorem podsumowanie, „przenieś resztę na jutro” |
+| Przegląd tygodnia | Niedziela: liczby tygodnia, „co poszło / co poprawić”, cele na kolejny tydzień |
+| Kalendarz | Dzień / tydzień / miesiąc, bloki czasu, przeciąganie, link .ics do subskrypcji |
+| Powiadomienia | Web Push: przypomnienia nawyków, poranny plan, wieczorne podsumowanie, przegląd tygodnia |
+| Statystyki | % realizacji, dni tygodnia, porównanie miesięcy, najdłuższe serie, nastrój na tle realizacji |
+| Dziennik | Notatka dnia + nastrój i energia 1–5 |
+| Projekty | Kamienie milowe z datami, przypięte zadania, pasek postępu |
+
+Poza zakresem: AI, automatyczne backupy (jest ręczny eksport JSON), wielu użytkowników.
+
+---
+
+## 2. Architektura
+
+```
+Telefon (PWA, React SPA) ──► Worker (jeden)
+                              ├─ statyczne pliki SPA (nie liczą się do limitów)
+                              ├─ Hono /api/*  ──► D1 (Drizzle)
+                              └─ scheduled (cron) ──► Web Push ──► Telefon
+Kalendarz telefonu ──► GET /api/calendar.ics?token=… (bez sesji)
+```
+
+Logowanie: konfiguracja raz (SETUP_CODE → hasło → passkey), potem ciasteczko sesji na 1 rok z przedłużaniem.
+
+---
+
+## 3. Model danych (D1 / Drizzle)
+
+Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
+
+| Tabela | Najważniejsze kolumny | Uwagi |
+| --- | --- | --- |
+| habits | id, name, icon, color, category?, type (bool / quantity), target, unit, step, schedule_type (daily / weekdays / per_week), schedule_days, per_week, reminder_time, sort, archived_at | Archiwizacja zamiast usuwania |
+| habit_logs | habit_id, date, value, status (done / skipped / freeze) | UNIQUE (habit_id, date) |
+| tasks | id, title, notes, date, start_time, duration_min, priority, status, parent_id, goal_id, project_id, recurrence, completed_at, sort | parent_id = podzadania |
+| tags, task_tags | id, name, color; task_id, tag_id | |
+| goals | id, title, period (month / week / day), period_start, parent_id, target_value, current_source, unit, status | Hierarchia przez parent_id |
+| daily_plan_items | date, position (1–3), task_id lub goal_id | Top 3 |
+| journal | date, note, mood, energy, evening_summary | Jeden wiersz na dzień |
+| weekly_reviews | week_start, went_well, to_improve, created_at | |
+| projects, milestones | id, name, description, due_date, status; id, project_id, title, due_date, done_at | |
+| sessions | id (hash tokenu), device_name, created_at, last_seen_at, expires_at | |
+| passkeys | credential_id, public_key, counter, device_name, created_at | |
+| push_subscriptions | endpoint, p256dh, auth, created_at | |
+| settings | key, value | hash hasła, token .ics, godziny powiadomień |
+
+Indeksy: `habit_logs(date)`, `tasks(date, status)`, `goals(period, period_start)`, `sessions(expires_at)`.
+
+Kategorie nawyków: opcjonalne pole `category` (decyzja otwarta, domyślnie opcjonalne).
+
+---
+
+## 4. API
+
+| Endpoint / zadanie | Rola |
+| --- | --- |
+| `GET /api/setup/status` | Czy konto istnieje |
+| `POST /api/setup` | Jednorazowo: SETUP_CODE, hash hasła, pierwszy passkey, sesja; potem 403 |
+| `POST /api/auth/login` | Hasło lub passkey → sesja na 1 rok |
+| `POST /api/auth/devices` | Kod / QR do dodania passkey na nowym urządzeniu |
+| `POST /api/auth/logout`, `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id` | Sesje |
+| `GET /api/today` | Ekran Dziś jednym żądaniem (`db.batch()`) |
+| `/api/habits`, `/api/habits/:id/logs` | CRUD nawyków, odhaczanie |
+| `/api/tasks`, `POST /api/tasks/move-to-tomorrow` | CRUD zadań, przenoszenie |
+| `/api/goals`, `/api/plan/:date`, `/api/journal/:date`, `/api/reviews` | Cele, Top 3, dziennik, przeglądy |
+| `/api/projects`, `/api/projects/:id/milestones` | Projekty |
+| `GET /api/stats?range=` | Agregaty liczone w SQL |
+| `GET /api/calendar.ics?token=…` | Subskrypcja kalendarza (bez sesji) |
+| `POST /api/push/subscribe` | Zapis subskrypcji |
+| `GET /api/export` | Eksport wszystkich danych do JSON |
+| Cron co 15 min | Przypomnienia nawyków |
+| Cron 07:30 / 21:00 (Warszawa) | „Zaplanuj dzień” / „Zrób podsumowanie” |
+| Cron niedziela 19:00 | „Przegląd tygodnia” |
+
+---
+
+## 5. Ekrany (zgodnie z makietami)
+
+Konfiguracja (raz), Logowanie, Dziś, Podsumowanie dnia, Kalendarz, Nawyki, Cele, Statystyki + Więcej (Przegląd tygodnia, Dziennik, Projekty, Ustawienia). Dolna nawigacja: Dziś, Kalendarz, Nawyki, Cele, Więcej.
+
+---
+
+## 6. Etapy realizacji
+
+### Etap 1 — Fundament i logowanie
+- [ ] Vite + React + TS, TanStack Router/Query, Tailwind z tokenami, Hono w jednym Workerze (`wrangler.toml`, static assets)
+- [ ] D1 + Drizzle, pierwsza migracja (settings, sessions, passkeys)
+- [ ] Ekran Konfiguracja + `/api/setup*` (SETUP_CODE, PBKDF2, passkey)
+- [ ] Ekran Logowanie + sesja na 1 rok z przedłużaniem, middleware sesji
+- [ ] Szkielet nawigacji i pustych ekranów
+- [ ] Vitest + Playwright skonfigurowane, README z krokami deployu
+
+### Etap 2 — Nawyki
+- [ ] CRUD nawyków (typ, harmonogram, przypomnienie, archiwizacja)
+- [ ] Odhaczanie na ekranie Dziś (bool i ilościowe), optimistic update
+- [ ] Serie i „dzień wolny” liczone w SQL
+- [ ] Ekran Nawyki: tydzień z kropkami, heatmapa 12 tygodni
+
+### Etap 3 — Zadania
+- [ ] CRUD zadań, podzadania, tagi, priorytet
+- [ ] Powtarzanie zadań
+- [ ] Przenoszenie niezrobionych na jutro
+- [ ] Sekcja Zadania na ekranie Dziś + szybkie dodawanie
+
+### Etap 4 — Cele, plan dnia, dziennik
+- [ ] Cele miesiąc → tydzień → dzień, postęp automatyczny (z zadań i nawyków)
+- [ ] Top 3 na dziś
+- [ ] Podsumowanie dnia: niezrobione → jutro, nastrój, energia, notatka
+
+### Etap 5 — Kalendarz
+- [ ] Widoki dzień / tydzień / miesiąc, bloki czasu
+- [ ] Przeciąganie zadań między dniami i godzinami
+- [ ] Endpoint `.ics` z tokenem
+
+### Etap 6 — PWA i powiadomienia
+- [ ] Manifest, ikony, service worker, tryb offline (odczyt)
+- [ ] Web Push (VAPID), subskrypcja w Ustawieniach
+- [ ] Handler `scheduled`: przypomnienia, poranny plan, wieczorne podsumowanie, niedzielny przegląd
+
+### Etap 7 — Statystyki i przegląd tygodnia
+- [ ] `/api/stats` (agregaty w SQL), wykresy
+- [ ] Ekran Przegląd tygodnia
+
+### Etap 8 — Projekty i dopracowanie
+- [ ] Projekty i kamienie milowe
+- [ ] Ustawienia: urządzenia, zmiana hasła, link .ics, motyw ciemny, eksport JSON
+- [ ] Stany puste, testy e2e kluczowych ścieżek, przegląd dostępności
+
+---
+
+## 7. Otwarte decyzje
+
+- [ ] Kategorie nawyków: obowiązkowe, opcjonalne (domyślnie) czy wcale
+
+## 8. Ryzyka
+
+- Limit 10 ms CPU na darmowym planie — agregaty tylko w SQL.
+- Web Push na iPhonie działa tylko w PWA dodanej do ekranu początkowego.
+- Zmiana czasu (marzec / październik) przy cronach i seriach — testy na te daty.
