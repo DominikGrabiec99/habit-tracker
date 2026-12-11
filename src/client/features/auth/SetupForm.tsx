@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
+import { FaceIdIcon } from '@/client/components/ui/icons'
 import { Button } from '@/client/components/ui/Button'
 import { Input } from '@/client/components/ui/Input'
 import { PasswordInput } from '@/client/components/ui/PasswordInput'
@@ -98,6 +99,17 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
           {formError}
         </p>
       ) : null}
+      <div className="flex items-start gap-3 rounded-2xl bg-surface p-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-ctl bg-accent-light text-accent">
+          <FaceIdIcon />
+        </span>
+        <div>
+          <p className="text-[15px] font-semibold">Krok 2: Face ID</p>
+          <p className="mt-1 text-[13px] text-text-muted">
+            Po zapisaniu hasła telefon poprosi o Face ID lub odcisk palca. Potem logujesz się bez wpisywania hasła.
+          </p>
+        </div>
+      </div>
       <Button type="submit" size="lg" fullWidth loading={mutation.isPending} loadingText="Tworzenie konta…">
         Utwórz konto
       </Button>

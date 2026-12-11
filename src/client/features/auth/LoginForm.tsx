@@ -6,6 +6,7 @@ import { PasswordInput } from '@/client/components/ui/PasswordInput'
 import { isApiError } from '@/client/lib/api'
 import { safeRedirect } from '@/client/lib/redirect'
 import { loginFormSchema } from '@/shared/schemas/auth'
+import { InstallHint } from './InstallHint'
 import { fieldErrors } from './forms'
 import { usePasskeyLoginMutation, usePasswordLoginMutation } from './hooks'
 import { isPasskeySupported } from './passkey'
@@ -98,6 +99,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
           Zaloguj się
         </Button>
       </form>
+      <InstallHint />
     </div>
   )
 }

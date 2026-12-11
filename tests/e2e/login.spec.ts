@@ -4,6 +4,21 @@ import { E2E_PASSWORD, expect, loginWithPassword, shot, test } from './fixtures'
 // na projekt (mobile, desktop), a udane logowanie zeruje licznik.
 
 test.describe('logowanie', () => {
+  test('karta „Zainstaluj na telefonie” widoczna w przeglądarce, ukryta w trybie standalone', async ({ page }) => {
+    await page.goto('/login')
+    await expect(page.getByRole('heading', { name: 'Zainstaluj na telefonie' })).toBeVisible()
+    await expect(page.getByText('Android:')).toBeVisible()
+
+    await page.addInitScript(`(() => {
+      const orig = window.matchMedia.bind(window)
+      window.matchMedia = (q) =>
+        q === '(display-mode: standalone)' ? { ...orig(q), matches: true, media: q } : orig(q)
+    })()`)
+    await page.goto('/login')
+    await expect(page.getByRole('heading', { name: 'Logowanie' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Zainstaluj na telefonie' })).toHaveCount(0)
+  })
+
   test('złe hasło → komunikat przy polu, potem poprawne hasło loguje', async ({ page }, testInfo) => {
     await page.goto('/login')
     const password = page.getByLabel('Hasło', { exact: true })

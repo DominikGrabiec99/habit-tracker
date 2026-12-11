@@ -57,3 +57,9 @@ export const ChevronRightIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="m9 6 6 6-6 6" />
   </Svg>
 )
+export const FaceIdIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M4 8V6.5A2.5 2.5 0 0 1 6.5 4H8M16 4h1.5A2.5 2.5 0 0 1 20 6.5V8M20 16v1.5a2.5 2.5 0 0 1-2.5 2.5H16M8 20H6.5A2.5 2.5 0 0 1 4 17.5V16" />
+    <path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.3h-.8M9 15.2c1.7 1.4 4.3 1.4 6 0" />
+  </Svg>
+)

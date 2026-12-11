@@ -8,8 +8,15 @@ test('konfiguracja → klucz dostępu → Dziś → wylogowanie → logowanie kl
   await test.step('świeża instancja przekierowuje na /setup', async () => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/setup$/)
-    await expect(page.getByRole('heading', { name: 'Konfiguracja' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Konfiguracja konta' })).toBeVisible()
     await expect(page.getByText('Co najmniej 12 znaków')).toBeVisible()
+    await expect(page.getByRole('progressbar', { name: 'Postęp konfiguracji' })).toHaveAttribute('aria-valuenow', '1')
+    await expect(page.getByText('Krok 2: Face ID')).toBeVisible()
+    // karta Face ID nie nakłada się na przycisk i mieści się w szerokości ekranu
+    const card = await page.getByText('Krok 2: Face ID').boundingBox()
+    const btn = await page.getByRole('button', { name: 'Utwórz konto' }).boundingBox()
+    expect(card && btn && card.y + card.height <= btn.y).toBe(true)
+    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
     await shot(page, testInfo, 'setup-form')
   })
 
@@ -48,6 +55,7 @@ test('konfiguracja → klucz dostępu → Dziś → wylogowanie → logowanie kl
     await code.fill(E2E_SETUP_CODE)
     await submit.click()
     await expect(page.getByRole('heading', { name: 'Klucz dostępu' })).toBeVisible()
+    await expect(page.getByRole('progressbar', { name: 'Postęp konfiguracji' })).toHaveAttribute('aria-valuenow', '2')
     await shot(page, testInfo, 'setup-passkey')
   })
 
