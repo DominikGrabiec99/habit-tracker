@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-border: #d9d6ce;
+  --color-line: #eeece6;
+  --color-text: #17181a;
+  --color-text-muted: #5c5f63;
+  --color-accent-dark: #1f4a36;
+  --color-accent-light: #e6efe9;
+  --color-info: #3b7fb5;
+  --color-warning: #b54708;
+  --color-warning-bg: #fdebd9;
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-ctl: 12px;
+  --radius-card: 14px;
+  --radius-sheet: 16px;
+}
+
+/*
+ * Zmienne shadcn/ui zmapowane na tokeny z makiet (CLAUDE.md → „Design tokens”).
+ * Komponenty bazowe używają nazw semantycznych (bg-primary, text-muted-foreground, ...),
+ * dzięki czemu CLI shadcn może w przyszłości dodawać komponenty bez zmian w stylach.
+ * Uwaga: w shadcn `accent` to subtelne tło (hover), a kolor marki to `primary`.
+ */
+:root {
+  --radius: 12px;
+
+  --background: var(--color-bg);
+  --foreground: var(--color-text);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-text);
+  --primary: #2f6b4f;
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-accent-light);
+  --secondary-foreground: var(--color-accent-dark);
+  --muted: var(--color-line);
+  --muted-foreground: var(--color-text-muted);
+  --accent: var(--color-accent-light);
+  --accent-foreground: var(--color-accent-dark);
+  --destructive: var(--color-warning);
+  --destructive-foreground: #ffffff;
+  --border: var(--color-border);
+  --input: var(--color-border);
+  --ring: var(--color-info);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}

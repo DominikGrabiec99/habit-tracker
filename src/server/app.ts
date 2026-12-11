@@ -1,0 +1,31 @@
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { csrf } from 'hono/csrf'
+import { ERROR_CODES } from '@/shared/api-error'
+import type { AppEnv } from './env'
+import { AppError, notFound, onError, requireJson } from './middleware/errors'
+import { sessionMiddleware } from './middleware/session'
+import { authRoutes } from './routes/auth'
+import { setupRoutes } from './routes/setup'
+
+export const app = new Hono<AppEnv>().basePath('/api')
+
+app.onError(onError)
+app.notFound(notFound)
+
+export const MAX_BODY_BYTES = 16 * 1024
+
+app.use(
+  bodyLimit({
+    maxSize: MAX_BODY_BYTES,
+    onError: () => {
+      throw new AppError(413, ERROR_CODES.PAYLOAD_TOO_LARGE, 'Żądanie jest zbyt duże.')
+    },
+  }),
+)
+app.use(csrf())
+app.use(requireJson)
+app.use(sessionMiddleware)
+
+app.route('/setup', setupRoutes)
+app.route('/auth', authRoutes)

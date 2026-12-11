@@ -7,6 +7,7 @@ Szczegółowy plan, model danych, API i etapy: `docs/PLAN.md`. Czytaj go przed k
 ## Stack
 
 - React + Vite + TypeScript (strict), TanStack Router (file-based), TanStack Query, Zustand (tylko stan UI), Tailwind
+- UI: shadcn/ui na Radix (pakiet `radix-ui`), `class-variance-authority` + `clsx` + `tailwind-merge` (helper `cn()` w `src/client/lib/utils.ts`), `tw-animate-css`, ikony `lucide-react`, toasty `sonner`
 - PWA: `vite-plugin-pwa` (manifest, service worker, offline)
 - API: Hono na Cloudflare Workers, wszystkie ścieżki pod `/api/*`
 - Baza: Cloudflare D1 (SQLite) + Drizzle ORM, migracje w `drizzle/`
@@ -46,7 +47,10 @@ src/
       today/               # ekran Dziś, Top 3, podsumowanie dnia
       calendar/            # widoki dzień/tydzień/miesiąc
       journal/ review/ stats/ projects/ settings/
-    components/ui/         # Button, Input, Tabs, Checkbox, ProgressBar, Sheet, Toast
+    components/
+      atoms/               # Button, Input, Label, Checkbox, Badge, Skeleton, Progress, Icon
+      molecules/           # FormField, PasswordInput, Card, Tabs
+      organisms/           # BottomNav, ScreenHeader, EmptyState, ErrorState, FullScreenLoader, Dialog, AlertDialog, Sheet, Toaster
     lib/                   # api client, query keys, date.ts
     styles/tokens.css
   server/
@@ -66,7 +70,7 @@ wrangler.toml
 
 ## Zasady kodu
 
-- Zanim napiszesz nowy helper, hook albo komponent, przeszukaj `src/client/lib`, `src/client/features/*`, `src/client/components/ui`, `src/server` i `src/shared`. Reużywaj, nie duplikuj.
+- Zanim napiszesz nowy helper, hook albo komponent, przeszukaj `src/client/lib`, `src/client/features/*`, `src/client/components/{atoms,molecules,organisms}`, `src/server` i `src/shared`. Reużywaj, nie duplikuj.
 - Logika domenowa w `features/<obszar>` (klient) i `server/routes` + `db/queries` (serwer); `routes/` klienta tylko składa widoki.
 - Dane z serwera wyłącznie przez TanStack Query (bez kopiowania do Zustand). Odhaczanie nawyków i zadań: optimistic update z wycofaniem przy błędzie.
 - Każde wejście API walidowane schematem Zod z `src/shared`; te same schematy na kliencie.
@@ -75,6 +79,21 @@ wrangler.toml
 - Bez `any`. Typy z Drizzle (`InferSelectModel`) i z Zod (`z.infer`).
 - Teksty UI po polsku, kod i nazwy po angielsku.
 - Bez nowych zależności bez uzasadnienia; każda biblioteka serwerowa musi działać w runtime Workers.
+
+## Komponenty UI i ikony
+
+- **Ikony tylko z `lucide-react`** (przez atom `Icon`: `aria-hidden` dla dekoracyjnych, `strokeWidth` 2). Bez ręcznych SVG, chyba że lucide nie ma potrzebnej ikony.
+- **Komponenty bazowe w stylu shadcn/ui na Radix**, stylowane przez tokeny (zmienne shadcn zmapowane w `tokens.css`) i `cn()`. Kolor marki to `primary`; `accent` w shadcn to subtelne tło.
+- **Przed napisaniem komponentu** sprawdź, czy shadcn ma odpowiednik i czy nie istnieje już w `src/client/components/` (Grep/Glob). Reużywaj.
+- CLI `shadcn` (`components.json` jest skonfigurowany) może nie działać w środowisku bez dostępu do `ui.shadcn.com` — wtedy przenieś komponent ręcznie (kod z dokumentacji/GitHub), dopasuj importy do aliasów i umieść w odpowiedniej warstwie. CLI zapisuje do `atoms/`; molecules i organisms przenoś ręcznie.
+- **Warstwy i kierunek zależności** (egzekwowane regułą ESLint `no-restricted-imports` w `eslint.config.js`):
+  - `components/atoms` — importują tylko `lib/` i inne atoms,
+  - `components/molecules` — mogą atoms,
+  - `components/organisms` — mogą atoms i molecules,
+  - `features/<obszar>` — mogą wszystko z `components/`; `components/` nigdy nie importuje `features/` ani `routes/`,
+  - `routes/` — tylko składają widoki z `features/` i `components/`.
+- **Gdzie trafia komponent:** atom = pojedynczy element bez zależności od innych komponentów (Button, Input, Badge); molecule = kilka atomów w jednej małej całości, bez wiedzy o domenie (FormField = Label + Input + błąd, PasswordInput, Card); organism = większy, samodzielny blok UI bez logiki domenowej (BottomNav, EmptyState, AlertDialog, Sheet); feature = wszystko, co zna domenę lub dane (np. `features/navigation/AppBottomNav` łączy organizm BottomNav z listą pozycji, `features/auth/LogoutSection` składa AlertDialog z mutacją wylogowania).
+- Toasty: `import { toast } from 'sonner'`; `<Toaster />` (organizm) jest zamontowany w `routes/__root.tsx`.
 
 ## Limity Cloudflare (darmowy plan) — pilnuj ich
 

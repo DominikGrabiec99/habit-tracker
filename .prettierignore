@@ -1,0 +1,9 @@
+dist
+.wrangler
+node_modules
+drizzle
+src/client/routeTree.gen.ts
+package-lock.json
+.claude
+playwright-report
+test-results

@@ -7,3 +7,5 @@ playwright-report/
 test-results/
 *.log
 .DS_Store
+tests/e2e/screenshots/
+.wrangler/e2e-state/
