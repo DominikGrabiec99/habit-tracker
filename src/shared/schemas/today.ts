@@ -13,6 +13,7 @@ export const todayHabitSchema = z.object({
   schedule: scheduleSchema,
   log: z.object({ status: z.enum(['done', 'partial', 'skipped', 'freeze']), value: z.number() }).nullable(),
   streakBefore: z.number().int(),
+  streakCapped: z.boolean(),
   weekDone: z.number().int(),
 })
 export type TodayHabit = z.infer<typeof todayHabitSchema>

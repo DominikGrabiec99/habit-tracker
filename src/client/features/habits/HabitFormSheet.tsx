@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/client/components/atoms/Button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/client/components/organisms/Sheet'
 import { isApiError } from '@/client/lib/api'
@@ -79,12 +80,13 @@ export function HabitFormSheet({ open, onOpenChange, habit }: HabitFormSheetProp
                   pending={archive.isPending}
                   onConfirm={() =>
                     archive.mutate(
-                      { id: habit.id, name: habit.name },
+                      { id: habit.id },
                       {
                         onSuccess: () => {
                           setConfirmArchive(false)
                           onOpenChange(false)
                         },
+                        onError: () => toast.error('Nie udało się zarchiwizować nawyku.'),
                         onSettled: () => setConfirmArchive(false),
                       },
                     )

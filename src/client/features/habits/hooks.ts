@@ -48,7 +48,7 @@ export function useRestoreHabit() {
 export function useArchiveHabit() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id }: { id: number; name: string }) => habitsApi.archive(id),
+    mutationFn: ({ id }: { id: number }) => habitsApi.archive(id),
     onSuccess: async (_data, { id }) => {
       await invalidateHabitData(qc)
       toast('Zarchiwizowano', {

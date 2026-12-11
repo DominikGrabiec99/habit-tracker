@@ -8,6 +8,7 @@ import { ErrorState } from '@/client/components/organisms/ErrorState'
 import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
 import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 import { isApiError } from '@/client/lib/api'
+import { useOnline } from '@/client/lib/useOnline'
 import type { HabitDto } from '@/shared/schemas/habits'
 import { ArchivedHabits } from './ArchivedHabits'
 import { HabitDetailCard } from './HabitDetailCard'
@@ -23,6 +24,7 @@ export interface HabitsScreenProps {
 }
 
 export function HabitsScreen({ selectedId, onSelect }: HabitsScreenProps) {
+  const online = useOnline()
   const query = useQuery(habitsListQueryOptions)
   const reorder = useReorderHabits()
   const [formOpen, setFormOpen] = useState(false)
@@ -72,8 +74,13 @@ export function HabitsScreen({ selectedId, onSelect }: HabitsScreenProps) {
     />
   )
 
+  // networkMode 'online' pauzuje zapytania offline (fetchStatus 'paused') — nie ma wtedy błędu sieci.
+  const offline = !online || query.fetchStatus === 'paused' || (query.isError && isApiError(query.error) && query.error.isNetwork)
+
   let body
-  if (query.isPending) {
+  if (!data && offline) {
+    body = <ErrorState message="Brak połączenia z internetem." onRetry={() => void query.refetch()} retrying={query.isFetching} />
+  } else if (query.isPending) {
     body = <HabitsSkeleton />
   } else if (!data) {
     body = (
@@ -84,7 +91,6 @@ export function HabitsScreen({ selectedId, onSelect }: HabitsScreenProps) {
       />
     )
   } else {
-    const offline = query.isError && isApiError(query.error) && query.error.isNetwork
     body = (
       <div className="flex flex-col gap-5">
         {offline ? <OfflineNotice /> : null}

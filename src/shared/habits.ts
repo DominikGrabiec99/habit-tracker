@@ -31,8 +31,8 @@ export const HEATMAP_WEEKS = 12
 export const HEATMAP_DAYS = HEATMAP_WEEKS * 7
 /** Ile dni wstecz (od dziś) można zapisać/poprawić wpis. */
 export const LOG_BACKFILL_DAYS = 7
-/** Okno liczenia serii na liście i na ekranie Dziś (szczegół liczy bez okna). */
-export const STREAK_WINDOW_DAYS = 400
+/** Okno liczenia serii na liście i na ekranie Dziś (szczegół liczy bez okna); dłuższe serie → `currentStreakCapped`. */
+export const STREAK_WINDOW_DAYS = 120
 export const MAX_ACTIVE_HABITS = 50
 export const ALL_DAYS_MASK = 127
 

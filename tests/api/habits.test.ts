@@ -115,10 +115,38 @@ describe('archive / restore / order', () => {
     await call(`/api/habits/${a.id}/archive`, { method: 'POST', cookie })
     expect((await call(`/api/habits/${a.id}/archive`, { method: 'POST', cookie })).status).toBe(404)
     await call(`/api/habits/${a.id}/restore`, { method: 'POST', cookie })
-    expect((await call(`/api/habits/${a.id}/restore`, { method: 'POST', cookie })).status).toBe(404)
     expect((await call('/api/habits/777/archive', { method: 'POST', cookie })).status).toBe(404)
     expect((await call(`/api/habits/${a.id}/archive`, { method: 'POST' })).status).toBe(401)
     expect((await call(`/api/habits/${a.id}/restore`, { method: 'POST' })).status).toBe(401)
+  })
+
+  it('restore: 404 for a missing habit, 400 for an active one, both before the 50-habit limit', async () => {
+    const a = await createHabit(cookie, { name: 'A' })
+    const missing = await call('/api/habits/777/restore', { method: 'POST', cookie })
+    expect(missing.status).toBe(404)
+    expect(((await missing.json()) as { error: { message: string } }).error.message).toBe('Nie znaleziono nawyku.')
+    const active = await call(`/api/habits/${a.id}/restore`, { method: 'POST', cookie })
+    expect(active.status).toBe(400)
+    expect(((await active.json()) as { error: { code: string; message: string } }).error).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'Nawyk nie jest zarchiwizowany.',
+    })
+  })
+
+  it('order: ids must be exactly the active habits (400, nothing changes)', async () => {
+    const a = await createHabit(cookie, { name: 'A' })
+    const b = await createHabit(cookie, { name: 'B' })
+    const c = await createHabit(cookie, { name: 'C' })
+    await call(`/api/habits/${c.id}/archive`, { method: 'POST', cookie })
+    for (const ids of [[b.id, a.id, c.id], [b.id], [b.id, a.id, 999]]) {
+      const res = await call('/api/habits/order', { method: 'PUT', cookie, body: { ids } })
+      expect(res.status).toBe(400)
+      expect(((await res.json()) as { error: { message: string } }).error.message).toBe(
+        'Lista nawyków jest nieaktualna. Odśwież i spróbuj ponownie.',
+      )
+    }
+    const list = (await (await call('/api/habits', { cookie })).json()) as { active: { name: string }[] }
+    expect(list.active.map((h) => h.name)).toEqual(['A', 'B'])
   })
 
   it('reorders by array position (204)', async () => {

@@ -40,10 +40,20 @@ export function formatStepLabel(step: number, unit: string): string {
   return `+${formatNumber(step)} ${unit}`
 }
 
-/** „1 dzień”, „2 dni”, „12 dni”; tygodnie: „1 tydz.”, „4 tyg.”. */
-export function formatStreak(count: number, unit: 'days' | 'weeks' = 'days'): string {
-  if (unit === 'weeks') return `${count} ${count === 1 ? 'tydz.' : 'tyg.'}`
-  return `${count} ${count === 1 ? 'dzień' : 'dni'}`
+/** Sama jednostka serii: „dzień”/„dni”, „tydz.”/„tyg.”. */
+export function streakUnitLabel(count: number, unit: 'days' | 'weeks' = 'days'): string {
+  if (unit === 'weeks') return count === 1 ? 'tydz.' : 'tyg.'
+  return count === 1 ? 'dzień' : 'dni'
+}
+
+/** Liczba serii; gdy ucięta oknem liczenia — „120+”. */
+export function formatStreakCount(count: number, capped = false): string {
+  return capped ? `${count}+` : String(count)
+}
+
+/** „1 dzień”, „2 dni”, „12 dni”, „120+ dni”; tygodnie: „1 tydz.”, „4 tyg.”. */
+export function formatStreak(count: number, unit: 'days' | 'weeks' = 'days', capped = false): string {
+  return `${formatStreakCount(count, capped)} ${streakUnitLabel(capped ? 2 : count, unit)}`
 }
 
 export function formatPercent(rate: number | null): string {

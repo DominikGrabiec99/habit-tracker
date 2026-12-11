@@ -15,6 +15,7 @@ function item(status: 'done' | 'partial' | 'skipped' | 'freeze' | null): TodayHa
     schedule: { type: 'daily' },
     log: status ? { status, value: 0 } : null,
     streakBefore: 0,
+    streakCapped: false,
     weekDone: 0,
   }
 }

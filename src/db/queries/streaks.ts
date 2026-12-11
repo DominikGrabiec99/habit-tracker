@@ -28,6 +28,7 @@ function selectStreakRows(db: Db, body: SQL) {
       longest: sql<number>`longest`,
       current: sql<number>`current`,
       streak_before: sql<number>`streak_before`,
+      capped: sql<number>`capped`,
     })
     .from(sql`(${body}) AS streaks`)
 }
@@ -37,6 +38,8 @@ export const streakRowSchema = z.object({
   longest: z.number().int(),
   current: z.number().int(),
   streak_before: z.number().int(),
+  /** 1 = obecna seria sięga początku okna (wartość może być zaniżona). */
+  capped: z.number().int(),
 })
 export type StreakRow = z.infer<typeof streakRowSchema>
 
@@ -46,6 +49,8 @@ export interface StreakScope {
   /** Dolna granica okna (YYYY-MM-DD); szczegół liczy bez okna. */
   from: string
   today: string
+  /** `true` = `from` to okno (nie początek historii) — wtedy wykrywamy serię uciętą oknem. */
+  windowed?: boolean
 }
 
 export function streakWindowFrom(today: string): string {
@@ -56,22 +61,45 @@ function habitFilter(habitId: number | null): SQL {
   return habitId === null ? sql`h.archived_at IS NULL` : sql`h.id = ${habitId}`
 }
 
+/** Filtr po `habit_logs.habit_id` (prefiks PK `(habit_id, date)`), bez skanu logów archiwalnych nawyków. */
+function logHabitFilter(habitId: number | null): SQL {
+  return habitId === null
+    ? sql`hl.habit_id IN (SELECT id FROM habits WHERE archived_at IS NULL)`
+    : sql`hl.habit_id = ${habitId}`
+}
+
 /**
  * Serie dzienne (daily/weekdays): kolejne NALEŻNE dni z `done`; dni nienależne nie przerywają,
  * `freeze` mostkuje (nie wydłuża), `skipped`/brak wpisu przerywa. Dziś bez wpisu nie przerywa.
+ * Dzisiejszy `skipped` na dniu należnym zeruje `current`/`streak_before` (`longest` zostaje);
+ * `skipped` na dniu nienależnym jest ignorowany. Czyta tylko `done`/`freeze` (+ dzisiejszy `skipped`).
+ * `capped` = obecna seria zaczyna się na pierwszym dniu należnym okna (przy `windowed`).
  */
 export function dailyStreaksQuery(db: Db, scope: StreakScope) {
   const yd = dayNumber(scope.today) - 1
   const ord = (d: string) => dueOrdinalSql(d, 'm')
+  const todayDow = dayNumber(scope.today) % 7
+  const capCond = scope.windowed
+    ? sql.raw(`start_ord <= ${ord(String(dayNumber(scope.from) - 1))} + 1`)
+    : sql.raw('0')
   return selectStreakRows(db, sql`
     WITH l AS (
       SELECT hl.habit_id AS habit_id, hl.date AS date, hl.status AS status, h.schedule_days AS m,
              ${sql.raw(DAY_NO('hl.date'))} AS d
       FROM habit_logs hl JOIN habits h ON h.id = hl.habit_id
-      WHERE ${habitFilter(scope.habitId)}
+      WHERE ${logHabitFilter(scope.habitId)}
         AND h.schedule_type <> 'per_week'
         AND hl.date BETWEEN ${scope.from} AND ${scope.today}
         AND hl.status IN ('done', 'freeze')
+    ),
+    sk AS (
+      SELECT hl.habit_id AS habit_id
+      FROM habit_logs hl JOIN habits h ON h.id = hl.habit_id
+      WHERE ${logHabitFilter(scope.habitId)}
+        AND h.schedule_type <> 'per_week'
+        AND hl.date = ${scope.today}
+        AND hl.status = 'skipped'
+        AND ((h.schedule_days >> ${todayDow}) & 1) = 1
     ),
     o AS (
       SELECT habit_id, date, status, m, ${sql.raw(ord('d'))} AS ord FROM l WHERE ((m >> (d % 7)) & 1) = 1
@@ -82,15 +110,19 @@ export function dailyStreaksQuery(db: Db, scope: StreakScope) {
       FROM o
     ),
     runs AS (
-      SELECT habit_id, m, MAX(ord) AS end_ord,
+      SELECT habit_id, m, MIN(ord) AS start_ord, MAX(ord) AS end_ord,
              SUM(status = 'done') AS len,
              SUM(status = 'done' AND date = ${scope.today}) AS today_done
       FROM g GROUP BY habit_id, grp
     )
     SELECT habit_id,
            MAX(len) AS longest,
-           MAX(CASE WHEN end_ord >= ${sql.raw(ord(String(yd)))} THEN len ELSE 0 END) AS current,
-           MAX(CASE WHEN end_ord >= ${sql.raw(ord(String(yd)))} THEN len - today_done ELSE 0 END) AS streak_before
+           CASE WHEN habit_id IN (SELECT habit_id FROM sk) THEN 0
+                ELSE MAX(CASE WHEN end_ord >= ${sql.raw(ord(String(yd)))} THEN len ELSE 0 END) END AS current,
+           CASE WHEN habit_id IN (SELECT habit_id FROM sk) THEN 0
+                ELSE MAX(CASE WHEN end_ord >= ${sql.raw(ord(String(yd)))} THEN len - today_done ELSE 0 END) END AS streak_before,
+           CASE WHEN habit_id IN (SELECT habit_id FROM sk) THEN 0
+                ELSE MAX(CASE WHEN end_ord >= ${sql.raw(ord(String(yd)))} AND ${capCond} THEN 1 ELSE 0 END) END AS capped
     FROM runs GROUP BY habit_id
   `)
 }
@@ -134,7 +166,8 @@ export function weeklyStreaksQuery(db: Db, scope: StreakScope) {
     SELECT habit_id,
            MAX(len) AS longest,
            MAX(CASE WHEN end_w = ${wt} THEN len ELSE 0 END) AS current,
-           0 AS streak_before
+           0 AS streak_before,
+           0 AS capped
     FROM runs GROUP BY habit_id
   `)
 }

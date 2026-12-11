@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { todayInWarsaw } from '@/client/lib/date'
 import { queryKeys } from '@/client/lib/queryKeys'
 
@@ -7,16 +7,15 @@ import { queryKeys } from '@/client/lib/queryKeys'
 export function useCurrentDay(): string {
   const qc = useQueryClient()
   const [day, setDay] = useState(() => todayInWarsaw())
+  const dayRef = useRef(day)
   useEffect(() => {
     const check = () => {
       const now = todayInWarsaw()
-      setDay((previous) => {
-        if (previous !== now) {
-          void qc.invalidateQueries({ queryKey: queryKeys.today })
-          void qc.invalidateQueries({ queryKey: queryKeys.habits })
-        }
-        return now
-      })
+      if (dayRef.current === now) return
+      dayRef.current = now
+      setDay(now)
+      void qc.invalidateQueries({ queryKey: queryKeys.today })
+      void qc.invalidateQueries({ queryKey: queryKeys.habits })
     }
     const id = window.setInterval(check, 60_000)
     document.addEventListener('visibilitychange', check)

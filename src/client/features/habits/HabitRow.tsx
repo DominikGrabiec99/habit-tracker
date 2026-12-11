@@ -3,7 +3,7 @@ import { Button } from '@/client/components/atoms/Button'
 import { Icon } from '@/client/components/atoms/Icon'
 import { cn } from '@/client/lib/utils'
 import type { HabitListItem } from '@/shared/schemas/habits'
-import { formatSchedule } from './format'
+import { formatSchedule, formatStreak, formatStreakCount, streakUnitLabel } from './format'
 import { HabitIconBadge } from './HabitIconBadge'
 import { WeekDots } from './WeekDots'
 import { buildWeekDots } from './weekDots'
@@ -50,8 +50,16 @@ export function HabitRow({ habit, week, selected, onSelect, reordering, canMoveU
               {habit.weekDone}/{perWeek}
             </span>
           ) : (
-            <span aria-label={`seria ${habit.currentStreak} dni`} className="font-display text-base font-semibold leading-none">
-              {habit.currentStreak}
+            <span
+              aria-label={`seria ${formatStreak(habit.currentStreak, 'days', habit.currentStreakCapped)}`}
+              className="flex items-baseline gap-1 leading-none"
+            >
+              <span className="font-display text-base font-semibold">
+                {formatStreakCount(habit.currentStreak, habit.currentStreakCapped)}
+              </span>
+              <span aria-hidden="true" className="text-[11px] text-muted-foreground">
+                {streakUnitLabel(habit.currentStreakCapped ? 2 : habit.currentStreak)}
+              </span>
             </span>
           )}
           <WeekDots dots={dots} />

@@ -15,13 +15,19 @@ todayRoutes.get('/', async (c) => {
   const [habits, logs, streakRows] = await db.batch([
     activeHabitsQuery(db),
     activeLogsInRangeQuery(db, startOfWeek(today), today),
-    dailyStreaksQuery(db, { habitId: null, from: streakWindowFrom(today), today }),
+    dailyStreaksQuery(db, { habitId: null, from: streakWindowFrom(today), today, windowed: true }),
   ])
   const streaks = parseStreakRows(streakRows)
   const dow = weekdayIndex(today)
+  const logsByHabit = new Map<number, typeof logs>()
+  for (const l of logs) {
+    const list = logsByHabit.get(l.habitId)
+    if (list) list.push(l)
+    else logsByHabit.set(l.habitId, [l])
+  }
   const items: TodayHabit[] = []
   for (const h of habits) {
-    const own = logs.filter((l) => l.habitId === h.id)
+    const own = logsByHabit.get(h.id) ?? []
     const todayLog = own.find((l) => l.date === today) ?? null
     const weekDone = own.filter((l) => l.status === 'done' && l.date < today).length
     const perWeek = h.scheduleType === 'per_week'
@@ -39,6 +45,7 @@ todayRoutes.get('/', async (c) => {
       schedule: rowSchedule(h),
       log: todayLog ? { status: todayLog.status, value: todayLog.value } : null,
       streakBefore: perWeek ? 0 : (streaks.get(h.id)?.streak_before ?? 0),
+      streakCapped: !perWeek && (streaks.get(h.id)?.capped ?? 0) === 1,
       weekDone: perWeek ? weekDone : 0,
     })
   }

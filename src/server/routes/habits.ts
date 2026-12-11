@@ -56,7 +56,7 @@ habitRoutes.get('/', async (c) => {
     activeHabitsQuery(db),
     archivedHabitsQuery(db),
     activeLogsInRangeQuery(db, weekStart, today),
-    dailyStreaksQuery(db, { habitId: null, from: streakWindowFrom(today), today }),
+    dailyStreaksQuery(db, { habitId: null, from: streakWindowFrom(today), today, windowed: true }),
   ])
   const streaks = parseStreakRows(streakRows)
   const logsByHabit = new Map<number, LogDto[]>()
@@ -72,6 +72,7 @@ habitRoutes.get('/', async (c) => {
         ...toHabitDto(row),
         weekLogs,
         currentStreak: row.scheduleType === 'per_week' ? 0 : (streaks.get(row.id)?.current ?? 0),
+        currentStreakCapped: row.scheduleType !== 'per_week' && (streaks.get(row.id)?.capped ?? 0) === 1,
         weekDone: weekLogs.filter((l) => l.status === 'done').length,
       }
     }),
@@ -83,7 +84,10 @@ habitRoutes.get('/', async (c) => {
 
 habitRoutes.put('/order', async (c) => {
   const { ids } = await parseJson(c, reorderSchema)
-  await reorderHabits(getDb(c.env.DB), ids)
+  const ok = await reorderHabits(getDb(c.env.DB), ids)
+  if (!ok) {
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Lista nawyków jest nieaktualna. Odśwież i spróbuj ponownie.', 'ids')
+  }
   return c.body(null, 204)
 })
 
@@ -152,6 +156,9 @@ habitRoutes.post('/:id{[0-9]+}/archive', async (c) => {
 habitRoutes.post('/:id{[0-9]+}/restore', async (c) => {
   const db = getDb(c.env.DB)
   const id = idParam(c)
+  const existing = await findHabit(db, id)
+  if (!existing) throw notFoundHabit()
+  if (!existing.archivedAt) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Nawyk nie jest zarchiwizowany.')
   const { count, maxSort } = await activeStats(db)
   if (count >= MAX_ACTIVE_HABITS) {
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, `Możesz mieć najwyżej ${MAX_ACTIVE_HABITS} aktywnych nawyków.`)

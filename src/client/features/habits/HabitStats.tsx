@@ -3,8 +3,8 @@ import { formatPercent, formatStreak } from './format'
 
 export function HabitStats({ stats }: { stats: HabitDetailResponse['stats'] }) {
   const items = [
-    { label: 'obecna seria', value: stats.unit === 'weeks' ? formatStreak(stats.currentStreak, 'weeks') : String(stats.currentStreak) },
-    { label: 'najdłuższa seria', value: stats.unit === 'weeks' ? formatStreak(stats.longestStreak, 'weeks') : String(stats.longestStreak) },
+    { label: 'obecna seria', value: formatStreak(stats.currentStreak, stats.unit) },
+    { label: 'najdłuższa seria', value: formatStreak(stats.longestStreak, stats.unit) },
     { label: 'realizacja', value: formatPercent(stats.completionRate) },
   ]
   return (

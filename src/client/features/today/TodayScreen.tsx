@@ -9,6 +9,7 @@ import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 import { HabitFormSheet } from '@/client/features/habits/HabitFormSheet'
 import { habitsListQueryOptions } from '@/client/features/habits/queries'
 import { isApiError } from '@/client/lib/api'
+import { useOnline } from '@/client/lib/useOnline'
 import { formatDayLongPl, capitalizeFirst } from '@/client/lib/date'
 import type { TodayHabit } from '@/shared/schemas/today'
 import { computeDayProgress } from './dayProgress'
@@ -21,6 +22,7 @@ import { useCurrentDay } from './useCurrentDay'
 
 export function TodayScreen() {
   const currentDay = useCurrentDay()
+  const online = useOnline()
   const query = useQuery(todayQueryOptions)
   const [formOpen, setFormOpen] = useState(false)
   const [moreHabitId, setMoreHabitId] = useState<number | null>(null)
@@ -29,8 +31,13 @@ export function TodayScreen() {
   const date = data?.date ?? currentDay
   const moreHabit: TodayHabit | null = data?.habits.items.find((h) => h.id === moreHabitId) ?? null
 
+  // networkMode 'online' pauzuje zapytania offline (fetchStatus 'paused') — nie ma wtedy błędu sieci.
+  const offline = !online || query.fetchStatus === 'paused' || (query.isError && isApiError(query.error) && query.error.isNetwork)
+
   let body
-  if (query.isPending) {
+  if (!data && offline) {
+    body = <ErrorState message="Brak połączenia z internetem." onRetry={() => void query.refetch()} retrying={query.isFetching} />
+  } else if (query.isPending) {
     body = <TodaySkeleton />
   } else if (!data) {
     body = (
@@ -41,7 +48,6 @@ export function TodayScreen() {
       />
     )
   } else {
-    const offline = query.isError && isApiError(query.error) && query.error.isNetwork
     const items = data.habits.items
     body = (
       <>

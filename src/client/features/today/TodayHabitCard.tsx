@@ -3,6 +3,7 @@ import { Button } from '@/client/components/atoms/Button'
 import { Icon } from '@/client/components/atoms/Icon'
 import { Progress } from '@/client/components/atoms/Progress'
 import { cn } from '@/client/lib/utils'
+import { isDueOn, ALL_DAYS_MASK, daysToMask } from '@/shared/habits'
 import type { TodayHabit } from '@/shared/schemas/today'
 import { HabitIconBadge } from '@/client/features/habits/HabitIconBadge'
 import { formatQuantity, formatStepLabel, formatStreak } from '@/client/features/habits/format'
@@ -31,10 +32,14 @@ function MoreButton({ habit, onMore, light }: { habit: TodayHabit; onMore: (habi
 }
 
 /** Seria po uwzględnieniu dzisiejszego wpisu; dla „X razy w tyg.” — postęp tygodnia. */
-function progressText(habit: TodayHabit, done: boolean): string | null {
+function dueMask(habit: TodayHabit): number {
+  return habit.schedule.type === 'weekdays' ? daysToMask(habit.schedule.days) : ALL_DAYS_MASK
+}
+
+function progressText(habit: TodayHabit, done: boolean, date: string): string | null {
   if (habit.schedule.type === 'per_week') return `${habit.weekDone + (done ? 1 : 0)}/${habit.schedule.times} w tym tygodniu`
-  const streak = habit.streakBefore + (done ? 1 : 0)
-  return streak > 0 ? `Seria: ${formatStreak(streak)}` : null
+  const streak = habit.streakBefore + (done && isDueOn(date, dueMask(habit)) ? 1 : 0)
+  return streak > 0 ? `Seria: ${formatStreak(streak, 'days', habit.streakCapped)}` : null
 }
 
 export function TodayHabitCard({ habit, date, onMore }: TodayHabitCardProps) {
@@ -43,16 +48,16 @@ export function TodayHabitCard({ habit, date, onMore }: TodayHabitCardProps) {
   return habit.type === 'quantity' && habit.target ? (
     <QuantityCard habit={habit} onIncrement={() => apply({ type: 'increment' })} onMore={onMore} />
   ) : (
-    <BoolCard habit={habit} onToggle={() => apply({ type: 'toggle' })} onMore={onMore} />
+    <BoolCard habit={habit} date={date} onToggle={() => apply({ type: 'toggle' })} onMore={onMore} />
   )
 }
 
-function BoolCard({ habit, onToggle, onMore }: { habit: TodayHabit; onToggle: () => void; onMore: (habit: TodayHabit) => void }) {
+function BoolCard({ habit, date, onToggle, onMore }: { habit: TodayHabit; date: string; onToggle: () => void; onMore: (habit: TodayHabit) => void }) {
   const status = habit.log?.status ?? null
   const done = status === 'done'
   const freeze = status === 'freeze'
   const skipped = status === 'skipped'
-  const text = progressText(habit, done)
+  const text = progressText(habit, done, date)
   const label = [habit.name, text?.replace('Seria: ', 'seria ').replace(' w tym tygodniu', ' w tygodniu'), freeze ? 'dzień wolny' : null, skipped ? 'pominięte' : null]
     .filter(Boolean)
     .join(', ')

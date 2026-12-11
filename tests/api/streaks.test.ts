@@ -126,16 +126,17 @@ describe('daily streaks', () => {
     expect((await detail(h.id)).stats).toMatchObject({ currentStreak: 4, longestStreak: 4 })
   })
 
-  it('detail counts beyond the 400-day list window', async () => {
+  it('detail counts beyond the 120-day list window', async () => {
     const h = await createHabit(cookie)
     await setStartDate(h.id, '2025-01-01')
     const from = addDays('2026-12-11', -499)
     await seedPattern(h.id, from, 'D'.repeat(500))
     expect((await detail(h.id)).stats).toMatchObject({ currentStreak: 500, longestStreak: 500 })
-    const today = (await (await call('/api/today', { cookie })).json()) as { habits: { items: { streakBefore: number }[] } }
-    // lista/Dziś liczą w oknie 400 dni (+1 dzień granicy)
-    expect(today.habits.items[0]?.streakBefore).toBeLessThanOrEqual(401)
-    expect(today.habits.items[0]?.streakBefore).toBeGreaterThan(390)
+    const today = (await (await call('/api/today', { cookie })).json()) as { habits: { items: { streakBefore: number; streakCapped: boolean }[] } }
+    // lista/Dziś liczą w oknie 120 dni (+1 dzień granicy) i oznaczają serię jako uciętą
+    expect(today.habits.items[0]?.streakBefore).toBeLessThanOrEqual(121)
+    expect(today.habits.items[0]?.streakBefore).toBeGreaterThan(110)
+    expect(today.habits.items[0]?.streakCapped).toBe(true)
   }, 30_000)
 })
 
@@ -264,5 +265,30 @@ describe('SQL ordinal parity', () => {
       const row = await env.DB.prepare(`SELECT ${exprs.join(', ')}`).first<Record<string, number>>()
       days.forEach((d, i) => expect(row?.[`c${i}`], `d=${d} mask=${mask}`).toBe(dueOrdinal(d, mask)))
     }
+  })
+})
+
+describe('okno serii na liście (STREAK_WINDOW_DAYS)', () => {
+  it('seria dłuższa niż okno: lista zwraca wartość uciętą z currentStreakCapped, szczegół dokładną', async () => {
+    const h = await createHabit(cookie)
+    await setStartDate(h.id, '2026-07-01')
+    for (let i = 0; i < 130; i++) await seedLog(h.id, addDays('2026-12-11', -i), 'done')
+    const list = (await (await call('/api/habits', { cookie })).json()) as {
+      active: { id: number; currentStreak: number; currentStreakCapped: boolean }[]
+    }
+    const item = list.active.find((x) => x.id === h.id)
+    expect(item?.currentStreakCapped).toBe(true)
+    expect(item?.currentStreak).toBeLessThan(130)
+    expect((await detail(h.id)).stats.currentStreak).toBe(130)
+  })
+
+  it('krótka seria nie jest oznaczona jako ucięta', async () => {
+    const h = await createHabit(cookie)
+    await setStartDate(h.id, '2026-12-01')
+    await seed(h.id, { '2026-12-09': 'done', '2026-12-10': 'done' })
+    const list = (await (await call('/api/habits', { cookie })).json()) as {
+      active: { id: number; currentStreak: number; currentStreakCapped: boolean }[]
+    }
+    expect(list.active.find((x) => x.id === h.id)).toMatchObject({ currentStreak: 2, currentStreakCapped: false })
   })
 })

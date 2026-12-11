@@ -100,6 +100,8 @@ export type HabitDto = z.infer<typeof habitDtoSchema>
 export const habitListItemSchema = habitDtoSchema.extend({
   weekLogs: z.array(logDtoSchema),
   currentStreak: z.number().int(),
+  /** Obecna seria sięga początku okna liczenia (np. 120 dni) — UI pokazuje „120+”. */
+  currentStreakCapped: z.boolean(),
   weekDone: z.number().int(),
 })
 export type HabitListItem = z.infer<typeof habitListItemSchema>

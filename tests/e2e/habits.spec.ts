@@ -190,14 +190,14 @@ test('heatmapa: 84 komórki, podsumowanie, po odhaczeniu dziś komórka zrobiona
   const heatmap = page.getByRole('img', { name: /^Ostatnie 12 tygodni:/ })
   await expect(heatmap).toHaveAttribute('aria-label', /zrobione 0 z \d+ dni należnych/)
   await expect(heatmap.locator('> span')).toHaveCount(84)
-  await expect(page.getByText('obecna seria').locator('..').getByRole('definition')).toHaveText('0')
+  await expect(page.getByText('obecna seria').locator('..').getByRole('definition')).toHaveText('0 dni')
   await expect(page.getByText('realizacja').locator('..').getByRole('definition')).toHaveText('—')
 
   await seedLog(page, id, warsawToday(), { status: 'done' })
   await page.reload()
   await expect(heatmap).toHaveAttribute('aria-label', /zrobione 1 z \d+ dni należnych/)
   await expect(heatmap.locator('> span[title$=": zrobione"]')).toHaveCount(1)
-  await expect(page.getByText('obecna seria').locator('..').getByRole('definition')).toHaveText('1')
+  await expect(page.getByText('obecna seria').locator('..').getByRole('definition')).toHaveText('1 dzień')
 
   const dots = page.getByRole('region', { name: 'Twoje nawyki' }).getByRole('img', { name: /: zrobione/ })
   await expect(dots).toHaveAttribute('aria-label', /^pon: .*nd: /)

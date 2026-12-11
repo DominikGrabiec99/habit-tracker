@@ -48,3 +48,18 @@ describe('dzisiejszy wpis skipped przerywa obecną serię', () => {
     expect(item.streakBefore).toBe(0)
   })
 })
+
+describe('skipped na dniu nienależnym jest ignorowany', () => {
+  it('nawyk pon–śr (dziś piątek): dzisiejszy skipped nie zeruje serii', async () => {
+    const h = await createHabit(cookie, { schedule: { type: 'weekdays', days: [0, 1, 2] } })
+    await setStartDate(h.id, '2026-12-01')
+    for (const d of ['2026-12-07', '2026-12-08', '2026-12-09']) await seedLog(h.id, d, 'done')
+    await seedLog(h.id, '2026-12-11', 'skipped')
+    const res = await call(`/api/habits/${h.id}`, { cookie })
+    const body = (await res.json()) as { stats: { currentStreak: number; longestStreak: number } }
+    expect(body.stats.currentStreak).toBe(3)
+    expect(body.stats.longestStreak).toBe(3)
+    const list = (await (await call('/api/habits', { cookie })).json()) as { active: { id: number; currentStreak: number }[] }
+    expect(list.active.find((x) => x.id === h.id)?.currentStreak).toBe(3)
+  })
+})
