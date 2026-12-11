@@ -68,5 +68,11 @@ Uwagi:
 ## Bezpieczeństwo (skrót)
 
 - Hasło: PBKDF2-SHA256, 50 000 iteracji (kompromis względem limitu 10 ms CPU; OWASP zaleca 600 000 — rekompensują min. 12 znaków, blokada po 5 błędach / 15 min i passkey).
+- Logowanie hasłem: blokada po 5 złych próbach w 15 minut trwa 15 minut i jest **globalna** (jedno konto, jeden licznik) — ktoś obcy może więc na 15 minut zablokować logowanie hasłem. Logowanie kluczem dostępu (passkey) nie podlega blokadzie i działa wtedy dalej. Licznik jest liczony atomowo w SQL (tabela `throttle`), więc równoległe żądania go nie obejdą.
+- Limity żądań: body do 16 KB (413), maks. 20 aktywnych wyzwań logowania (429).
 - Sesja: losowy token w ciasteczku `ht_session` (`HttpOnly; SameSite=Lax; Secure` na https), w D1 tylko sha256 tokenu; ważność 1 rok, przedłużana najwyżej raz na dobę.
 - Wszystkie endpointy poza `/api/setup`, `/api/setup/status`, `/api/auth/login`, `/api/auth/login/options` i `/api/calendar.ics` wymagają sesji.
+
+## Znane ograniczenia
+
+- `.npmrc` ustawia `legacy-peer-deps=true`. Bez tego `npm install` / `npm ci` (npm 10.9) kończy się błędem wewnętrznym Arborista przy rozwiązywaniu peer dependencies (vitest / vite / @types/node). Nie udało się wskazać konkretnego konfliktu do nadpisania przez `overrides`; do ponownej próby po aktualizacji npm lub zależności.

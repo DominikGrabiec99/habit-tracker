@@ -11,7 +11,7 @@ import { safeStringEqual, sha256Hex } from '../lib/crypto'
 import { setSessionCookie } from '../lib/cookies'
 import { hashPassword } from '../lib/password'
 import { buildSession } from '../lib/session'
-import { assertNotLocked, parseThrottle, registerFailure, resetThrottleQuery } from '../lib/throttle'
+import { reserveAttempt, resetThrottleQuery } from '../lib/throttle'
 import { newUserHandle } from '../lib/webauthn'
 import { AppError, parseJson } from '../middleware/errors'
 
@@ -26,7 +26,7 @@ setupRoutes.get('/status', async (c) => {
 
 setupRoutes.post('/', async (c) => {
   const db = getDb(c.env.DB)
-  const settings = await getSettings(db, ['password_hash', 'setup_throttle'])
+  const settings = await getSettings(db, ['password_hash'])
 
   // 1. Konto już istnieje → zawsze 403, przed jakąkolwiek walidacją.
   if (settings['password_hash']) throw new AppError(403, ERROR_CODES.SETUP_DONE, 'Konto jest już skonfigurowane.')
@@ -35,17 +35,14 @@ setupRoutes.post('/', async (c) => {
   const setupCode = c.env.SETUP_CODE
   if (!setupCode) throw new AppError(503, ERROR_CODES.SETUP_UNAVAILABLE, 'Konfiguracja jest niedostępna: brak SETUP_CODE na serwerze.')
 
-  // 3. Throttling.
-  const nowMs = Date.now()
-  const throttle = parseThrottle(settings['setup_throttle'])
-  assertNotLocked(throttle, nowMs)
-
-  // 4. Walidacja.
+  // 3. Walidacja (błędne body nie zużywa prób).
   const input = await parseJson(c, setupRequestSchema)
+
+  // 4. Throttling: atomowa rezerwacja próby przed porównaniem kodu.
+  await reserveAttempt(db, 'setup', Date.now())
 
   // 5. Kod konfiguracji.
   if (!(await safeStringEqual(input.setupCode, setupCode))) {
-    await registerFailure(db, 'setup_throttle', throttle, nowMs)
     throw new AppError(401, ERROR_CODES.INVALID_SETUP_CODE, 'Nieprawidłowy kod konfiguracji.', 'setupCode')
   }
 
@@ -57,7 +54,7 @@ setupRoutes.post('/', async (c) => {
     insertSettingIfAbsentQuery(db, 'password_hash', passwordHash, now),
     insertSettingIfAbsentQuery(db, 'webauthn_user_id', newUserHandle(), now),
     session.query,
-    ...resetThrottleQuery(db, 'setup_throttle', throttle),
+    resetThrottleQuery(db, 'setup'),
   ])
 
   // Wyścig: ktoś inny zdążył założyć konto — wycofaj naszą sesję.

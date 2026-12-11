@@ -59,7 +59,8 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 | passkeys | credential_id, public_key, counter, transports, device_name, created_at, last_used_at | |
 | auth_challenges | id, challenge, purpose (register / login), expires_at | Jednorazowe wyzwania WebAuthn, 5 min |
 | push_subscriptions | endpoint, p256dh, auth, created_at | |
-| settings | key, value, updated_at | hash hasła, webauthn_user_id, throttling logowania/konfiguracji, token .ics, godziny powiadomień |
+| settings | key, value, updated_at | hash hasła, webauthn_user_id, token .ics, godziny powiadomień |
+| throttle | key (login/setup), failures, window_start, locked_until (ms) | atomowy licznik nieudanych prób logowania hasłem i kodu konfiguracji (5 błędów w 15 min → blokada 15 min) |
 
 Indeksy: `habit_logs(date)`, `tasks(date, status)`, `goals(period, period_start)`, `sessions(expires_at)`, `auth_challenges(expires_at)`.
 

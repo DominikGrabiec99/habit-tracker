@@ -38,6 +38,7 @@ export async function resetDb(): Promise<void> {
     env.DB.prepare('DELETE FROM sessions'),
     env.DB.prepare('DELETE FROM passkeys'),
     env.DB.prepare('DELETE FROM auth_challenges'),
+    env.DB.prepare('DELETE FROM throttle'),
   ])
 }
 

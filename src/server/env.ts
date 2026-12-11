@@ -1,6 +1,5 @@
 export interface Env {
   DB: D1Database
-  ASSETS?: Fetcher
   /** Secret: kod jednorazowej konfiguracji konta (wrangler secret / .dev.vars). */
   SETUP_CODE?: string
 }

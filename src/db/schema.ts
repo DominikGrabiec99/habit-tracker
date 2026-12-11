@@ -41,3 +41,11 @@ export const authChallenges = sqliteTable(
   },
   (t) => [index('auth_challenges_expires_at_idx').on(t.expiresAt)],
 )
+
+/** Licznik nieudanych prób (logowanie hasłem / kod konfiguracji). Czasy w ms od epoki. */
+export const throttle = sqliteTable('throttle', {
+  key: text('key', { enum: ['login', 'setup'] }).primaryKey(),
+  failures: integer('failures').notNull().default(0),
+  windowStart: integer('window_start').notNull(),
+  lockedUntil: integer('locked_until').notNull().default(0),
+})

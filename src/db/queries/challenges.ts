@@ -1,4 +1,4 @@
-import { and, eq, lte } from 'drizzle-orm'
+import { and, eq, lte, sql } from 'drizzle-orm'
 import type { Db } from '../client'
 import { authChallenges } from '../schema'
 
@@ -21,4 +21,25 @@ export async function consumeChallenge(db: Db, id: string, purpose: Purpose, now
   const row = rows[0]
   if (!row || row.expiresAt <= now) return null
   return row.challenge
+}
+
+export const MAX_ACTIVE_CHALLENGES = 20
+
+/**
+ * Wstawia wyzwanie tylko, gdy niewygasłych jest mniej niż `max` (licznik po indeksie expires_at,
+ * jedno atomowe zapytanie). Zwraca false, gdy limit osiągnięty — wtedy nic nie zapisano.
+ */
+export async function insertChallengeIfRoom(
+  db: Db,
+  c: { id: string; challenge: string; purpose: Purpose; expiresAt: string },
+  now: string,
+  max = MAX_ACTIVE_CHALLENGES,
+): Promise<boolean> {
+  const rows = await db.all<{ id: string }>(
+    sql`INSERT INTO auth_challenges (id, challenge, purpose, expires_at)
+        SELECT ${c.id}, ${c.challenge}, ${c.purpose}, ${c.expiresAt}
+        WHERE (SELECT COUNT(*) FROM auth_challenges WHERE expires_at > ${now}) < ${max}
+        RETURNING id`,
+  )
+  return rows.length > 0
 }

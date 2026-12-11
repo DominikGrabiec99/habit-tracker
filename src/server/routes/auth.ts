@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { getDb } from '@/db/client'
-import { consumeChallenge, deleteExpiredChallengesQuery, insertChallengeQuery } from '@/db/queries/challenges'
+import { consumeChallenge, deleteExpiredChallengesQuery, insertChallengeIfRoom, insertChallengeQuery } from '@/db/queries/challenges'
 import { anyPasskeyQuery, findPasskey, insertPasskeyQuery, listPasskeysQuery, updatePasskeyUsageQuery } from '@/db/queries/passkeys'
 import { deleteExpiredSessionsQuery, deleteSessionQuery } from '@/db/queries/sessions'
 import { getSettings, settingsQuery, upsertSettingQuery } from '@/db/queries/settings'
@@ -13,7 +13,7 @@ import { bytesToBase64Url, randomToken, sha256Hex } from '../lib/crypto'
 import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../lib/cookies'
 import { hashPassword, verifyPassword } from '../lib/password'
 import { buildSession } from '../lib/session'
-import { assertNotLocked, parseThrottle, registerFailure, resetThrottleQuery } from '../lib/throttle'
+import { reserveAttempt, resetThrottleQuery } from '../lib/throttle'
 import {
   authenticationOptions,
   CHALLENGE_TTL_MS,
@@ -35,12 +35,22 @@ authRoutes.post('/login/options', async (c) => {
   const [passkeys] = await db.batch([listPasskeysQuery(db), deleteExpiredChallengesQuery(db, now)])
   const options = await authenticationOptions(getRpInfo(c), passkeys)
   const challengeId = randomToken(16)
-  await insertChallengeQuery(db, {
-    id: challengeId,
-    challenge: options.challenge,
-    purpose: 'login',
-    expiresAt: new Date(Date.parse(now) + CHALLENGE_TTL_MS).toISOString(),
-  })
+  // Endpoint publiczny: twardy limit aktywnych wyzwań, żeby nie dało się zapchać tabeli.
+  const stored = await insertChallengeIfRoom(
+    db,
+    {
+      id: challengeId,
+      challenge: options.challenge,
+      purpose: 'login',
+      expiresAt: new Date(Date.parse(now) + CHALLENGE_TTL_MS).toISOString(),
+    },
+    now,
+  )
+  if (!stored) {
+    throw new AppError(429, ERROR_CODES.TOO_MANY_ATTEMPTS, 'Zbyt wiele żądań. Spróbuj ponownie za chwilę.', undefined, {
+      'Retry-After': String(Math.ceil(CHALLENGE_TTL_MS / 1000)),
+    })
+  }
   return c.json({ challengeId, options })
 })
 
@@ -51,20 +61,19 @@ authRoutes.post('/login', async (c) => {
 
   if (input.method === 'password') {
     const nowMs = Date.now()
-    const settings = await getSettings(db, ['password_hash', 'login_throttle'])
-    const throttle = parseThrottle(settings['login_throttle'])
-    assertNotLocked(throttle, nowMs)
+    // Atomowa rezerwacja próby przed PBKDF2 — równoległe żądania nie obejdą limitu.
+    await reserveAttempt(db, 'login', nowMs)
+    const settings = await getSettings(db, ['password_hash'])
 
     const stored = settings['password_hash']
     const result = stored ? await verifyPassword(input.password, stored) : { valid: false, needsRehash: false }
     if (!stored || !result.valid) {
-      await registerFailure(db, 'login_throttle', throttle, nowMs)
       throw new AppError(401, ERROR_CODES.INVALID_CREDENTIALS, 'Nieprawidłowe hasło.', 'password')
     }
 
     const session = await buildSession(db, input.deviceName ?? null, now)
     const rehash = result.needsRehash ? [upsertSettingQuery(db, 'password_hash', await hashPassword(input.password), now)] : []
-    await db.batch([session.query, deleteExpiredSessionsQuery(db, now), ...resetThrottleQuery(db, 'login_throttle', throttle), ...rehash])
+    await db.batch([session.query, deleteExpiredSessionsQuery(db, now), resetThrottleQuery(db, 'login'), ...rehash])
     setSessionCookie(c, session.token)
     return c.json({ ok: true })
   }

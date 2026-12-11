@@ -4,7 +4,7 @@ import type { ZodType, z } from 'zod'
 import { ERROR_CODES, type ErrorCode, type ErrorResponse } from '@/shared/api-error'
 import type { AppEnv } from '../env'
 
-type ContentfulStatus = 400 | 401 | 403 | 404 | 429 | 500 | 503
+type ContentfulStatus = 400 | 401 | 403 | 404 | 413 | 429 | 500 | 503
 
 export class AppError extends Error {
   constructor(
