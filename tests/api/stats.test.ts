@@ -103,6 +103,7 @@ describe('GET /api/stats — realizacja nawyków', () => {
     const h = await habit({}, '2026-12-09')
     await seedLog(h.id, '2026-12-09', 'done')
     await seedLog(h.id, '2026-12-10', 'done')
+    await seedLog(h.id, '2026-12-08', 'done') // przed start_date — nie może dać >100%
     const archived = await habit({ name: 'Stary' }, '2026-12-01')
     await seedLog(archived.id, '2026-12-08', 'done')
     await call(`/api/habits/${archived.id}/archive`, { method: 'POST', cookie })

@@ -32,6 +32,7 @@ export function perDayLogsQuery(db: Db, from: string, to: string) {
       FROM habit_logs hl JOIN habits h ON h.id = hl.habit_id
       WHERE hl.date BETWEEN ${from} AND ${to}
         AND hl.status IN ('done', 'freeze')
+        AND hl.date >= h.start_date
         AND h.archived_at IS NULL AND h.schedule_type <> 'per_week'
         AND ((h.schedule_days >> (${sql.raw(DAY_NO('hl.date'))} % 7)) & 1) = 1
       GROUP BY hl.date
@@ -48,6 +49,7 @@ export function perWeekLogsQuery(db: Db, from: string, to: string) {
       FROM habit_logs hl JOIN habits h ON h.id = hl.habit_id
       WHERE hl.date BETWEEN ${from} AND ${to}
         AND hl.status IN ('done', 'freeze')
+        AND hl.date >= h.start_date
         AND h.archived_at IS NULL AND h.schedule_type = 'per_week'
       GROUP BY hl.habit_id, w
     ) AS per_week`)
