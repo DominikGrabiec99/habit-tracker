@@ -106,6 +106,20 @@ describe('runScheduled', () => {
     expect((await env.DB.prepare('SELECT count(*) AS n FROM push_log').first<{ n: number }>())?.n).toBe(0)
   })
 
+  it('sprząta wygasłe wpisy throttle w pierwszym oknie doby (także bez VAPID)', async () => {
+    const insert = (key: string, windowStart: number, lockedUntil: number) =>
+      env.DB.prepare('INSERT INTO throttle (key, failures, window_start, locked_until) VALUES (?, 1, ?, ?)').bind(key, windowStart, lockedUntil).run()
+    const now = utc('2026-12-11T23:00:00').getTime() // 00:00 w Warszawie
+    await insert('login:old', now - 3_600_000, 0)
+    await insert('login:locked', now - 3_600_000, now + 60_000)
+    await insert('login:fresh', now - 1000, 0)
+    await runScheduled(testEnv(), utc('2026-12-11T10:00:00')) // nie pierwsze okno — bez sprzątania
+    expect((await env.DB.prepare('SELECT count(*) AS n FROM throttle').first<{ n: number }>())?.n).toBe(3)
+    await runScheduled(testEnv(), utc('2026-12-11T23:00:00'))
+    const keys = (await env.DB.prepare('SELECT key FROM throttle ORDER BY key').all<{ key: string }>()).results.map((r) => r.key)
+    expect(keys).toEqual(['login:fresh', 'login:locked'])
+  })
+
   describe('poranny plan, wieczorne podsumowanie, niedzielny przegląd', () => {
     it('poranny plan o 07:30 (okno 07:30–07:45) z liczbą zadań na dziś', async () => {
       await seedTask({ date: '2026-12-11' })

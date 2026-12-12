@@ -2,8 +2,8 @@ import { eq, sql } from 'drizzle-orm'
 import type { Db } from '../client'
 import { throttle } from '../schema'
 
-/** `setup` (globalny) albo `login:<ip>` (per IP). */
-export type ThrottleKey = 'setup' | `login:${string}`
+/** `setup` (globalny) albo `login:<ip>` / `password:<ip>` (per IP). */
+export type ThrottleKey = 'setup' | `login:${string}` | `password:${string}`
 
 export interface ThrottleRow {
   failures: number

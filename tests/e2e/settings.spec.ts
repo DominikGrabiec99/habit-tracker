@@ -265,7 +265,7 @@ test('Ustawienia: eksport danych pobiera plik JSON bez sekretów', async ({ page
 })
 
 test('Ustawienia: błąd eksportu pokazuje komunikat, a przycisk wraca do stanu aktywnego', async ({ page }) => {
-  await page.route('**/api/export', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"INTERNAL","message":"Błąd"}}' }))
+  await page.route('**/api/export?*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"INTERNAL","message":"Błąd"}}' }))
   await page.goto('/settings')
   const button = page.getByRole('button', { name: 'Pobierz dane (JSON)' })
   await button.click()
