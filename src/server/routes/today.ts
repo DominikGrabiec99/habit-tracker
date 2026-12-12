@@ -8,6 +8,7 @@ import { activeHabitsQuery, rowSchedule } from '@/db/queries/habits'
 import { allTagsQuery } from '@/db/queries/tags'
 import { compareTasks, overdueDoneQuery, overdueTodoQuery, toTaskDto, todayItemsQuery } from '@/db/queries/tasks'
 import { dailyStreaksQuery, parseStreakRows, streakWindowFrom } from '@/db/queries/streaks'
+import { isHabitDueToday } from '@/shared/habits'
 import { startOfWeek, todayInWarsaw, warsawDayStartUtc, weekdayIndex } from '@/shared/date'
 import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
 import type { AppEnv } from '../env'
@@ -43,7 +44,7 @@ todayRoutes.get('/', async (c) => {
     const todayLog = own.find((l) => l.date === today) ?? null
     const weekDone = own.filter((l) => l.status === 'done' && l.date < today).length
     const perWeek = h.scheduleType === 'per_week'
-    const due = perWeek ? weekDone < (h.perWeek ?? 1) : ((h.scheduleDays ?? 127) >> dow) & 1
+    const due = isHabitDueToday(h, dow, weekDone)
     if (!due && !todayLog) continue
     items.push({
       id: h.id,

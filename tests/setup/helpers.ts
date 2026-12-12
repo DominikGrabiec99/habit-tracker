@@ -35,6 +35,8 @@ export function call(path: string, opts: CallOptions = {}): Promise<Response> {
 export async function resetDb(): Promise<void> {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM settings'),
+    env.DB.prepare('DELETE FROM push_subscriptions'),
+    env.DB.prepare('DELETE FROM push_log'),
     env.DB.prepare('DELETE FROM sessions'),
     env.DB.prepare('DELETE FROM passkeys'),
     env.DB.prepare('DELETE FROM auth_challenges'),
@@ -200,3 +202,72 @@ export async function getGoal(cookie: string, id: number): Promise<CreatedGoal> 
   const res = await call(`/api/goals/${id}`, { cookie })
   return ((await res.json()) as { goal: CreatedGoal }).goal
 }
+
+const b64url = (bytes: ArrayBuffer | Uint8Array) => Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString('base64url')
+
+/** Para kluczy VAPID do testów: env dla Workera + klucz publiczny do weryfikacji JWT. */
+export async function makeVapid(): Promise<{ env: Pick<Env, 'VAPID_PUBLIC_KEY' | 'VAPID_PRIVATE_KEY' | 'VAPID_SUBJECT'>; publicKey: CryptoKey }> {
+  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair
+  const raw = (await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer
+  const jwk = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey
+  return {
+    env: { VAPID_PUBLIC_KEY: b64url(raw), VAPID_PRIVATE_KEY: jwk.d ?? '', VAPID_SUBJECT: 'mailto:test@habit.test' },
+    publicKey: pair.publicKey,
+  }
+}
+
+export interface TestSubscriber {
+  p256dh: string
+  auth: string
+  authBytes: Uint8Array
+  privateKey: CryptoKey
+  publicRaw: Uint8Array
+}
+
+/** „Przeglądarka” odbiorcy push: klucz ECDH + sekret auth (do odszyfrowania w testach). */
+export async function makeSubscriber(): Promise<TestSubscriber> {
+  const pair = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair
+  const publicRaw = new Uint8Array((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer)
+  const authBytes = crypto.getRandomValues(new Uint8Array(16))
+  return { p256dh: b64url(publicRaw), auth: b64url(authBytes), authBytes, privateKey: pair.privateKey, publicRaw }
+}
+
+export async function insertSubscription(endpoint: string, sub: Pick<TestSubscriber, 'p256dh' | 'auth'>): Promise<void> {
+  await env.DB.prepare('INSERT INTO push_subscriptions (endpoint, p256dh, auth, device_name, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(endpoint, sub.p256dh, sub.auth, 'Test', '2026-12-01T00:00:00.000Z')
+    .run()
+}
+
+const enc = new TextEncoder()
+const concat = (...parts: Uint8Array[]) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let o = 0
+  for (const p of parts) {
+    out.set(p, o)
+    o += p.length
+  }
+  return out
+}
+
+async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8))
+}
+
+/** Niezależny od biblioteki odbiornik RFC 8291 (aes128gcm, RFC 8188). */
+export async function decryptPush(body: Uint8Array, sub: TestSubscriber): Promise<string> {
+  const salt = body.slice(0, 16)
+  const idlen = body[20] ?? 0
+  const asPublic = body.slice(21, 21 + idlen)
+  const ciphertext = body.slice(21 + idlen)
+  const asKey = await crypto.subtle.importKey('raw', asPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, [])
+  const shared = new Uint8Array(await crypto.subtle.deriveBits(({ name: 'ECDH', public: asKey } as unknown as SubtleCryptoDeriveKeyAlgorithm), sub.privateKey, 256))
+  const ikm = await hkdf(sub.authBytes, shared, concat(enc.encode('WebPush: info\0'), sub.publicRaw, asPublic), 32)
+  const cek = await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16)
+  const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12)
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt'])
+  const padded = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce }, key, ciphertext))
+  const end = padded.lastIndexOf(2) // delimiter ostatniego rekordu
+  return new TextDecoder().decode(padded.slice(0, end))
+}
+

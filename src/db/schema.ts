@@ -236,3 +236,28 @@ export const journal = sqliteTable(
 
 export type GoalRow = InferSelectModel<typeof goals>
 export type JournalRow = InferSelectModel<typeof journal>
+
+/** Subskrypcje Web Push (jedna na urządzenie/przeglądarkę). */
+export const pushSubscriptions = sqliteTable('push_subscriptions', {
+  endpoint: text('endpoint').primaryKey(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  deviceName: text('device_name'),
+  createdAt: text('created_at').notNull(),
+  lastSuccessAt: text('last_success_at'),
+  failureCount: integer('failure_count').notNull().default(0),
+})
+
+/** Dziennik wysłanych powiadomień z crona — idempotencja (typ + dzień + nawyk; 0 = bez nawyku). */
+export const pushLog = sqliteTable(
+  'push_log',
+  {
+    type: text('type', { enum: ['habit', 'morning', 'evening', 'weekly'] }).notNull(),
+    date: text('date').notNull(),
+    habitId: integer('habit_id').notNull().default(0),
+    sentAt: text('sent_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.type, t.date, t.habitId] })],
+)
+
+export type PushSubscriptionRow = InferSelectModel<typeof pushSubscriptions>

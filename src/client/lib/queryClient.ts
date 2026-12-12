@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { isApiError } from './api'
+import { PERSIST_MAX_AGE_MS } from './persistence'
 
 function shouldRetry(failureCount: number, error: unknown): boolean {
   if (isApiError(error) && error.status >= 400 && error.status < 500) return false
@@ -20,7 +21,8 @@ export function createQueryClient(onUnauthorized: () => void): QueryClient {
     }),
     mutationCache: new MutationCache({ onError: handle }),
     defaultOptions: {
-      queries: { retry: shouldRetry, refetchOnWindowFocus: false, staleTime: 30_000 },
+      // gcTime >= maxAge persystencji, inaczej odtworzone zapytania zniknęłyby po 5 minutach.
+      queries: { retry: shouldRetry, refetchOnWindowFocus: false, staleTime: 30_000, gcTime: PERSIST_MAX_AGE_MS },
     },
   })
 }

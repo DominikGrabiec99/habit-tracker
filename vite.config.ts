@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   plugins: [
@@ -15,10 +16,35 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
+    VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src/sw',
+      filename: 'sw.ts',
+      registerType: 'prompt',
+      injectRegister: false,
+      manifest: {
+        name: 'Habit Tracker',
+        short_name: 'Nawyki',
+        lang: 'pl',
+        display: 'standalone',
+        start_url: '/today',
+        scope: '/',
+        background_color: '#F6F5F1',
+        theme_color: '#F6F5F1',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico}'] },
+      devOptions: { enabled: false },
+    }),
     cloudflare({
       persistState: process.env.E2E ? { path: '.wrangler/e2e-state' } : true,
     }),
   ],
+  define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? String(Date.now())) },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

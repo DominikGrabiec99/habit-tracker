@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { guessDeviceName } from '@/client/lib/device'
+import { clearPersistedCache } from '@/client/lib/persistence'
 import { queryKeys } from '@/client/lib/queryKeys'
 import type { SetupRequest } from '@/shared/schemas/auth'
 import { authApi } from './api'
@@ -64,6 +65,9 @@ export function useLogoutMutation() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: authApi.logout,
-    onSuccess: () => qc.clear(),
+    onSuccess: () => {
+      qc.clear()
+      void clearPersistedCache()
+    },
   })
 }

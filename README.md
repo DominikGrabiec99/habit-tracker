@@ -65,6 +65,24 @@ Uwagi:
 - Każda kolejna migracja musi być zastosowana zdalnie (`migrations apply ... --remote`) **przed** wdrożeniem kodu, który jej używa.
 - Sekrety tylko przez `wrangler secret` (produkcja) i `.dev.vars` (lokalnie) — nigdy w repo ani `wrangler.toml`.
 
+## Powiadomienia (Web Push)
+
+Wymaga jednorazowej konfiguracji (robi właściciel):
+
+1. Wygeneruj klucze VAPID: `node scripts/generate-vapid.mjs`.
+2. Klucz publiczny wpisz do `wrangler.toml` w `[vars]` → `VAPID_PUBLIC_KEY` (nie jest tajny).
+3. Klucz prywatny i kontakt zapisz jako sekrety:
+   ```bash
+   npx wrangler secret put VAPID_PRIVATE_KEY
+   npx wrangler secret put VAPID_SUBJECT   # np. mailto:ty@example.com
+   ```
+   Lokalnie te same wartości w `.dev.vars` (wzór: `.dev.vars.example`).
+4. Zastosuj migrację `0005_push` zdalnie **przed** wdrożeniem: `npx wrangler d1 migrations apply habit-tracker --remote`.
+5. `npm run deploy` (cron `*/15 * * * *` z `wrangler.toml` zostanie zarejestrowany).
+6. Na telefonie: iPhone — dodaj aplikację do ekranu początkowego (Safari → Udostępnij) i otwórz ją stamtąd; następnie Ustawienia → Powiadomienia → „Włącz powiadomienia” → „Wyślij testowe powiadomienie”.
+
+Uwagi: zmiana klucza VAPID unieważnia istniejące subskrypcje (trzeba włączyć powiadomienia ponownie). Godziny powiadomień są w czasie Warszawy; przypomnienia nawyków używają `reminder_time` nawyku. Cron odpala się co 15 minut, więc powiadomienie może przyjść do 15 minut po wybranej godzinie. Ikony PWA odtworzysz poleceniem `node scripts/generate-icons.mjs`.
+
 ## Bezpieczeństwo (skrót)
 
 - Hasło: PBKDF2-SHA256, 50 000 iteracji (kompromis względem limitu 10 ms CPU; OWASP zaleca 600 000 — rekompensują min. 12 znaków, blokada po 5 błędach / 15 min i passkey).

@@ -58,7 +58,8 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 | sessions | id (hash tokenu), device_name, created_at, last_seen_at, expires_at | |
 | passkeys | credential_id, public_key, counter, transports, device_name, created_at, last_used_at | |
 | auth_challenges | id, challenge, purpose (register / login), expires_at | Jednorazowe wyzwania WebAuthn, 5 min |
-| push_subscriptions | endpoint, p256dh, auth, created_at | |
+| push_subscriptions | endpoint (PK), p256dh, auth, device_name, created_at, last_success_at, failure_count | |
+| push_log | type, date, habit_id (PK razem), sent_at | idempotencja crona |
 | settings | key, value, updated_at | hash hasła, webauthn_user_id, token .ics, godziny powiadomień |
 | throttle | key (login/setup), failures, window_start, locked_until (ms) | atomowy licznik nieudanych prób logowania hasłem i kodu konfiguracji (5 błędów w 15 min → blokada 15 min) |
 
@@ -170,9 +171,20 @@ Konfiguracja (raz), Logowanie, Dziś (z kartą „Top 3 na dziś” i celami dni
 - [x] Ustawienia: sekcja „Kalendarz w telefonie” (utwórz / kopiuj / wygeneruj nowy link, instrukcje iPhone i Google) — link .ics zrobiony tu, nie w etapie 8
 
 ### Etap 6 — PWA i powiadomienia
-- [ ] Manifest, ikony, service worker, tryb offline (odczyt)
-- [ ] Web Push (VAPID), subskrypcja w Ustawieniach
-- [ ] Handler `scheduled`: przypomnienia, poranny plan, wieczorne podsumowanie, niedzielny przegląd
+- [x] Manifest, ikony (PNG 192/512/maskable + apple-touch-icon 180, skrypt `scripts/generate-icons.mjs`), service worker, tryb offline (odczyt)
+- [x] Web Push (VAPID), subskrypcja w Ustawieniach (`Ustawienia → Powiadomienia`: zgoda po kliknięciu, 4 przełączniki z godzinami, test, lista urządzeń)
+- [x] Handler `scheduled`: przypomnienia, poranny plan, wieczorne podsumowanie, niedzielny przegląd
+
+Decyzje:
+- **PWA**: `vite-plugin-pwa` 2.x w trybie `injectManifest` (własny SW `src/sw/sw.ts`, osobny `tsconfig.sw.json`), `registerType: 'prompt'` + toast „Dostępna nowa wersja” → „Odśwież”. SW tylko precache app shell + `NavigationRoute` do `/index.html` z wykluczeniem `/api/*`; **żadnego cache `/api/*`**. W `vite dev` SW jest wyłączony, rejestracja tylko w buildzie produkcyjnym (e2e na `vite preview`, projekt `pwa`).
+- **Offline (odczyt)**: cache TanStack Query w IndexedDB (`idb-keyval`), `maxAge` 7 dni, `buster` = znacznik czasu builda (`__APP_VERSION__`), `gcTime` = 7 dni, bez mutacji, czyszczone przy wylogowaniu i wygaśnięciu sesji. Router startuje po odtworzeniu cache (guard `_app` używa zapisanego `me`).
+- **Push**: `@block65/webcrypto-web-push` (RFC 8291 `aes128gcm` + VAPID ES256 na Web Crypto, działa w Workers) zamiast własnej implementacji — kryptografia jest łatwa do zepsucia; poprawność sprawdza test round-trip z niezależnym odbiornikiem w `tests/api/push-crypto.test.ts`.
+- **Dane**: migracja `0005_push` — `push_subscriptions` (endpoint PK, `failure_count`, `last_success_at`) i `push_log` (typ + dzień + nawyk, idempotencja). Ustawienia powiadomień: jeden klucz `notifications` w `settings` (JSON; domyślnie 07:30 / 21:00 / 19:00, wszystko włączone).
+- **Cron** `*/15 * * * *` (UTC): okno 15 min liczone z czasu Warszawy (`Intl`, DST — testy 29.03 i 25.10.2026). Wiersz w `push_log` rezerwowany **przed** wysyłką (at-most-once): ponowne uruchomienie w tym samym oknie nie wyśle drugi raz, ale nieudana wysyłka nie jest ponawiana. 404/410 od usługi push usuwa subskrypcję. Bez VAPID lub bez subskrypcji cron kończy się po 2 zapytaniach.
+- **API**: `GET /api/push` (klucz publiczny + urządzenia), `POST/DELETE /api/push/subscribe`, `POST /api/push/test`, `GET/PUT /api/settings/notifications`.
+- **Wejście z powiadomienia**: `/today?summary=1` otwiera arkusz podsumowania dnia; `/review` (ekran w etapie 7, na razie „Dostępne wkrótce”).
+
+Kroki dla właściciela przed wdrożeniem — README, sekcja „Powiadomienia”.
 
 ### Etap 7 — Statystyki i przegląd tygodnia
 - [ ] `/api/stats` (agregaty w SQL), wykresy

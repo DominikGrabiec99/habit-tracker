@@ -85,3 +85,16 @@ export function round3(value: number): number {
 export function heatmapFrom(today: string): string {
   return addDays(startOfWeek(today), -(HEATMAP_DAYS - 7))
 }
+
+/**
+ * Czy nawyk jest dziś należny. `weekDone` = liczba „done” w tym tygodniu przed dzisiejszym dniem
+ * (dla `per_week`); `dow` = 0 (pn) … 6 (nd).
+ */
+export function isHabitDueToday(
+  habit: { scheduleType: 'daily' | 'weekdays' | 'per_week'; scheduleDays: number | null; perWeek: number | null },
+  dow: number,
+  weekDone: number,
+): boolean {
+  if (habit.scheduleType === 'per_week') return weekDone < (habit.perWeek ?? 1)
+  return (((habit.scheduleDays ?? ALL_DAYS_MASK) >> dow) & 1) === 1
+}
