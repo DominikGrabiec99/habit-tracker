@@ -171,6 +171,55 @@ Konfiguracja (raz), Logowanie, Dziś (z kartą „Top 3 na dziś” i celami dni
 - [ ] Projekty i kamienie milowe
 - [ ] Ustawienia: urządzenia, zmiana hasła, link .ics, motyw ciemny, eksport JSON
 - [ ] Stany puste, testy e2e kluczowych ścieżek, przegląd dostępności
+- [ ] Wszystkie nieblokujące sugestie z review etapów 1–4 (lista niżej)
+
+#### Sugestie z review do wykonania w etapie 8
+
+Lista omówiona i zatwierdzona przez właściciela. Każdą pozycję z checkboxem wykonaj; jeśli w trakcie okaże się niewykonalna, opisz powód w PR.
+
+**Etap 1 — fundament i logowanie (PR #3)**
+- [ ] Throttle: brak zapisu do tabeli `throttle` w trakcie trwającej blokady (warunek w `DO UPDATE`, pusty `RETURNING` = 429).
+- [ ] Limity per IP (`CF-Connecting-IP`) dla throttle logowania i dla limitu aktywnych wyzwań passkey, zamiast blokady globalnej.
+- [ ] Test limitu body (`bodyLimit`) dla żądania bez `Content-Length` (chunked) — oczekiwane 413.
+- [ ] Karta „Krok 2: Face ID” w Konfiguracji: złagodzić tekst albo ukryć, gdy `!isPasskeySupported()`.
+- [ ] `rpID` i origin WebAuthn przypięte do zmiennej w `wrangler.toml` (`vars`), z fallbackiem na URL tylko lokalnie.
+- [ ] Prefiks `__Host-` dla ciasteczka sesji na produkcji — **do decyzji właściciela przed etapem 8** (jednorazowo wyloguje wszystkie urządzenia).
+- [ ] `.npmrc` z `legacy-peer-deps=true`: sprawdzić, czy nowsze npm/wersje pakietów pozwalają go usunąć.
+- [ ] Wspólny `Close` i `Overlay` dla Dialog i Sheet (wyciągnąć zdublowany kod).
+- [ ] Przycisk zamknięcia toasta (sonner) min. 44 px albo bez `closeButton`.
+- [ ] Reguła ESLint: `features/` nie importuje `routes/`; warstwy nie importują `server/` ani `db/`.
+- [ ] Zdublowana klasa linku w `ComingSoon.tsx` i `__root.tsx` → `<Button asChild variant="ghost">`.
+- [ ] Token `--primary` w `tokens.css` przez zmienną `--color-*`, a nie wartość wpisaną na sztywno.
+- [ ] `DialogContent`/`SheetContent`: pilnować `Title` i `Description` (ostrzeżenia Radix).
+- [ ] `LogoutSection`: fokus przy wyłączonym „Anuluj” w trakcie wylogowania (`aria-disabled` albo fokus na „Wyloguj”).
+
+**Etap 2 — nawyki (PR #4)**
+- [ ] `reorderHabits`: poprawić komentarz o „jednym batchu” albo przenieść SELECT i UPDATE do `db.batch()`.
+- [ ] Wspólny helper `scheduleToMask` w `src/shared/habits.ts` (zamiast trzech kopii; `ALL_DAYS_MASK` zamiast 127).
+- [ ] Optimistic update po zmianie „pominięte” → „zrobione”: nie pokazywać mylącej „Serii: 1” do czasu odświeżenia danych.
+
+**Etap 3 — zadania (PR #5)**
+- [ ] Stan „Ponawianie…” po kliknięciu „Spróbuj ponownie” offline w arkuszu zadania.
+- [ ] Arkusz zadania offline: tytuł z cache pod nagłówkiem — usunąć albo oznaczyć jako nieaktualny.
+- [ ] `useDeleteTask` używa `removeQueries`, a update/move `invalidateQueries` — dopisać komentarz z powodem.
+
+**Etap 4 — cele, plan dnia, dziennik (PR #6)**
+- [ ] `PUT /api/plan/:date`: komunikat „nie istnieje lub jest podzadaniem” zamiast „nie istnieje”.
+- [ ] `PUT /api/plan/:date`: sprawdzenie istnienia i zapis atomowo (bez 500 z FK, gdy zadanie zniknie w międzyczasie).
+- [ ] Lista celów: `EXPLAIN QUERY PLAN` i pomiar CPU przy ok. 50 celach z celami podrzędnymi (`fractionSql` rozwijane wielokrotnie).
+- [ ] E2E: stan offline i „Spróbuj ponownie” na ekranie Cele.
+- [ ] Test potwierdzający, że cel nie może mieć cyklu w `parentId` (zamiast jawnego sprawdzenia w kodzie).
+
+**Odrzucone po omówieniu z właścicielem (12.12.2026)**
+- `streaks.ts`: CTE `sk` przez jeden `LEFT JOIN` zamiast trzech `IN (SELECT …)`. — **odrzucone:** znikomy zysk przy 50 nawykach, ryzyko błędu w działającym SQL serii.
+- `capped` („120+”): fałszywie dodatnie, gdy seria zaczyna się dokładnie na początku okna — ocenić i ewentualnie poprawić. — **odrzucone:** dotyczy tylko serii równej dokładnie 120 dni i tylko listy.
+- Odczyt po atomowym zapisie powtarzania (`taskByIdQuery` + `successorOfQuery`) dołączyć do tego samego batcha. — **odrzucone:** oszczędza jedno zapytanie kosztem przepisania działającego kodu na surowy SQL.
+- `NEXT_SORT` czyta wszystkie otwarte zadania przy każdym dodaniu — ocenić koszt (limit 500) albo zastąpić tańszym rozwiązaniem. — **odrzucone:** przy limicie 500 otwartych zadań koszt pomijalny.
+- `PUT /goals/:id`: jawne sprawdzenie cyklu `parentId` (dziś wykluczone przez okresy, ale bez testu). — **odrzucone:** cykl wykluczają reguły okresów; zamiast tego wystarczy test potwierdzający.
+
+Nowe sugestie z review etapów 5–7 dopisujemy tutaj dopiero po omówieniu z właścicielem.
+
+**Przed etapem 8 (po zakończeniu etapu 7):** zebrać wszystkie nieblokujące sugestie z review etapów 5–7 i przygotować dla właściciela tabelę do omówienia, w tym samym formacie co dla etapów 1–4: numer, sugestia, rekomendacja (✅ zrobić / ❌ odrzucić / 🤔 do decyzji właściciela) i krótki powód. Po omówieniu zatwierdzone pozycje dopisać jako checkboxy, a odrzucone do sekcji „Odrzucone” z datą i powodem. Wtedy też rozstrzygnąć otwartą decyzję o prefiksie `__Host-`.
 
 ---
 
