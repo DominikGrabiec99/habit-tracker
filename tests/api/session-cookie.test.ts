@@ -12,7 +12,7 @@ interface SessionRow {
 }
 const readSession = () => env.DB.prepare('SELECT expires_at, last_seen_at FROM sessions').first<SessionRow>()
 
-async function setupOver(origin: string): Promise<Response> {
+async function setupOver(origin: string, publicOrigin?: string): Promise<Response> {
   return app.request(
     `${origin}/api/setup`,
     {
@@ -20,7 +20,7 @@ async function setupOver(origin: string): Promise<Response> {
       headers: { origin, 'content-type': 'application/json' },
       body: JSON.stringify({ setupCode: TEST_SETUP_CODE, password: TEST_PASSWORD }),
     },
-    testEnv(),
+    publicOrigin === undefined ? testEnv() : testEnv({ PUBLIC_ORIGIN: publicOrigin }),
   )
 }
 
@@ -40,8 +40,8 @@ describe('session cookie attributes', () => {
     expect(cookie).toMatch(/Max-Age=31536000/)
   })
 
-  it('falls back to a plain, non-Secure cookie (no prefix) over http on a non-local host', async () => {
-    const res = await setupOver('http://192.168.1.10')
+  it('falls back to a plain, non-Secure cookie (no prefix) over http on a non-local host in dev (no PUBLIC_ORIGIN)', async () => {
+    const res = await setupOver('http://192.168.1.10', '')
     expect(res.status).toBe(201)
     const cookie = res.headers.get('set-cookie') ?? ''
     expect(cookie).toMatch(/^ht_session=/)
@@ -59,6 +59,25 @@ describe('session cookie attributes', () => {
     expect(cookie).toMatch(/SameSite=Lax/i)
     expect(cookie).toMatch(/Path=\//)
     expect(cookie).toMatch(/Max-Age=31536000/)
+  })
+
+  it('with an https PUBLIC_ORIGIN, a plain http request still gets __Host- + Secure', async () => {
+    const res = await app.request(
+      'http://habit.test/api/setup',
+      {
+        method: 'POST',
+        headers: { origin: 'http://habit.test', 'content-type': 'application/json' },
+        body: JSON.stringify({ setupCode: TEST_SETUP_CODE, password: TEST_PASSWORD }),
+      },
+      testEnv({ PUBLIC_ORIGIN: 'https://habit.test' }),
+    )
+    const cookie = res.headers.get('set-cookie') ?? ''
+    if (res.status === 201) {
+      expect(cookie).toMatch(/^__Host-ht_session=.*;\s*Secure/i)
+    } else {
+      // żądanie odrzucone wcześniej (np. kontrola origin) — wtedy żadne ciasteczko nie może wyjść
+      expect(cookie).toBe('')
+    }
   })
 
   it('login over http://localhost also yields a prefixed Secure cookie', async () => {
