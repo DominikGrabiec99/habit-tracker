@@ -28,7 +28,7 @@ export interface ProjectFormSheetProps {
 export function ProjectFormSheet({ open, onOpenChange, project, onDeleted }: ProjectFormSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby={undefined}>
+      <SheetContent>
         {open ? <ProjectFormSheetBody project={project} onOpenChange={onOpenChange} onDeleted={onDeleted} /> : null}
       </SheetContent>
     </Sheet>
@@ -62,7 +62,12 @@ function ProjectFormSheetBody({ project, onOpenChange, onDeleted }: Omit<Project
         actionsSlot={
           project ? (
             <>
-              <Button variant="outline" className="w-full text-destructive" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>
+              <Button
+                variant="outline"
+                className="w-full text-destructive"
+                disabled={remove.isPending}
+                onClick={() => setConfirmDelete(true)}
+              >
                 Usuń projekt
               </Button>
               <AlertDialog open={confirmDelete} onOpenChange={(next) => (remove.isPending ? undefined : setConfirmDelete(next))}>
@@ -70,7 +75,8 @@ function ProjectFormSheetBody({ project, onOpenChange, onDeleted }: Omit<Project
                   <AlertDialogHeader>
                     <AlertDialogTitle>Usunąć projekt?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Kamienie milowe zostaną usunięte. Zadania projektu zostaną zachowane, ale przestaną należeć do projektu. Tej operacji nie można cofnąć.
+                      Kamienie milowe zostaną usunięte. Zadania projektu zostaną zachowane, ale przestaną należeć do projektu. Tej operacji
+                      nie można cofnąć.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   {remove.isError ? (

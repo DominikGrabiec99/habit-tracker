@@ -18,7 +18,7 @@ export interface MilestoneSheetProps {
 export function MilestoneSheet({ open, onOpenChange, projectId, milestone }: MilestoneSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby={undefined}>
+      <SheetContent>
         {open ? <MilestoneSheetBody projectId={projectId} milestone={milestone} onOpenChange={onOpenChange} /> : null}
       </SheetContent>
     </Sheet>

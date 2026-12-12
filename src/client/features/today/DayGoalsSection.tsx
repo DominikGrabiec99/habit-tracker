@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Button } from '@/client/components/atoms/Button'
 import { Checkbox } from '@/client/components/atoms/Checkbox'
 import { Progress } from '@/client/components/atoms/Progress'
 import { formatGoalValue } from '@/client/features/goals/format'
@@ -15,9 +16,9 @@ export function DayGoalsSection({ goals }: { goals: GoalDto[] }) {
         <h2 id="today-goals-title" className="font-display text-lg font-semibold">
           Cele dnia
         </h2>
-        <Link to="/goals" className="inline-flex min-h-11 items-center rounded-ctl px-2 text-[15px] font-semibold text-accent-dark hover:bg-accent-light">
-          Cele
-        </Link>
+        <Button asChild variant="ghost" className="px-2">
+          <Link to="/goals">Cele</Link>
+        </Button>
       </div>
       <ul aria-label="Cele dnia" className="overflow-hidden rounded-card border border-line bg-card">
         {goals.map((goal) => (
@@ -42,7 +43,9 @@ function DayGoalRow({ goal }: { goal: GoalDto }) {
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1 py-2">
-        <span className={cn('text-[15px] font-medium break-words', goal.done && !goal.measurable && 'text-muted-foreground line-through')}>{goal.title}</span>
+        <span className={cn('text-[15px] font-medium break-words', goal.done && !goal.measurable && 'text-muted-foreground line-through')}>
+          {goal.title}
+        </span>
         {goal.measurable ? (
           <>
             <Progress value={goal.progress} aria-label={`Postęp celu: ${goal.title}`} />

@@ -122,6 +122,8 @@ test('odhaczenie na liście: wiersz znika, toast „Zrobione” z „Cofnij” p
   await page.getByRole('checkbox', { name: `Oznacz jako zrobione: ${title}` }).click()
   await expect(page.getByText('Zrobione', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: title })).toHaveCount(0)
+  // Przycisk zamknięcia toasta ma cel dotyku min. 44 px.
+  await expectTouchTarget(page.getByRole('button', { name: 'Zamknij powiadomienie' }).first(), 'zamknięcie toasta')
 
   await page.getByRole('button', { name: 'Cofnij' }).click()
   await expect(page.getByRole('region', { name: 'Dziś' }).getByRole('button', { name: title })).toBeVisible()
@@ -172,6 +174,35 @@ test('brak sieci na liście zadań: komunikat o braku połączenia z „Spróbuj
   await page.goto('/tasks')
   await expect(page.getByText('Brak połączenia z internetem.')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Spróbuj ponownie' })).toBeVisible()
+})
+
+test('arkusz zadania offline: „Spróbuj ponownie” pokazuje „Ponawianie…”, bez tytułu z cache pod nagłówkiem; po powrocie sieci formularz się wczytuje', async ({ page, context }, testInfo) => {
+  const title = testName(testInfo, 'Arkusz offline')
+  await seedTask(page, { title, date: warsawToday() })
+  await page.goto('/tasks')
+  const row = page.getByRole('button', { name: title })
+  await expect(row).toBeVisible()
+
+  // Pierwsze otwarcie online (wypełnia cache szczegółu), zamknięcie, potem offline.
+  await row.click()
+  const sheet = page.getByRole('dialog', { name: 'Edytuj zadanie' })
+  await expect(sheet.getByLabel('Tytuł')).toHaveValue(title)
+  await sheet.getByRole('button', { name: 'Zamknij' }).click()
+  await expect(sheet).toBeHidden()
+
+  await context.setOffline(true)
+  await row.click()
+  const offline = sheet.getByRole('alert').filter({ hasText: 'Brak połączenia z internetem.' })
+  await expect(offline).toBeVisible({ timeout: 15_000 })
+  // Tytuł z cache nie wisi pod nagłówkiem (mógłby być nieaktualny).
+  await expect(sheet.getByText(title, { exact: true })).toHaveCount(0)
+  await offline.getByRole('button', { name: 'Spróbuj ponownie' }).click()
+  await expect(offline.getByRole('button', { name: 'Ponawianie…' })).toBeVisible()
+  await expect(offline.getByRole('button', { name: 'Spróbuj ponownie' })).toBeVisible()
+
+  // Po powrocie sieci wstrzymane zapytanie wznawia się samo — formularz wczytuje się bez klikania.
+  await context.setOffline(false)
+  await expect(sheet.getByLabel('Tytuł')).toHaveValue(title, { timeout: 15_000 })
 })
 
 test('wygasła sesja: /tasks bez ciasteczka sesji przekierowuje na logowanie, po zalogowaniu wraca na /tasks', async ({ page, context }) => {

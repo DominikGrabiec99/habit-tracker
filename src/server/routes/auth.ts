@@ -27,7 +27,8 @@ import { bytesToBase64Url, randomToken, sha256Hex } from '../lib/crypto'
 import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../lib/cookies'
 import { hashPassword, verifyPassword } from '../lib/password'
 import { buildSession } from '../lib/session'
-import { reserveAttempt, resetThrottleQuery } from '../lib/throttle'
+import { clientIp } from '../lib/clientIp'
+import { loginKey, reserveAttempt, resetThrottleQuery, staleThrottleQuery } from '../lib/throttle'
 import {
   authenticationOptions,
   CHALLENGE_TTL_MS,
@@ -49,7 +50,7 @@ authRoutes.post('/login/options', async (c) => {
   const [passkeys] = await db.batch([listPasskeysQuery(db), deleteExpiredChallengesQuery(db, now)])
   const options = await authenticationOptions(getRpInfo(c), passkeys)
   const challengeId = randomToken(16)
-  // Endpoint publiczny: twardy limit aktywnych wyzwań, żeby nie dało się zapchać tabeli.
+  // Endpoint publiczny: limit aktywnych wyzwań per IP, żeby nie dało się zapchać tabeli (i żeby jeden klient nie blokował właściciela).
   const stored = await insertChallengeIfRoom(
     db,
     {
@@ -59,6 +60,7 @@ authRoutes.post('/login/options', async (c) => {
       expiresAt: new Date(Date.parse(now) + CHALLENGE_TTL_MS).toISOString(),
     },
     now,
+    clientIp(c),
   )
   if (!stored) {
     throw new AppError(429, ERROR_CODES.TOO_MANY_ATTEMPTS, 'Zbyt wiele żądań. Spróbuj ponownie za chwilę.', undefined, {
@@ -76,7 +78,7 @@ authRoutes.post('/login', async (c) => {
   if (input.method === 'password') {
     const nowMs = Date.now()
     // Atomowa rezerwacja próby przed PBKDF2 — równoległe żądania nie obejdą limitu.
-    await reserveAttempt(db, 'login', nowMs)
+    await reserveAttempt(db, loginKey(clientIp(c)), nowMs)
     const settings = await getSettings(db, ['password_hash'])
 
     const stored = settings['password_hash']
@@ -87,7 +89,7 @@ authRoutes.post('/login', async (c) => {
 
     const session = await buildSession(db, input.deviceName ?? null, now)
     const rehash = result.needsRehash ? [upsertSettingQuery(db, 'password_hash', await hashPassword(input.password), now)] : []
-    await db.batch([session.query, deleteExpiredSessionsQuery(db, now), resetThrottleQuery(db, 'login'), ...rehash])
+    await db.batch([session.query, deleteExpiredSessionsQuery(db, now), resetThrottleQuery(db, loginKey(clientIp(c))), staleThrottleQuery(db, nowMs), ...rehash])
     setSessionCookie(c, session.token)
     return c.json({ ok: true })
   }
@@ -220,7 +222,7 @@ authRoutes.post('/password', async (c) => {
   const db = getDb(c.env.DB)
   const input = await parseJson(c, changePasswordRequestSchema)
   // Atomowa rezerwacja próby przed PBKDF2 (jak przy logowaniu).
-  await reserveAttempt(db, 'login', Date.now())
+  await reserveAttempt(db, loginKey(clientIp(c)), Date.now())
   const stored = (await getSettings(db, ['password_hash']))['password_hash']
   const result = stored ? await verifyPassword(input.currentPassword, stored) : { valid: false, needsRehash: false }
   if (!stored || !result.valid) {
@@ -230,7 +232,7 @@ authRoutes.post('/password', async (c) => {
   await db.batch([
     upsertSettingQuery(db, 'password_hash', hash, nowIso()),
     revokeOtherSessionsQuery(db, c.get('session').id),
-    resetThrottleQuery(db, 'login'),
+    resetThrottleQuery(db, loginKey(clientIp(c))),
   ])
   return c.json({ ok: true })
 })

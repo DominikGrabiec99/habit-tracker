@@ -26,19 +26,20 @@ export async function consumeChallenge(db: Db, id: string, purpose: Purpose, now
 export const MAX_ACTIVE_CHALLENGES = 20
 
 /**
- * Wstawia wyzwanie tylko, gdy niewygasłych jest mniej niż `max` (licznik po indeksie expires_at,
- * jedno atomowe zapytanie). Zwraca false, gdy limit osiągnięty — wtedy nic nie zapisano.
+ * Wstawia wyzwanie tylko, gdy niewygasłych z tego samego IP jest mniej niż `max` (licznik po indeksie
+ * (ip, expires_at), jedno atomowe zapytanie). Zwraca false, gdy limit osiągnięty — wtedy nic nie zapisano.
  */
 export async function insertChallengeIfRoom(
   db: Db,
   c: { id: string; challenge: string; purpose: Purpose; expiresAt: string },
   now: string,
+  ip: string,
   max = MAX_ACTIVE_CHALLENGES,
 ): Promise<boolean> {
   const rows = await db.all<{ id: string }>(
-    sql`INSERT INTO auth_challenges (id, challenge, purpose, expires_at)
-        SELECT ${c.id}, ${c.challenge}, ${c.purpose}, ${c.expiresAt}
-        WHERE (SELECT COUNT(*) FROM auth_challenges WHERE expires_at > ${now}) < ${max}
+    sql`INSERT INTO auth_challenges (id, challenge, purpose, expires_at, ip)
+        SELECT ${c.id}, ${c.challenge}, ${c.purpose}, ${c.expiresAt}, ${ip}
+        WHERE (SELECT COUNT(*) FROM auth_challenges WHERE ip = ${ip} AND expires_at > ${now}) < ${max}
         RETURNING id`,
   )
   return rows.length > 0

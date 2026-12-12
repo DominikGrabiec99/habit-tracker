@@ -15,7 +15,7 @@ export default defineConfig(async () => {
       }),
     ],
     test: {
-      include: ['tests/api/**/*.test.ts', 'src/**/*.test.ts'],
+      include: ['tests/api/**/*.test.ts', 'src/**/*.test.ts', 'scripts/**/*.test.ts'],
       setupFiles: ['./tests/setup/apply-migrations.ts'],
     },
   }

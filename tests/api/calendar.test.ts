@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { call, createHabit, createTag, createTask, resetDb, seedTask, setupAccount } from '../setup/helpers'
 
@@ -90,6 +91,19 @@ describe('PATCH /api/tasks/:id/schedule', () => {
     const task = await createTask(cookie, { date: '2026-12-09', startTime: '09:00', durationMin: 90 })
     const res = await patch(task.id, { date: '2026-12-09', startTime: null })
     expect(((await res.json()) as { task: Record<string, unknown> }).task).toMatchObject({ startTime: null, durationMin: null })
+  })
+
+  it('moving a recurring task changes only that occurrence: no new tasks, rule kept, next occurrence follows the new date', async () => {
+    const task = await createTask(cookie, { date: '2026-12-12', recurrence: { type: 'daily' } })
+    const res = await patch(task.id, { date: '2026-12-15', startTime: null })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { task: Record<string, unknown> }).task).toMatchObject({ date: '2026-12-15', recurrence: { type: 'daily' } })
+    const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM tasks').first<{ n: number }>()
+    expect(count?.n).toBe(1)
+
+    const done = await call(`/api/tasks/${task.id}/status`, { method: 'PATCH', cookie, body: { status: 'done' } })
+    const body = (await done.json()) as { spawned: { date: string; recurrence: unknown } | null }
+    expect(body.spawned).toMatchObject({ date: '2026-12-16', recurrence: { type: 'daily' } })
   })
 
   it('validates input (400), 404 for missing task, 400 for subtask', async () => {

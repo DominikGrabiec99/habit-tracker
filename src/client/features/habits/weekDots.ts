@@ -1,5 +1,5 @@
 import { addDays, weekdayIndex } from '@/shared/date'
-import { daysToMask } from '@/shared/habits'
+import { scheduleToMask } from '@/shared/habits'
 import type { LogDto, Schedule } from '@/shared/schemas/habits'
 import { DAY_SHORT_PL } from './format'
 
@@ -30,7 +30,7 @@ export interface WeekDotsInput {
 /** 7 kropek (pn–nd) bieżącego tygodnia dla wiersza listy nawyków. */
 export function buildWeekDots({ weekStart, today, startDate, schedule, logs }: WeekDotsInput): WeekDot[] {
   const byDate = new Map(logs.map((l) => [l.date, l.status]))
-  const mask = schedule.type === 'weekdays' ? daysToMask(schedule.days) : 127
+  const mask = scheduleToMask(schedule)
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(weekStart, i)
     const status = byDate.get(date)

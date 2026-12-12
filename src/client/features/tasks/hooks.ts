@@ -159,6 +159,9 @@ export function useDeleteTask() {
   return useMutation({
     mutationFn: (id: number) => tasksApi.remove(id),
     onSuccess: async (_data, id) => {
+      // removeQueries (nie invalidate): zadania już nie ma, więc ponowne pobranie szczegółu dałoby 404
+      // (arkusz pokazałby „Zadanie zostało usunięte”), a w cache nie może zostać nieaktualna kopia.
+      // Przy update/move zadanie istnieje — wystarczy oznaczyć szczegół jako nieświeży (invalidate z refetchType 'none').
       qc.removeQueries({ queryKey: queryKeys.taskDetail(id) })
       await invalidateTaskData(qc)
       toast.success('Usunięto zadanie')

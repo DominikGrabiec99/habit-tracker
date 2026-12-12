@@ -71,16 +71,34 @@ export function buildStats(input: StatsInput): StatsResponse {
   const perDay = new Map(input.perDay.map((r) => [r.date, r]))
   const dayCache = new Map<string, Tally & { rate: number | null }>()
 
+  // Mianownik: dla każdego dnia tygodnia posortowane daty startu nawyków, które w ten dzień są należne.
+  // Liczba należnych w dniu = liczba dat startu <= dzień (wyszukiwanie binarne), zamiast pętli po nawykach
+  // dla każdego z ~730 dni (zmierzone: ~8 ms → <1 ms przy 50 nawykach; limit CPU Workera to 10 ms).
+  const startsByDow: string[][] = Array.from({ length: 7 }, (_, dow) =>
+    daily.filter((h) => (((h.scheduleDays ?? ALL_DAYS_MASK) >> dow) & 1) === 1).map((h) => h.startDate).sort(),
+  )
+  const dueOn = (day: string, dow: number): number => {
+    const starts = startsByDow[dow] ?? []
+    let lo = 0
+    let hi = starts.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((starts[mid] ?? '') <= day) lo = mid + 1
+      else hi = mid
+    }
+    return lo
+  }
+
   /** Wynik dnia: done z SQL, mianownik = nawyki należne tego dnia − freeze; dziś tylko nawyki z wpisem. */
   const dayResult = (day: string) => {
     const cached = dayCache.get(day)
     if (cached) return cached
     const dow = weekdayIndex(day)
-    let due = 0
-    for (const h of daily) {
-      if (h.startDate > day || (((h.scheduleDays ?? ALL_DAYS_MASK) >> dow) & 1) === 0) continue
-      if (day === today && !logged.has(h.id)) continue
-      due++
+    let due = dueOn(day, dow)
+    if (day === today) {
+      for (const h of daily) {
+        if (h.startDate <= day && (((h.scheduleDays ?? ALL_DAYS_MASK) >> dow) & 1) === 1 && !logged.has(h.id)) due--
+      }
     }
     const row = perDay.get(day)
     const done = row?.done ?? 0
@@ -91,6 +109,8 @@ export function buildStats(input: StatsInput): StatsResponse {
   }
 
   const weekIndex = (monday: string) => Math.floor(dayNumber(monday) / 7)
+  // Tydzień startu liczony raz na nawyk (nie przy każdym z ~100 tygodni).
+  const weeklyStartWeek = new Map(weekly.map((h) => [h.id, weekIndex(startOfWeek(h.startDate))]))
   const weekRows = new Map(input.perWeek.map((r) => [`${r.habitId}:${r.w}`, r]))
   /** Udział nawyku „X razy w tygodniu” w tygodniu: sloty = cel − freeze; w toku (lub tydzień startu) liczą się tylko zaliczone. */
   const weekTally = (monday: string): Tally => {
@@ -98,7 +118,7 @@ export function buildStats(input: StatsInput): StatsResponse {
     const w = weekIndex(monday)
     const ended = addDays(monday, 6) < today
     for (const h of weekly) {
-      const sw = weekIndex(startOfWeek(h.startDate))
+      const sw = weeklyStartWeek.get(h.id) ?? 0
       if (w < sw) continue
       const row = weekRows.get(`${h.id}:${w}`)
       const slots = Math.max((h.perWeek ?? 1) - (row?.fr ?? 0), 0)

@@ -113,21 +113,27 @@ test('wylogowanie czyści cache zapytań w IndexedDB (brak danych nawyków/zada�
   await page.getByRole('button', { name: 'Wyloguj' }).click()
   await expect(page).toHaveURL(/\/login/)
 
-  // Czyszczenie czeka okno throttlingu (1 s) — potem w IndexedDB nie może być śladu danych.
+  const readCache = () =>
+    page.evaluate(
+      () =>
+        new Promise<string | null>((resolve) => {
+          const open = indexedDB.open('keyval-store')
+          open.onerror = () => resolve(null)
+          open.onsuccess = () => {
+            const db = open.result
+            if (!db.objectStoreNames.contains('keyval')) return resolve(null)
+            const req = db.transaction('keyval').objectStore('keyval').get('ht-query-cache')
+            req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null)
+            req.onerror = () => resolve(null)
+          }
+        }),
+    )
+  const clean = (cache: string | null) => cache === null || !cache.includes(name)
+
+  // `removeClient` leci od razu po zablokowaniu zapisów (nie czeka okna throttlingu 1 s) — przeładowanie tuż po
+  // wylogowaniu nie może odtworzyć danych. Limit 900 ms jest krótszy niż okno throttlingu.
+  await expect.poll(async () => clean(await readCache()), { timeout: 900, intervals: [50, 100] }).toBe(true)
+  // Po upływie okna oczekujące zapisy są pomijane — cache nie wraca.
   await page.waitForTimeout(2500)
-  const cache = await page.evaluate(
-    () =>
-      new Promise<string | null>((resolve) => {
-        const open = indexedDB.open('keyval-store')
-        open.onerror = () => resolve(null)
-        open.onsuccess = () => {
-          const db = open.result
-          if (!db.objectStoreNames.contains('keyval')) return resolve(null)
-          const req = db.transaction('keyval').objectStore('keyval').get('ht-query-cache')
-          req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null)
-          req.onerror = () => resolve(null)
-        }
-      }),
-  )
-  expect(cache === null || !cache.includes(name)).toBe(true)
+  expect(clean(await readCache())).toBe(true)
 })

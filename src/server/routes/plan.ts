@@ -2,7 +2,7 @@
 import { Hono, type Context } from 'hono'
 import { getDb } from '@/db/client'
 import { goalsByIdsQuery } from '@/db/queries/goals'
-import { clearPlanQuery, insertPlanQuery, mainTaskIdsQuery, planItemsQuery, toPlanItems } from '@/db/queries/plan'
+import { mainTaskIdsQuery, replacePlan, planItemsQuery, toPlanItems } from '@/db/queries/plan'
 import { ERROR_CODES } from '@/shared/api-error'
 import { addDays, isValidDay, todayInWarsaw } from '@/shared/date'
 import { planInputSchema, type PlanResponse } from '@/shared/schemas/plan'
@@ -37,7 +37,7 @@ planRoutes.put('/:date', async (c) => {
   const goalIds = items.flatMap((i) => ('goalId' in i ? [i.goalId] : []))
   if (taskIds.length > 0) {
     const found = await mainTaskIdsQuery(db, taskIds)
-    if (found.length !== taskIds.length) throw invalid('Któreś z wybranych zadań nie istnieje.', 'items')
+    if (found.length !== taskIds.length) throw invalid('Któreś z wybranych zadań nie istnieje lub jest podzadaniem.', 'items')
   }
   if (goalIds.length > 0) {
     const found = await goalsByIdsQuery(db, goalIds)
@@ -46,9 +46,9 @@ planRoutes.put('/:date', async (c) => {
     }
   }
 
-  const clear = clearPlanQuery(db, date)
-  if (items.length > 0) await db.batch([clear, insertPlanQuery(db, date, items)])
-  else await clear
+  // Sprawdzenie istnienia i zapis w jednej transakcji — gdy pozycja zniknęła po walidacji, nic się nie zmienia.
+  const { inserted } = await replacePlan(db, date, items)
+  if (items.length > 0 && inserted !== items.length) throw invalid('Któraś z wybranych pozycji już nie istnieje.', 'items')
   return c.json(await readPlan(c, date))
 })
 

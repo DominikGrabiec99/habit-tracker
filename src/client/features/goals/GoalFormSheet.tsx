@@ -31,7 +31,7 @@ function errorsFrom(error: unknown): GoalFormErrors {
 export function GoalFormSheet({ open, onOpenChange, goal, period, anchorDay }: GoalFormSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby={undefined}>
+      <SheetContent>
         {open ? <GoalFormSheetBody goal={goal} period={period} anchorDay={anchorDay} onOpenChange={onOpenChange} /> : null}
       </SheetContent>
     </Sheet>

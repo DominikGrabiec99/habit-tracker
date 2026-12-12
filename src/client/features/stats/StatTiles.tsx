@@ -24,7 +24,11 @@ export function StatTiles({ stats }: { stats: StatsResponse }) {
       <Tile value={habits.rate === null ? '—' : `${habits.rate}%`} label="realizacja nawyków">
         {delta ? (
           <p className={cn('flex items-start gap-1 text-sm', (habits.delta ?? 0) < 0 ? 'text-warning' : 'text-accent-dark')}>
-            <Icon icon={(habits.delta ?? 0) > 0 ? ArrowUp : (habits.delta ?? 0) < 0 ? ArrowDown : Minus} size={14} className="mt-0.5 shrink-0" />
+            <Icon
+              icon={(habits.delta ?? 0) > 0 ? ArrowUp : (habits.delta ?? 0) < 0 ? ArrowDown : Minus}
+              size={14}
+              className="mt-0.5 shrink-0"
+            />
             <span>{delta}</span>
           </p>
         ) : (
@@ -38,9 +42,13 @@ export function StatTiles({ stats }: { stats: StatsResponse }) {
       </Tile>
       <Tile
         value={longest ? String(longest.length) : '—'}
-        label={longest ? `${plural(longest.length, longest.unit === 'days' ? 'dzień' : 'tydzień', longest.unit === 'days' ? 'dni' : 'tygodnie', longest.unit === 'days' ? 'dni' : 'tygodni')} najdłuższa seria` : 'najdłuższa seria'}
+        label={
+          longest
+            ? `${plural(longest.length, longest.unit === 'days' ? 'dzień' : 'tydzień', longest.unit === 'days' ? 'dni' : 'tygodnie', longest.unit === 'days' ? 'dni' : 'tygodni')} najdłuższa seria`
+            : 'najdłuższa seria'
+        }
       >
-        <p className="text-sm text-muted-foreground">{longest ? longest.name : 'Brak serii'}</p>
+        <p className="text-sm text-muted-foreground">{longest ? `${longest.name} · w ostatnim roku` : 'Brak serii'}</p>
       </Tile>
       <Tile value={mood.avgMood === null ? '—' : formatDecimal(mood.avgMood)} label="średni nastrój">
         <p className="text-sm text-muted-foreground">
@@ -50,4 +58,3 @@ export function StatTiles({ stats }: { stats: StatsResponse }) {
     </ul>
   )
 }
-

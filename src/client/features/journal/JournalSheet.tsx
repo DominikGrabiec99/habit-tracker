@@ -21,7 +21,7 @@ export interface JournalSheetProps {
 export function JournalSheet({ date, onClose }: JournalSheetProps) {
   return (
     <Sheet open={date !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent aria-describedby={undefined}>{date ? <JournalSheetBody date={date} onClose={onClose} /> : null}</SheetContent>
+      <SheetContent>{date ? <JournalSheetBody date={date} onClose={onClose} /> : null}</SheetContent>
     </Sheet>
   )
 }
@@ -60,7 +60,11 @@ function JournalEditForm({ date, entry, onClose }: { date: string; entry: Journa
   const [values, setValues] = useState<JournalValues>(() => valuesFromEntry(entry))
   const [errors, setErrors] = useState<JournalErrors>({})
   const serverErrors: JournalErrors = isApiError(save.error)
-    ? { [save.error.isNetwork ? 'form' : (save.error.field ?? 'form')]: save.error.isNetwork ? 'Brak połączenia z internetem. Spróbuj ponownie.' : save.error.message }
+    ? {
+        [save.error.isNetwork ? 'form' : (save.error.field ?? 'form')]: save.error.isNetwork
+          ? 'Brak połączenia z internetem. Spróbuj ponownie.'
+          : save.error.message,
+      }
     : {}
 
   const submit = (event: FormEvent) => {

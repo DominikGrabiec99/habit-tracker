@@ -44,6 +44,19 @@ describe('/api/settings/ics', () => {
   })
 })
 
+describe('PUBLIC_ORIGIN in the ICS link', () => {
+  it('builds the link from PUBLIC_ORIGIN instead of the request origin', async () => {
+    const res = await call('/api/settings/ics', { method: 'POST', cookie, env: { PUBLIC_ORIGIN: 'https://app.example.com/' } })
+    const { url } = (await res.json()) as { url: string }
+    expect(url).toMatch(/^https:\/\/app\.example\.com\/api\/calendar\.ics\?token=/)
+  })
+
+  it('returns 500 when PUBLIC_ORIGIN is empty on a non-local host', async () => {
+    const res = await call('/api/settings/ics', { method: 'POST', cookie, env: { PUBLIC_ORIGIN: '' } })
+    expect(res.status).toBe(500)
+  })
+})
+
 describe('GET /api/calendar.ics', () => {
   it('is public but answers 404 without a token, with a wrong token, and before any link exists', async () => {
     expect((await feed()).status).toBe(404)

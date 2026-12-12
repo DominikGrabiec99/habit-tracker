@@ -33,7 +33,7 @@ statsRoutes.get('/', async (c) => {
   const years = [...new Set([Number(period.from.slice(0, 4)), Number(period.to.slice(0, 4))])]
   const [habits, perDay, perWeek, logged, dailyStreaks, weeklyStreaks, tasks, openTasks, journal, moods] = await db.batch([
     statsHabitsQuery(db),
-    perDayLogsQuery(db, prev.from, end < prev.from ? prev.from : end),
+    perDayLogsQuery(db, prev.from, end),
     perWeekLogsQuery(db, weeks.from, weeks.to),
     loggedOnQuery(db, today),
     dailyStreaksQuery(db, streakScope),

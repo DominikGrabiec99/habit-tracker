@@ -1,5 +1,5 @@
 import { addDays, formatDayLongPl } from '@/shared/date'
-import { countDueDays, daysToMask, HEATMAP_DAYS, isDueOn } from '@/shared/habits'
+import { countDueDays, HEATMAP_DAYS, isDueOn, scheduleToMask } from '@/shared/habits'
 import type { LogDto, Schedule } from '@/shared/schemas/habits'
 
 export type HeatCellKind = 'full' | 'partial' | 'empty' | 'future'
@@ -37,7 +37,7 @@ export interface HeatmapInput {
 
 export function buildHeatmap({ from, today, startDate, schedule, logs }: HeatmapInput): Heatmap {
   const byDate = new Map(logs.map((l) => [l.date, l.status]))
-  const mask = schedule.type === 'weekdays' ? daysToMask(schedule.days) : 127
+  const mask = scheduleToMask(schedule)
   let done = 0
   const cells = Array.from({ length: HEATMAP_DAYS }, (_, i): HeatCell => {
     const date = addDays(from, i)

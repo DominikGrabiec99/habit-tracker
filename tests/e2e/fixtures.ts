@@ -2,7 +2,26 @@ import { test as base, expect, type BrowserContext, type Page, type TestInfo } f
 import { E2E_PASSWORD } from './constants'
 
 export { E2E_PASSWORD, E2E_SETUP_CODE } from './constants'
-export const test = base
+/** Ostrzeżenia Radix o braku `Title` / `Description` w oknach (Dialog, Sheet, AlertDialog) — tylko w buildzie deweloperskim. */
+const RADIX_A11Y_WARNING = /requires a `(Dialog|AlertDialog)Title`|Missing `Description` or `aria-describedby=\{undefined\}`/
+
+/**
+ * `test` z automatyczną kontrolą: żaden test nie może wywołać ostrzeżenia Radix o brakującym tytule lub opisie okna
+ * (CLAUDE.md: `DialogContent`/`SheetContent` zawsze z `Title` i `Description`).
+ */
+export const test = base.extend<{ radixA11yGuard: void }>({
+  radixA11yGuard: [
+    async ({ page }, use) => {
+      const warnings: string[] = []
+      page.on('console', (message) => {
+        if (RADIX_A11Y_WARNING.test(message.text())) warnings.push(message.text())
+      })
+      await use()
+      expect(warnings, 'Ostrzeżenia Radix o Title/Description okna modalnego').toEqual([])
+    },
+    { auto: true },
+  ],
+})
 export { expect }
 
 /** Wirtualny autentykator WebAuthn (CDP) – tylko Chromium. Zwraca id autentykatora. */

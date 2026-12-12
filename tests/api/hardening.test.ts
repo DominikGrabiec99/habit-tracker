@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { call, resetDb, setupAccount, TEST_PASSWORD, TEST_SETUP_CODE } from '../setup/helpers'
+import { app } from '@/server/app'
+import { call, resetDb, setupAccount, TEST_PASSWORD, TEST_SETUP_CODE, testEnv } from '../setup/helpers'
 
 interface ErrBody {
   error: { code: string; message: string; field?: string }
@@ -20,8 +21,8 @@ describe('throttle is atomic under parallel requests', () => {
     expect(s.filter((x) => x === 401).length).toBeLessThanOrEqual(5)
     expect(s.filter((x) => x === 429).length).toBeGreaterThanOrEqual(5)
     expect(s.every((x) => x === 401 || x === 429)).toBe(true)
-    const row = await env.DB.prepare("SELECT failures FROM throttle WHERE key='login'").first<{ failures: number }>()
-    expect(row?.failures).toBeGreaterThanOrEqual(5)
+    const row = await env.DB.prepare("SELECT failures FROM throttle WHERE key LIKE 'login:%'").first<{ failures: number }>()
+    expect(row?.failures).toBe(5)
     const next = await call('/api/auth/login', { body: { method: 'password', password: TEST_PASSWORD } })
     expect(next.status).toBe(429)
     expect(next.headers.get('retry-after')).toBeTruthy()
@@ -41,14 +42,72 @@ describe('throttle is atomic under parallel requests', () => {
   it('starts a new window after the lock expires', async () => {
     await setupAccount()
     for (let i = 0; i < 5; i++) await call('/api/auth/login', { body: { method: 'password', password: 'zle-haslo-zle' } })
-    await env.DB.prepare("UPDATE throttle SET window_start = window_start - 1000000, locked_until = locked_until - 1000000 WHERE key='login'").run()
+    await env.DB.prepare("UPDATE throttle SET window_start = window_start - 1000000, locked_until = locked_until - 1000000 WHERE key LIKE 'login:%'").run()
     const res = await call('/api/auth/login', { body: { method: 'password', password: 'zle-haslo-zle' } })
     expect(res.status).toBe(401)
   })
 })
 
+const loginFrom = (ip: string, password = 'zle-haslo-zle') =>
+  call('/api/auth/login', { body: { method: 'password', password }, headers: { 'cf-connecting-ip': ip } })
+
+describe('throttle per IP and during a lock', () => {
+  beforeEach(resetDb)
+
+  it('does not write to throttle while the lock is active (row stays unchanged, Retry-After from the row)', async () => {
+    await setupAccount()
+    for (let i = 0; i < 5; i++) expect((await loginFrom('203.0.113.1')).status).toBe(401)
+    const before = await env.DB.prepare("SELECT * FROM throttle WHERE key = 'login:203.0.113.1'").first()
+    expect(before).toMatchObject({ failures: 5 })
+    for (let i = 0; i < 3; i++) {
+      const res = await loginFrom('203.0.113.1', TEST_PASSWORD)
+      expect(res.status).toBe(429)
+      expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(800)
+    }
+    expect(await env.DB.prepare("SELECT * FROM throttle WHERE key = 'login:203.0.113.1'").first()).toEqual(before)
+  })
+
+  it('locks one IP without blocking another', async () => {
+    await setupAccount()
+    for (let i = 0; i < 6; i++) await loginFrom('203.0.113.1')
+    expect((await loginFrom('203.0.113.1', TEST_PASSWORD)).status).toBe(429)
+    expect((await loginFrom('203.0.113.2', TEST_PASSWORD)).status).toBe(200)
+  })
+
+  it('a successful login removes stale throttle rows of other IPs', async () => {
+    await setupAccount()
+    await loginFrom('203.0.113.9')
+    await env.DB.prepare("UPDATE throttle SET window_start = window_start - 2000000 WHERE key = 'login:203.0.113.9'").run()
+    expect((await loginFrom('203.0.113.2', TEST_PASSWORD)).status).toBe(200)
+    expect(await env.DB.prepare("SELECT key FROM throttle WHERE key = 'login:203.0.113.9'").first()).toBeNull()
+  })
+})
+
 describe('body size limit', () => {
   beforeEach(resetDb)
+
+  it('rejects a chunked body without Content-Length over 16 KB with 413', async () => {
+    const chunk = new TextEncoder().encode('x'.repeat(8 * 1024))
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < 4; i++) controller.enqueue(chunk)
+        controller.close()
+      },
+    })
+    const res = await app.request(
+      'https://habit.test/api/auth/login',
+      {
+        method: 'POST',
+        headers: { origin: 'https://habit.test', 'content-type': 'application/json', 'transfer-encoding': 'chunked' },
+        body: stream,
+        duplex: 'half',
+      } as RequestInit,
+      testEnv(),
+    )
+    expect(res.headers.get('content-length')).toBeNull()
+    expect(res.status).toBe(413)
+    expect(((await res.json()) as ErrBody).error.code).toBe('PAYLOAD_TOO_LARGE')
+  })
 
   it('rejects bodies over 16 KB with 413 PAYLOAD_TOO_LARGE', async () => {
     const res = await call('/api/auth/login', { body: { method: 'password', password: 'x'.repeat(20 * 1024) } })
@@ -76,11 +135,18 @@ describe('POST /api/auth/login/options challenge cap', () => {
     expect(n?.n).toBe(20)
   })
 
+  it('counts challenges per IP: one client at the limit does not block another', async () => {
+    const options = (ip: string) => call('/api/auth/login/options', { method: 'POST', headers: { 'cf-connecting-ip': ip } })
+    for (let i = 0; i < 20; i++) expect((await options('203.0.113.1')).status).toBe(200)
+    expect((await options('203.0.113.1')).status).toBe(429)
+    expect((await options('203.0.113.2')).status).toBe(200)
+  })
+
   it('does not count expired challenges', async () => {
     const past = '2000-01-01T00:00:00.000Z'
     await env.DB.batch(
       Array.from({ length: 25 }, (_, i) =>
-        env.DB.prepare('INSERT INTO auth_challenges (id, challenge, purpose, expires_at) VALUES (?, ?, ?, ?)').bind(`old${i}`, 'c', 'login', past),
+        env.DB.prepare('INSERT INTO auth_challenges (id, challenge, purpose, expires_at, ip) VALUES (?, ?, ?, ?, ?)').bind(`old${i}`, 'c', 'login', past, 'local'),
       ),
     )
     expect((await call('/api/auth/login/options', { method: 'POST' })).status).toBe(200)

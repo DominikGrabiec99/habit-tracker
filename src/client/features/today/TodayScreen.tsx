@@ -119,16 +119,17 @@ export function TodayScreen() {
 function NoHabitsToday({ onAdd }: { onAdd: () => void }) {
   const list = useQuery(habitsListQueryOptions)
   if (list.isPending) return <TodaySkeleton />
-  if (!list.data) return <ErrorState message="Nie udało się wczytać nawyków." onRetry={() => void list.refetch()} retrying={list.isFetching} />
+  if (!list.data)
+    return <ErrorState message="Nie udało się wczytać nawyków." onRetry={() => void list.refetch()} retrying={list.isFetching} />
   if (list.data.active.length > 0) {
     return (
       <EmptyState
         title="Na dziś nie masz nawyków"
         description="Wszystkie nawyki są dziś poza harmonogramem albo już zaliczone w tym tygodniu."
         action={
-          <Link to="/habits" className="inline-flex min-h-11 items-center rounded-ctl px-4 font-semibold text-accent-dark hover:bg-accent-light">
-            Wszystkie nawyki
-          </Link>
+          <Button asChild variant="ghost">
+            <Link to="/habits">Wszystkie nawyki</Link>
+          </Button>
         }
       />
     )

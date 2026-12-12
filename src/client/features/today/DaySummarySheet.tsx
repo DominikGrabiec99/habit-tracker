@@ -20,7 +20,7 @@ export interface DaySummarySheetProps {
 export function DaySummarySheet({ open, onOpenChange, today }: DaySummarySheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby={undefined}>{open ? <SummaryBody today={today} onClose={() => onOpenChange(false)} /> : null}</SheetContent>
+      <SheetContent>{open ? <SummaryBody today={today} onClose={() => onOpenChange(false)} /> : null}</SheetContent>
     </Sheet>
   )
 }
@@ -42,7 +42,11 @@ function SummaryBody({ today, onClose }: { today: TodayResponse; onClose: () => 
   const [values, setValues] = useState<JournalValues>(() => valuesFromEntry(today.journal))
   const [errors, setErrors] = useState<JournalErrors>({})
   const open = [...today.tasks.items, ...today.tasks.overdue].filter((t) => t.status === 'todo')
-  const serverError = isApiError(save.error) ? (save.error.isNetwork ? 'Brak połączenia z internetem. Spróbuj ponownie.' : save.error.message) : undefined
+  const serverError = isApiError(save.error)
+    ? save.error.isNetwork
+      ? 'Brak połączenia z internetem. Spróbuj ponownie.'
+      : save.error.message
+    : undefined
   const formError = errors['form'] ?? serverError
 
   const submit = (event: FormEvent) => {
@@ -78,7 +82,13 @@ function SummaryBody({ today, onClose }: { today: TodayResponse; onClose: () => 
                 <OpenTaskRow key={task.id} task={task} />
               ))}
             </ul>
-            <Button variant="outline" className="w-full" loading={moveAll.isPending} loadingText="Przenoszenie…" onClick={() => moveAll.mutate('today_and_overdue')}>
+            <Button
+              variant="outline"
+              className="w-full"
+              loading={moveAll.isPending}
+              loadingText="Przenoszenie…"
+              onClick={() => moveAll.mutate('today_and_overdue')}
+            >
               Wszystko na jutro
             </Button>
           </>
@@ -115,7 +125,13 @@ function OpenTaskRow({ task }: { task: TaskDto }) {
   return (
     <li className="flex min-h-11 items-center gap-2 border-b border-line pl-3 last:border-b-0">
       <span className="min-w-0 flex-1 py-2 text-[15px] break-words">{task.title}</span>
-      <Button variant="ghost" loading={move.isPending} loadingText="…" aria-label={`Przenieś na jutro: ${task.title}`} onClick={() => move.mutate(task.id)}>
+      <Button
+        variant="ghost"
+        loading={move.isPending}
+        loadingText="…"
+        aria-label={`Przenieś na jutro: ${task.title}`}
+        onClick={() => move.mutate(task.id)}
+      >
         Jutro
       </Button>
     </li>

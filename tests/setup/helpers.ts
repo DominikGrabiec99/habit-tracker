@@ -7,7 +7,7 @@ export const TEST_PASSWORD = 'correct horse battery staple'
 const ORIGIN = 'https://habit.test'
 
 export function testEnv(overrides: Partial<Env> = {}): Env {
-  return { DB: env.DB, SETUP_CODE: TEST_SETUP_CODE, ...overrides }
+  return { DB: env.DB, SETUP_CODE: TEST_SETUP_CODE, PUBLIC_ORIGIN: ORIGIN, ...overrides }
 }
 
 export interface CallOptions {
@@ -55,11 +55,11 @@ export async function resetDb(): Promise<void> {
   ])
 }
 
-/** Wyciąga wartość `ht_session=...` z nagłówka Set-Cookie. */
+/** Wyciąga `__Host-ht_session=...` (albo `ht_session=...` po zwykłym http) z nagłówka Set-Cookie. */
 export function sessionCookieFrom(res: Response): string | null {
   const raw = res.headers.get('set-cookie')
-  const match = raw?.match(/ht_session=([^;]*)/)
-  return match && match[1] ? `ht_session=${match[1]}` : null
+  const match = raw?.match(/((?:__Host-)?ht_session)=([^;]*)/)
+  return match && match[2] ? `${match[1]}=${match[2]}` : null
 }
 
 /** Zakłada konto i zwraca ciasteczko sesji. */

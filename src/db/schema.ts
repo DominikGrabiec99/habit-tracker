@@ -39,13 +39,15 @@ export const authChallenges = sqliteTable(
     challenge: text('challenge').notNull(),
     purpose: text('purpose', { enum: ['register', 'login'] }).notNull(),
     expiresAt: text('expires_at').notNull(),
+    /** Adres klienta (CF-Connecting-IP) — limit aktywnych wyzwań liczony per IP. */
+    ip: text('ip'),
   },
-  (t) => [index('auth_challenges_expires_at_idx').on(t.expiresAt)],
+  (t) => [index('auth_challenges_expires_at_idx').on(t.expiresAt), index('auth_challenges_ip_expires_idx').on(t.ip, t.expiresAt)],
 )
 
-/** Licznik nieudanych prób (logowanie hasłem / kod konfiguracji). Czasy w ms od epoki. */
+/** Licznik nieudanych prób. Klucz: `setup` (globalny) albo `login:<ip>` (per IP). Czasy w ms od epoki. */
 export const throttle = sqliteTable('throttle', {
-  key: text('key', { enum: ['login', 'setup'] }).primaryKey(),
+  key: text('key').primaryKey(),
   failures: integer('failures').notNull().default(0),
   windowStart: integer('window_start').notNull(),
   lockedUntil: integer('locked_until').notNull().default(0),

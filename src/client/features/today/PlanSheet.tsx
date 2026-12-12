@@ -17,7 +17,7 @@ export interface PlanSheetProps {
 export function PlanSheet({ open, onOpenChange, today }: PlanSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby={undefined}>{open ? <PlanSheetBody today={today} onClose={() => onOpenChange(false)} /> : null}</SheetContent>
+      <SheetContent>{open ? <PlanSheetBody today={today} onClose={() => onOpenChange(false)} /> : null}</SheetContent>
     </Sheet>
   )
 }
@@ -28,8 +28,13 @@ function PlanSheetBody({ today, onClose }: { today: PlanSheetProps['today']; onC
   const [selected, setSelected] = useState<string[]>(() => today.plan.items.map((i) => candidateKey(i.kind, i.id)))
   const full = selected.length >= PLAN_SIZE
   const empty = candidates.tasks.length === 0 && candidates.goals.length === 0
-  const toggle = (key: string, checked: boolean) => setSelected((s) => (checked ? (s.includes(key) ? s : [...s, key]) : s.filter((k) => k !== key)))
-  const error = isApiError(save.error) ? (save.error.isNetwork ? 'Brak połączenia z internetem. Spróbuj ponownie.' : save.error.message) : null
+  const toggle = (key: string, checked: boolean) =>
+    setSelected((s) => (checked ? (s.includes(key) ? s : [...s, key]) : s.filter((k) => k !== key)))
+  const error = isApiError(save.error)
+    ? save.error.isNetwork
+      ? 'Brak połączenia z internetem. Spróbuj ponownie.'
+      : save.error.message
+    : null
 
   const group = (label: string, items: PlanCandidate[]) =>
     items.length === 0 ? null : (
@@ -41,7 +46,12 @@ function PlanSheetBody({ today, onClose }: { today: PlanSheetProps['today']; onC
             return (
               <li key={c.key} className="border-b border-line last:border-b-0">
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3">
-                  <Checkbox className="size-5" checked={checked} disabled={!checked && full} onCheckedChange={(v) => toggle(c.key, v === true)} />
+                  <Checkbox
+                    className="size-5"
+                    checked={checked}
+                    disabled={!checked && full}
+                    onCheckedChange={(v) => toggle(c.key, v === true)}
+                  />
                   <span className="min-w-0 flex-1 py-2 text-[15px] break-words">{c.title}</span>
                 </label>
               </li>

@@ -28,19 +28,38 @@ export function toPlanItems(rows: PlanRow[]): PlanItemDto[] {
   })
 }
 
-export function clearPlanQuery(db: Db, date: string) {
-  return db.delete(dailyPlanItems).where(eq(dailyPlanItems.date, date))
+/** Warunek „wszystkie wskazane zadania (główne) i cele nadal istnieją” — liczony w tej samej transakcji co zapis. */
+function itemsExistSql(items: PlanItemInput[]) {
+  const taskIds = items.flatMap((i) => ('taskId' in i ? [i.taskId] : []))
+  const goalIds = items.flatMap((i) => ('goalId' in i ? [i.goalId] : []))
+  const ids = (list: number[]) => sql.join(list.map((id) => sql`${id}`), sql`, `)
+  const tasksOk = taskIds.length > 0 ? sql`(SELECT COUNT(*) FROM tasks WHERE id IN (${ids(taskIds)}) AND parent_id IS NULL) = ${taskIds.length}` : sql`1`
+  const goalsOk = goalIds.length > 0 ? sql`(SELECT COUNT(*) FROM goals WHERE id IN (${ids(goalIds)})) = ${goalIds.length}` : sql`1`
+  return sql`${tasksOk} AND ${goalsOk}`
 }
 
-export function insertPlanQuery(db: Db, date: string, items: PlanItemInput[]) {
-  return db.insert(dailyPlanItems).values(
-    items.map((item, i) => ({
-      date,
-      position: i + 1,
-      taskId: 'taskId' in item ? item.taskId : null,
-      goalId: 'goalId' in item ? item.goalId : null,
-    })),
+/**
+ * Zastąpienie planu jednym batchem (transakcja): DELETE i INSERT ... SELECT są warunkowane tym samym
+ * sprawdzeniem istnienia, więc gdy zadanie/cel zniknie w międzyczasie, nic się nie zmienia (zamiast 500 z FK).
+ * Wynik: `inserted` = liczba zapisanych pozycji (0 przy niespełnionym warunku).
+ */
+export async function replacePlan(db: Db, date: string, items: PlanItemInput[]): Promise<{ inserted: number }> {
+  const guard = itemsExistSql(items)
+  const clear = db.delete(dailyPlanItems).where(and(eq(dailyPlanItems.date, date), sql`${guard}`))
+  if (items.length === 0) {
+    await clear
+    return { inserted: 0 }
+  }
+  const rows = sql.join(
+    items.map((item, i) => sql`SELECT ${date} AS date, ${i + 1} AS position, ${'taskId' in item ? item.taskId : null} AS task_id, ${'goalId' in item ? item.goalId : null} AS goal_id`),
+    sql` UNION ALL `,
   )
+  const insert = db
+    .insert(dailyPlanItems)
+    .select(sql`SELECT date, position, task_id, goal_id FROM (${rows}) WHERE ${guard}`)
+    .returning({ position: dailyPlanItems.position })
+  const [, inserted] = await db.batch([clear, insert])
+  return { inserted: inserted.length }
 }
 
 /** Id istniejących zadań głównych (nie podzadań) ze wskazanej listy. */

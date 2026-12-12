@@ -50,7 +50,7 @@ export function HabitFormSheet({ open, onOpenChange, habit }: HabitFormSheetProp
 
   return (
     <Sheet open={open} onOpenChange={close}>
-      <SheetContent aria-describedby={undefined} onInteractOutside={(e) => pending && e.preventDefault()}>
+      <SheetContent onInteractOutside={(e) => pending && e.preventDefault()}>
         <SheetHeader>
           <SheetTitle>{editing ? 'Edytuj nawyk' : 'Nowy nawyk'}</SheetTitle>
           <SheetDescription className="sr-only">Formularz nawyku: nazwa, typ, harmonogram, ikona i kolor.</SheetDescription>

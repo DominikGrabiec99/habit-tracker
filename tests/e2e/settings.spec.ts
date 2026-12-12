@@ -23,6 +23,36 @@ test('Ustawienia: ekran z sekcjami, urządzenie bieżące i klucz dostępu', asy
   if (testInfo.project.name === 'mobile') await shot(page, testInfo, 'settings')
 })
 
+test('Ustawienia: „Anuluj” w trakcie wylogowania zostaje fokusowalne (aria-disabled), a okno nie zamyka się', async ({ context }) => {
+  // Osobna sesja — nie wylogowujemy sesji używanej przez resztę testów.
+  const other = await context.browser()!.newContext({ baseURL: 'http://localhost:5174' })
+  try {
+    const p = await other.newPage()
+    await loginWithPassword(p)
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    await p.route('**/api/auth/logout', async (route) => {
+      await gate
+      await route.continue()
+    })
+    await p.goto('/settings')
+    await p.getByRole('button', { name: 'Wyloguj', exact: true }).click()
+    const dialog = p.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: 'Wyloguj', exact: true }).click()
+    const cancel = dialog.getByRole('button', { name: 'Anuluj' })
+    await expect(cancel).toHaveAttribute('aria-disabled', 'true')
+    await expect(cancel).not.toHaveAttribute('disabled', /.*/) // Playwright traktuje aria-disabled jak disabled, więc sprawdzamy atrybut natywny
+    await cancel.focus()
+    await expect(cancel).toBeFocused()
+    await cancel.click({ force: true }) // Playwright czeka na „enabled”, a aria-disabled uznaje za wyłączone
+    await expect(dialog).toBeVisible() // kliknięcie w trakcie żądania nie zamyka okna
+    release()
+    await expect(p).toHaveURL(/\/login/)
+  } finally {
+    await other.close()
+  }
+})
+
 test('Ustawienia: wylogowanie innej sesji unieważnia ją, a bieżąca zostaje', async ({ page, browser }) => {
   // Zaczynamy od czystej listy — wcześniejsze testy zostawiły własne sesje.
   const cleared = await page.request.post('/api/auth/sessions/revoke-others', { headers: ORIGIN })

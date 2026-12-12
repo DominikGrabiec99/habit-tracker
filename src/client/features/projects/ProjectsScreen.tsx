@@ -63,9 +63,9 @@ export function ProjectsScreen() {
       />
       <div className="flex flex-col gap-4 pb-4">
         {body}
-        <Link to="/more" className="inline-flex min-h-11 items-center self-center rounded-ctl px-4 font-semibold text-accent-dark hover:bg-accent-light">
-          Wróć do Więcej
-        </Link>
+        <Button asChild variant="ghost" className="self-center">
+          <Link to="/more">Wróć do Więcej</Link>
+        </Button>
       </div>
       <ProjectFormSheet open={formOpen} onOpenChange={setFormOpen} />
     </>

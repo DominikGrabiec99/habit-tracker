@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
@@ -5,6 +6,7 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { resolveAppVersion } from './scripts/app-version'
 
 export default defineConfig({
   plugins: [
@@ -44,7 +46,7 @@ export default defineConfig({
       persistState: process.env.E2E ? { path: '.wrangler/e2e-state' } : true,
     }),
   ],
-  define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? String(Date.now())) },
+  define: { __APP_VERSION__: JSON.stringify(resolveAppVersion(process.env, (args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim())) },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

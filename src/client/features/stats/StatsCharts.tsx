@@ -33,7 +33,10 @@ export function WeekdayCard({ stats }: { stats: StatsResponse }) {
           }))}
           average={avg}
           averageText={avg === null ? undefined : `średnia ${Math.round(avg)}%`}
-          ariaLabel={`Realizacja nawyków wg dni tygodnia: ${describeSeries(WEEKDAY_NAME.map((n) => n), rates)}`}
+          ariaLabel={`Realizacja nawyków wg dni tygodnia: ${describeSeries(
+            WEEKDAY_NAME.map((n) => n),
+            rates,
+          )}`}
           caption="Realizacja nawyków wg dni tygodnia"
           labelHeader="Dzień tygodnia"
           valueHeader="Realizacja"
@@ -76,7 +79,7 @@ export function TrendCard({ stats }: { stats: StatsResponse }) {
 export function TopStreaksCard({ stats }: { stats: StatsResponse }) {
   return (
     <Card role="region" aria-labelledby="streaks-title">
-      <CardTitle id="streaks-title">Najdłuższe serie</CardTitle>
+      <CardTitle id="streaks-title">Najdłuższe serie (w ostatnim roku)</CardTitle>
       {stats.streaks.length === 0 ? (
         <CardDescription>Serie pojawią się, gdy zrobisz nawyk kilka razy z rzędu.</CardDescription>
       ) : (

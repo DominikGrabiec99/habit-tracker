@@ -5,6 +5,7 @@ import { getSettings } from '@/db/queries/settings'
 import { allTagsQuery } from '@/db/queries/tags'
 import { toTaskDto } from '@/db/queries/tasks'
 import { addDays, diffDays, todayInWarsaw } from '@/shared/date'
+import { ALL_DAYS_MASK } from '@/shared/habits'
 import { ERROR_CODES } from '@/shared/api-error'
 import {
   CALENDAR_HABITS_MAX_DAYS,
@@ -40,7 +41,7 @@ calendarRoutes.get('/', async (c) => {
     today: todayInWarsaw(),
     items: rows.slice(0, CALENDAR_TASK_LIMIT).map(toTaskDto),
     tags,
-    habits: habits.map((h) => ({ id: h.id, name: h.name, icon: h.icon, color: h.color, days: h.scheduleDays ?? 127, startDate: h.startDate })),
+    habits: habits.map((h) => ({ id: h.id, name: h.name, icon: h.icon, color: h.color, days: h.scheduleDays ?? ALL_DAYS_MASK, startDate: h.startDate })),
     truncated: rows.length > CALENDAR_TASK_LIMIT,
   }
   return c.json(body)

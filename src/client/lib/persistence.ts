@@ -34,12 +34,15 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
 }
 
 /**
- * Usuwa zapisany cache (wylogowanie / wygasła sesja). Zapisy są blokowane na czas jednego okna
- * `throttleTime`, żeby oczekujący (opóźniony) zapis ze starymi danymi nie nadpisał czyszczenia.
+ * Usuwa zapisany cache (wylogowanie / wygasła sesja). Najpierw blokujemy zapisy i od razu usuwamy klienta —
+ * przeładowanie tuż po wylogowaniu nie odtworzy danych. Blokada trwa jeszcze jedno okno `throttleTime`,
+ * żeby oczekujący (opóźniony) zapis ze starymi danymi nie nadpisał czyszczenia; po oknie usuwamy jeszcze raz
+ * na wypadek zapisu, który zdążył przejść przez blokadę tuż przed jej założeniem.
  */
 export async function clearPersistedCache(): Promise<void> {
   writesBlocked = true
   try {
+    await persister.removeClient()
     await new Promise((resolve) => setTimeout(resolve, THROTTLE_MS + 100))
     await persister.removeClient()
   } catch {

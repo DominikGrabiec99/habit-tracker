@@ -204,12 +204,15 @@ taskRoutes.patch('/:id{[0-9]+}/schedule', async (c) => {
   const db = getDb(c.env.DB)
   const id = idParam(c)
   const { date, startTime } = await parseJson(c, scheduleInputSchema)
-  const existing = await findTask(db, id)
-  if (!existing) throw notFoundTask()
-  if (existing.parentId !== null) throw invalid('Podzadanie nie ma terminu.')
-  const [, rows] = await db.batch([scheduleTaskQuery(db, id, date, startTime, nowIso()), taskByIdQuery(db, id)])
+  // Jeden UPDATE ... WHERE parent_id IS NULL RETURNING + odczyt DTO w batchu; osobny odczyt tylko na ścieżce błędu
+  // (żeby odróżnić 404 od „podzadanie nie ma terminu”).
+  const [updated, rows] = await db.batch([scheduleTaskQuery(db, id, date, startTime, nowIso()), taskByIdQuery(db, id)])
   const row = rows[0]
-  if (!row) throw notFoundTask()
+  if (updated.length === 0 || !row) {
+    const existing = await findTask(db, id)
+    if (!existing) throw notFoundTask()
+    throw invalid('Podzadanie nie ma terminu.')
+  }
   return c.json({ task: toTaskDto(row) })
 })
 

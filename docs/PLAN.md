@@ -70,7 +70,7 @@ Kategorie nawyków: opcjonalne pole `category` (tekst do 30 znaków, podpowiedzi
 Serie i % realizacji (etap 2): seria dzienna = kolejne NALEŻNE dni z `done` (dni nienależne nie przerywają, `freeze` mostkuje bez wydłużania, `skipped` i brak wpisu przerywają, dziś bez wpisu nie przerywa); seria tygodniowa (`per_week`, tydzień pn–nd) liczona w tygodniach, tydzień neutralny gdy done + freeze ≥ cel lub zawiera `start_date`. % realizacji w oknie 12 tygodni obciętym do `start_date`, dni `freeze` poza mianownikiem. Dzisiejszy wpis `skipped` na dniu należnym zeruje obecną serię dzienną (najdłuższa zostaje); `skipped` na dniu nienależnym jest ignorowany; w serii tygodniowej `skipped` nie ma wpływu (liczy się tylko `done`/`freeze`). Seria na liście i ekranie Dziś liczona w oknie 120 dni (`STREAK_WINDOW_DAYS`, zapytanie po PK `(habit_id, date)`, czyta tylko `done`/`freeze` + dzisiejszy `skipped`); gdy obecna seria sięga początku okna, DTO ma `currentStreakCapped`/`streakCapped: true` i UI pokazuje „120+ dni”; szczegół nawyku liczy bez okna (dokładnie). Zmiana harmonogramu przelicza całą historię wg nowego harmonogramu (bez wersjonowania harmonogramów). Wpisy można zmieniać tylko dla dni dziś − 7 … dziś.
 
 Zadania (etap 3):
-- **Powtarzanie = „następne wystąpienie przy odhaczeniu”**: seria ma zawsze jeden otwarty `todo`. Odhaczenie zadania z regułą tworzy JEDEN nowy wiersz z datą pierwszego dnia reguły ściśle po późniejszej z dat (zadania, dziś); kopiowane są tytuł, notatki, godzina, czas trwania, priorytet, reguła, tagi i podzadania (jako `todo`). Id następnika w `next_task_id` — ponowne „zrobione” nie tworzy drugiego. Cofnięcie odhaczenia usuwa następnika, jeśli jest nadal `todo` (razem z jego zmianami, podzadaniami i tagami); następnik już zrobiony zostaje. Usunięcie zadania kończy serię. Powtarzanie wymaga daty i dotyczy tylko zadań głównych. Reguły: codziennie; co tydzień (dzień); wybrane dni (maska); co miesiąc (dzień 1–31, przycinany do ostatniego dnia miesiąca bez dryfu: 31 sty → 28 lut → 31 mar).
+- **Powtarzanie = „następne wystąpienie przy odhaczeniu”**: seria ma zawsze jeden otwarty `todo`. Odhaczenie zadania z regułą tworzy JEDEN nowy wiersz z datą pierwszego dnia reguły ściśle po późniejszej z dat (zadania, dziś); kopiowane są tytuł, notatki, godzina, czas trwania, priorytet, reguła, tagi i podzadania (jako `todo`). Id następnika w `next_task_id` — ponowne „zrobione” nie tworzy drugiego. Cofnięcie odhaczenia usuwa następnika, jeśli jest nadal `todo` (razem z jego zmianami, podzadaniami i tagami); następnik już zrobiony zostaje. Usunięcie zadania kończy serię. **Przeniesienie otwartego zadania powtarzalnego (zmiana terminu w kalendarzu, „na jutro”) zmienia tylko to wystąpienie**: reguła zostaje, nie powstają nowe wiersze, a następnik po odhaczeniu liczony jest od późniejszej z dat (nowy termin, dziś). Powtarzanie wymaga daty i dotyczy tylko zadań głównych. Reguły: codziennie; co tydzień (dzień); wybrane dni (maska); co miesiąc (dzień 1–31, przycinany do ostatniego dnia miesiąca bez dryfu: 31 sty → 28 lut → 31 mar).
 - **Podzadania**: jeden poziom, tylko tytuł/status; nie są wierszami na Dziś i nie liczą się do paska; odhaczenie rodzica nie odhacza podzadań.
 - **Dziś**: `items` = zadania główne z datą dzisiejszą (dowolny status); `overdue` = otwarte z datą < dziś + zrobione z datą < dziś i `completed_at` od początku doby warszawskiej (zostają widoczne do końca dnia). Kolejność: godzina (puste na końcu), pilne, `sort`, `id`.
 - **Pasek dnia** = nawyki (bez „dnia wolnego”) + zadania z `items` i `overdue`.
@@ -205,7 +205,7 @@ Decyzje (etap 7):
 - [x] Projekty i kamienie milowe
 - [x] Ustawienia: urządzenia, zmiana hasła, motyw ciemny, eksport JSON
 - [x] Stany puste, testy e2e kluczowych ścieżek, przegląd dostępności
-- [ ] Wszystkie nieblokujące sugestie z review etapów 1–4 (lista niżej)
+- [x] Wszystkie nieblokujące sugestie z review etapów 1–7 (lista niżej)
 
 Decyzje (etap 8, część A):
 - **Projekty**: migracja `0007` — `projects` (status `active` / `done` / `archived`), `milestones` (kaskadowo z projektem, `done_at`) i `tasks.project_id` (ON DELETE SET NULL, indeks). Bez koloru/emoji (nie ma ich w modelu). Postęp = zrobione / wszystkie zadania projektu, liczony w SQL; kamienie milowe mają osobny licznik. Limity: 100 projektów, 50 kamieni na projekt, 200 zadań na szczegół (`truncated`). `GET /api/projects/:id` zwraca projekt, kamienie, zadania i tagi jednym `db.batch()`; usunięcie projektu zachowuje zadania. Zadanie należy do jednego projektu (pole „Projekt” w formularzu zadania), następnik powtarzanego zadania nie dziedziczy projektu (jak cel).
@@ -218,56 +218,56 @@ Decyzje (etap 8, część A):
 Lista omówiona i zatwierdzona przez właściciela. Każdą pozycję z checkboxem wykonaj; jeśli w trakcie okaże się niewykonalna, opisz powód w PR.
 
 **Etap 1 — fundament i logowanie (PR #3)**
-- [ ] Throttle: brak zapisu do tabeli `throttle` w trakcie trwającej blokady (warunek w `DO UPDATE`, pusty `RETURNING` = 429).
-- [ ] Limity per IP (`CF-Connecting-IP`) dla throttle logowania i dla limitu aktywnych wyzwań passkey, zamiast blokady globalnej.
-- [ ] Test limitu body (`bodyLimit`) dla żądania bez `Content-Length` (chunked) — oczekiwane 413.
-- [ ] Karta „Krok 2: Face ID” w Konfiguracji: złagodzić tekst albo ukryć, gdy `!isPasskeySupported()`.
-- [ ] `rpID` i origin WebAuthn przypięte do zmiennej w `wrangler.toml` (`vars`), z fallbackiem na URL tylko lokalnie.
-- [ ] Prefiks `__Host-` dla ciasteczka sesji na produkcji — **zatwierdzone 12.12.2026** (jednorazowo wyloguje wszystkie urządzenia; lokalnie `localhost` jest traktowany jako bezpieczny).
-- [ ] `.npmrc` z `legacy-peer-deps=true`: sprawdzić, czy nowsze npm/wersje pakietów pozwalają go usunąć.
-- [ ] Wspólny `Close` i `Overlay` dla Dialog i Sheet (wyciągnąć zdublowany kod).
-- [ ] Przycisk zamknięcia toasta (sonner) min. 44 px albo bez `closeButton`.
-- [ ] Reguła ESLint: `features/` nie importuje `routes/`; warstwy nie importują `server/` ani `db/`.
-- [ ] Zdublowana klasa linku w `ComingSoon.tsx` i `__root.tsx` → `<Button asChild variant="ghost">`.
-- [ ] Token `--primary` w `tokens.css` przez zmienną `--color-*`, a nie wartość wpisaną na sztywno.
-- [ ] `DialogContent`/`SheetContent`: pilnować `Title` i `Description` (ostrzeżenia Radix).
-- [ ] `LogoutSection`: fokus przy wyłączonym „Anuluj” w trakcie wylogowania (`aria-disabled` albo fokus na „Wyloguj”).
+- [x] Throttle: brak zapisu do tabeli `throttle` w trakcie trwającej blokady (warunek w `DO UPDATE`, pusty `RETURNING` = 429). — `reserveAttemptQuery`: `DO UPDATE … WHERE locked_until <= now`; pusty RETURNING = blokada (jeden SELECT po `locked_until` na `Retry-After`).
+- [x] Limity per IP (`CF-Connecting-IP`) dla throttle logowania i dla limitu aktywnych wyzwań passkey, zamiast blokady globalnej. — klucz `login:<ip>` (logowanie i zmiana hasła); limit 20 wyzwań liczony po nowej kolumnie `auth_challenges.ip` (migracja `0008`, indeks `(ip, expires_at)`). Kod konfiguracji (`setup`) zostaje globalny: to jednorazowy sekret, a limit per IP osłabiłby go przy rozproszonym ataku. Wpisy `throttle` wygasłych IP są sprzątane przy udanym logowaniu.
+- [x] Test limitu body (`bodyLimit`) dla żądania bez `Content-Length` (chunked) — oczekiwane 413. — `tests/api/hardening.test.ts` (strumień 4×8 KB bez `Content-Length`).
+- [x] Karta „Krok 2: Face ID” w Konfiguracji: złagodzić tekst albo ukryć, gdy `!isPasskeySupported()`. — karta ukryta bez WebAuthn, tekst: „Krok 2: klucz dostępu (opcjonalnie)”.
+- [x] `rpID` i origin WebAuthn przypięte do zmiennej w `wrangler.toml` (`vars`), z fallbackiem na URL tylko lokalnie. — zmienna `PUBLIC_ORIGIN` w `[vars]`; `rpID` = jej hostname; fallback na URL żądania tylko dla `localhost`/`127.0.0.1`/`[::1]`, na innym hoście bez zmiennej API zwraca 500 (README, „Pierwsze wdrożenie”, krok 4).
+- [x] Prefiks `__Host-` dla ciasteczka sesji na produkcji — **zatwierdzone 12.12.2026** (jednorazowo wyloguje wszystkie urządzenia; lokalnie `localhost` jest traktowany jako bezpieczny). — ciasteczko `__Host-ht_session` (`Secure; Path=/`, bez `Domain`) na https **i na `http://localhost`** (Chromium przyjmuje je na localhost — potwierdzone w e2e); po zwykłym http na innym hoście zwykłe `ht_session` bez `Secure`. Stare `ht_session` jest ignorowane (jednorazowe wylogowanie) i kasowane przy wylogowaniu.
+- [x] `.npmrc` z `legacy-peer-deps=true`: sprawdzić, czy nowsze npm/wersje pakietów pozwalają go usunąć. — npm 10.9.9 instaluje bez flagi; `.npmrc` usunięty, `package-lock.json` przeliczony (zmiana: umiejscowienie `ajv` 6/8 w drzewie, brak zmian wersji bezpośrednich zależności).
+- [x] Wspólny `Close` i `Overlay` dla Dialog i Sheet (wyciągnąć zdublowany kod). — `organisms/ModalParts.tsx` (`ModalOverlay`, `ModalClose`, `overlayClassName` także dla AlertDialog).
+- [x] Przycisk zamknięcia toasta (sonner) min. 44 px albo bez `closeButton`. — zostaje `closeButton`, powiększony do 44 px (e2e `expectTouchTarget`).
+- [x] Reguła ESLint: `features/` nie importuje `routes/`; warstwy nie importują `server/` ani `db/`. — `eslint.config.js`: `features/` nie importuje `routes/`; klient i `shared` nie importują `server/` ani `db/`.
+- [x] Zdublowana klasa linku w `ComingSoon.tsx` i `__root.tsx` → `<Button asChild variant="ghost">`. — `ComingSoon.tsx` już nie istnieje; ta sama klasa była w 9 miejscach (m.in. `__root.tsx`) → `<Button asChild variant="ghost">`.
+- [x] Token `--primary` w `tokens.css` przez zmienną `--color-*`, a nie wartość wpisaną na sztywno. — `--color-brand` w `@theme`, `--primary: var(--color-brand)`.
+- [x] `DialogContent`/`SheetContent`: pilnować `Title` i `Description` (ostrzeżenia Radix). — usunięto `aria-describedby={undefined}` przy arkuszach, które mają `SheetDescription` (wyłączało powiązanie opisu); e2e (fixture `radixA11yGuard`) failuje test przy ostrzeżeniu Radix o brakującym Title/Description.
+- [x] `LogoutSection`: fokus przy wyłączonym „Anuluj” w trakcie wylogowania (`aria-disabled` albo fokus na „Wyloguj”). — „Anuluj” z `aria-disabled` zamiast `disabled` (test e2e w `settings.spec.ts`).
 
 **Etap 2 — nawyki (PR #4)**
-- [ ] `reorderHabits`: poprawić komentarz o „jednym batchu” albo przenieść SELECT i UPDATE do `db.batch()`.
-- [ ] Wspólny helper `scheduleToMask` w `src/shared/habits.ts` (zamiast trzech kopii; `ALL_DAYS_MASK` zamiast 127).
-- [ ] Optimistic update po zmianie „pominięte” → „zrobione”: nie pokazywać mylącej „Serii: 1” do czasu odświeżenia danych.
+- [x] `reorderHabits`: poprawić komentarz o „jednym batchu” albo przenieść SELECT i UPDATE do `db.batch()`. — jedno atomowe `UPDATE … WHERE` (liczniki aktywnych i ids) `RETURNING`.
+- [x] Wspólny helper `scheduleToMask` w `src/shared/habits.ts` (zamiast trzech kopii; `ALL_DAYS_MASK` zamiast 127). — `scheduleToMask` + `ALL_DAYS_MASK` we wszystkich miejscach (klient: heatmapa, kropki tygodnia, karta Dziś; serwer: trasy).
+- [x] Optimistic update po zmianie „pominięte” → „zrobione”: nie pokazywać mylącej „Serii: 1” do czasu odświeżenia danych. — flaga `streakStale` (tylko klient) ukrywa „Seria” do odświeżenia danych (`withOptimisticLog`, `progressText`).
 
 **Etap 3 — zadania (PR #5)**
-- [ ] Stan „Ponawianie…” po kliknięciu „Spróbuj ponownie” offline w arkuszu zadania.
-- [ ] Arkusz zadania offline: tytuł z cache pod nagłówkiem — usunąć albo oznaczyć jako nieaktualny.
-- [ ] `useDeleteTask` używa `removeQueries`, a update/move `invalidateQueries` — dopisać komentarz z powodem.
+- [x] Stan „Ponawianie…” po kliknięciu „Spróbuj ponownie” offline w arkuszu zadania. — e2e w `tasks.spec.ts`.
+- [x] Arkusz zadania offline: tytuł z cache pod nagłówkiem — usunąć albo oznaczyć jako nieaktualny. — tytuł z cache usunięty spod nagłówka.
+- [x] `useDeleteTask` używa `removeQueries`, a update/move `invalidateQueries` — dopisać komentarz z powodem. — komentarz w `hooks.ts`.
 
 **Etap 4 — cele, plan dnia, dziennik (PR #6)**
-- [ ] `PUT /api/plan/:date`: komunikat „nie istnieje lub jest podzadaniem” zamiast „nie istnieje”.
-- [ ] `PUT /api/plan/:date`: sprawdzenie istnienia i zapis atomowo (bez 500 z FK, gdy zadanie zniknie w międzyczasie).
-- [ ] Lista celów: `EXPLAIN QUERY PLAN` i pomiar CPU przy ok. 50 celach z celami podrzędnymi (`fractionSql` rozwijane wielokrotnie).
-- [ ] E2E: stan offline i „Spróbuj ponownie” na ekranie Cele.
-- [ ] Test potwierdzający, że cel nie może mieć cyklu w `parentId` (zamiast jawnego sprawdzenia w kodzie).
+- [x] `PUT /api/plan/:date`: komunikat „nie istnieje lub jest podzadaniem” zamiast „nie istnieje”.
+- [x] `PUT /api/plan/:date`: sprawdzenie istnienia i zapis atomowo (bez 500 z FK, gdy zadanie zniknie w międzyczasie). — `replacePlan`: DELETE i `INSERT … SELECT` w jednym batchu, oba warunkowane tym samym sprawdzeniem istnienia.
+- [x] Lista celów: `EXPLAIN QUERY PLAN` i pomiar CPU przy ok. 50 celach z celami podrzędnymi (`fractionSql` rozwijane wielokrotnie). — 50 celów miesiąca × 4 tygodnie × 3 dni (800 wierszy): wszystkie podzapytania po indeksach/PK (brak `SCAN`), ~1350 odczytanych wierszy, ~2 ms (test `goals-plan.test.ts` pilnuje planu i limitu odczytów). Bez zmian w SQL.
+- [x] E2E: stan offline i „Spróbuj ponownie” na ekranie Cele. — `goals.spec.ts`.
+- [x] Test potwierdzający, że cel nie może mieć cyklu w `parentId` (zamiast jawnego sprawdzenia w kodzie). — cykl niemożliwy z konstrukcji (rodzic z okresu wyżej, zmiana okresu zabroniona); test w `goals.test.ts`.
 
 **Etap 5 — kalendarz (PR #8)**
-- [ ] Zmienna `PUBLIC_ORIGIN` (`vars` w `wrangler.toml`) do budowania linku `.ics` zamiast origin z żądania.
-- [ ] Przeniesienie zadania powtarzalnego zmienia tylko to wystąpienie — test i opis w dokumentacji.
-- [ ] Zmiana harmonogramu (`PATCH`) jednym `UPDATE…RETURNING`.
-- [ ] Przycinanie długich notatek w `.ics`.
+- [x] Zmienna `PUBLIC_ORIGIN` (`vars` w `wrangler.toml`) do budowania linku `.ics` zamiast origin z żądania. — patrz wyżej; używana też do linku `.ics` (`settings.ts`).
+- [x] Przeniesienie zadania powtarzalnego zmienia tylko to wystąpienie — test i opis w dokumentacji. — test w `calendar.test.ts`; opis w sekcji „Powtarzanie” poniżej.
+- [x] Zmiana harmonogramu (`PATCH`) jednym `UPDATE…RETURNING`. — `UPDATE … WHERE parent_id IS NULL RETURNING` + odczyt DTO w jednym batchu; odczyt `findTask` tylko na ścieżce błędu (404 vs podzadanie).
+- [x] Przycinanie długich notatek w `.ics`. — 500 znaków, z „…” (`truncateNotes`).
 
 **Etap 6 — PWA, offline, push (PR #9)**
-- [ ] `removeClient` od razu po blokujących zapisach.
-- [ ] `APP_VERSION` z hasha commita.
-- [ ] Więcej przypadków obejścia allowlisty endpointów push w testach.
+- [x] `removeClient` od razu po blokujących zapisach. — `clearPersistedCache` czyści od razu, potem po oknie throttlingu jeszcze raz (e2e w `pwa.spec.ts`).
+- [x] `APP_VERSION` z hasha commita. — `scripts/app-version.ts` (hash commita; przy zmianach niezacommitowanych + znacznik czasu; `APP_VERSION` z env ma pierwszeństwo).
+- [x] Więcej przypadków obejścia allowlisty endpointów push w testach. — `src/shared/schemas/push.test.ts` (ok. 40 wariantów).
 
 **Etap 7 — statystyki i przegląd (PR #10)**
-- [ ] Statystyki roczne: zmierzyć CPU pętli mianownika (730 dni × nawyki); w razie potrzeby liczyć tygodniami.
-- [ ] Usunąć martwy warunek zakresu przy `perDayLogsQuery` w `routes/stats.ts`.
-- [ ] Komentarz przy `LIMIT 100` w `statsHabitsQuery`.
-- [ ] Komentarz przy `maxLength={REVIEW_TEXT_MAX + 200}` w `ReviewForm`.
-- [ ] `COALESCE(schedule_days, 127)` w wyrażeniach `schedule_days >> x`.
-- [ ] Najdłuższa seria zostaje liczona w oknie 365 dni — w UI dopisać „w ostatnim roku”.
+- [x] Statystyki roczne: zmierzyć CPU pętli mianownika (730 dni × nawyki); w razie potrzeby liczyć tygodniami. — pomiar `buildStats` (rok, 50 nawyków): ~7,9 ms → ~2,3 ms po zmianach (mianownik: wyszukiwanie binarne dat startu per dzień tygodnia zamiast pętli po nawykach; tydzień startu nawyków tygodniowych liczony raz). Test w `lib/stats.test.ts`. Liczenie tygodniami nie było potrzebne.
+- [x] Usunąć martwy warunek zakresu przy `perDayLogsQuery` w `routes/stats.ts`. — `perDayLogsQuery(db, prev.from, end)`.
+- [x] Komentarz przy `LIMIT 100` w `statsHabitsQuery`.
+- [x] Komentarz przy `maxLength={REVIEW_TEXT_MAX + 200}` w `ReviewForm`.
+- [x] `COALESCE(schedule_days, 127)` w wyrażeniach `schedule_days >> x`. — `streaks.ts` (2 miejsca) i `stats.ts`.
+- [x] Najdłuższa seria zostaje liczona w oknie 365 dni — w UI dopisać „w ostatnim roku”. — „· w ostatnim roku” na kafelku i w tytule karty „Najdłuższe serie (w ostatnim roku)”.
 
 **Odrzucone po omówieniu z właścicielem (12.12.2026)**
 - `streaks.ts`: CTE `sk` przez jeden `LEFT JOIN` zamiast trzech `IN (SELECT …)`. — **odrzucone:** znikomy zysk przy 50 nawykach, ryzyko błędu w działającym SQL serii.
@@ -279,13 +279,18 @@ Lista omówiona i zatwierdzona przez właściciela. Każdą pozycję z checkboxe
 
 Sugestie z etapów 1–7 omówione z właścicielem 12.12.2026; decyzja o `__Host-` podjęta.
 
+Decyzje (etap 8, część B — szczegóły przy pozycjach listy wyżej):
+- **Nowe zmienne `[vars]`**: `PUBLIC_ORIGIN` (patrz README, „Pierwsze wdrożenie”, krok 4). Nowa migracja `0008` (`auth_challenges.ip` + indeks).
+- **Throttle**: logowanie i zmiana hasła per IP (`login:<ip>`), `setup` globalny.
+- **Pomiary CPU / planów**: lista celów (EXPLAIN, ~2 ms przy 800 celach) i statystyki roczne (7,9 → 2,3 ms) — patrz pozycje.
+
 ### Etap 9 — Sprzątanie i wydajność
 
 Na podstawie audytu kodu z 12.12.2026 (na prośbę właściciela: bez powtórzeń w kodzie, lepsza wydajność).
 
 **Duplikacja**
 - [ ] Wspólne `daySchema` / `timeSchema` w `src/shared/schemas/common.ts` (zamiast 6 i 3 kopii regexów).
-- [ ] `ALL_DAYS_MASK` + helper maski harmonogramu zamiast literału `127` (`routes/habits.ts`, `routes/calendar.ts`, `heatmap.ts`, `weekDots.ts`).
+- [x] `ALL_DAYS_MASK` + helper maski harmonogramu zamiast literału `127` (`routes/habits.ts`, `routes/calendar.ts`, `heatmap.ts`, `weekDots.ts`). — zrobione w etapie 8B (`scheduleToMask`).
 - [ ] Jedno `pluralPl()` w `src/shared` (zamiast kopii w stats, tasks, notifications).
 - [ ] `client/lib/format.ts`: wspólne formattery pl-PL (`Intl.DateTimeFormat`, `formatNumber`) i jeden zestaw skrótów dni (spójne „czw”/„cz”).
 - [ ] Jeden `PeriodNav` w `components/molecules` zamiast `goals/PeriodNav` i `stats/RangeNav`.

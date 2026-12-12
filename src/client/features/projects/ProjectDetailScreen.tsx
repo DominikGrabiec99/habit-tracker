@@ -95,7 +95,12 @@ export function ProjectDetailScreen({ projectId }: { projectId: number }) {
             </Button>
           </div>
           {data.milestones.length > 0 ? (
-            <MilestoneList projectId={project.id} milestones={data.milestones} today={today} onOpen={(milestone) => setMilestoneSheet({ open: true, milestone })} />
+            <MilestoneList
+              projectId={project.id}
+              milestones={data.milestones}
+              today={today}
+              onOpen={(milestone) => setMilestoneSheet({ open: true, milestone })}
+            />
           ) : (
             <EmptyState
               title="Brak kamieni milowych"
@@ -116,7 +121,13 @@ export function ProjectDetailScreen({ projectId }: { projectId: number }) {
             </Button>
           </div>
           {data.tasks.length > 0 ? (
-            <TaskList tasks={data.tasks} tags={data.tags} showDate aria-label="Zadania projektu" onOpen={(task) => setTaskSheet({ open: true, taskId: task.id })} />
+            <TaskList
+              tasks={data.tasks}
+              tags={data.tags}
+              showDate
+              aria-label="Zadania projektu"
+              onOpen={(task) => setTaskSheet({ open: true, taskId: task.id })}
+            />
           ) : (
             <EmptyState
               title="Brak zadań w projekcie"
@@ -144,11 +155,16 @@ export function ProjectDetailScreen({ projectId }: { projectId: number }) {
       />
       <div className="flex flex-col gap-4 pb-4">
         {body}
-        <Link to="/projects" className="inline-flex min-h-11 items-center self-center rounded-ctl px-4 font-semibold text-accent-dark hover:bg-accent-light">
-          Wróć do projektów
-        </Link>
+        <Button asChild variant="ghost" className="self-center">
+          <Link to="/projects">Wróć do projektów</Link>
+        </Button>
       </div>
-      <ProjectFormSheet open={editOpen} onOpenChange={setEditOpen} project={project} onDeleted={() => void navigate({ to: '/projects', replace: true })} />
+      <ProjectFormSheet
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        project={project}
+        onDeleted={() => void navigate({ to: '/projects', replace: true })}
+      />
       <MilestoneSheet
         key={milestoneSheet.milestone?.id ?? 'new'}
         open={milestoneSheet.open}

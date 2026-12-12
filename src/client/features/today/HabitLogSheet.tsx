@@ -14,9 +14,7 @@ import type { TodayHabit } from '@/shared/schemas/today'
 export function HabitLogSheet({ habit, date, onClose }: { habit: TodayHabit | null; date: string; onClose: () => void }) {
   return (
     <Sheet open={habit !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent aria-describedby={undefined}>
-        {habit ? <HabitLogSheetBody key={habit.id} habit={habit} date={date} onClose={onClose} /> : null}
-      </SheetContent>
+      <SheetContent>{habit ? <HabitLogSheetBody key={habit.id} habit={habit} date={date} onClose={onClose} /> : null}</SheetContent>
     </Sheet>
   )
 }
@@ -55,7 +53,13 @@ function HabitLogSheetBody({ habit, date, onClose }: { habit: TodayHabit; date: 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="habit-log-value">Ustaw wartość</Label>
             <div className="flex gap-2">
-              <Input id="habit-log-value" inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} aria-invalid={!valid || undefined} />
+              <Input
+                id="habit-log-value"
+                inputMode="decimal"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                aria-invalid={!valid || undefined}
+              />
               <Button size="lg" disabled={!valid} onClick={() => run({ type: 'set', value: current })}>
                 Zapisz
               </Button>

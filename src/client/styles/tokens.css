@@ -7,6 +7,7 @@
   --color-line: #eeece6;
   --color-text: #17181a;
   --color-text-muted: #5c5f63;
+  --color-brand: #2f6b4f;
   --color-accent-dark: #1f4a36;
   --color-accent-light: #e6efe9;
   --color-info: #3b7fb5;
@@ -40,7 +41,7 @@
   --card-foreground: var(--color-text);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text);
-  --primary: #2f6b4f;
+  --primary: var(--color-brand);
   --primary-foreground: #ffffff;
   --primary-hover: var(--color-accent-dark);
   --secondary: var(--color-accent-light);
@@ -69,6 +70,7 @@
   --color-line: #2a2f2c;
   --color-text: #eceeea;
   --color-text-muted: #a9afaa;
+  --color-brand: #4fae85;
   --color-accent-dark: #8fd1ae;
   --color-accent-light: #223a2e;
   --color-info: #5fa3d8;
@@ -79,7 +81,6 @@
   --color-freeze: #4f7ea3;
   --color-dot-outline: #7d847f;
 
-  --primary: #4fae85;
   --primary-foreground: #0e1a14;
   --primary-hover: #6cc49d;
   --destructive-foreground: #1b1e1c;
