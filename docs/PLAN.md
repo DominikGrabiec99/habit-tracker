@@ -279,6 +279,33 @@ Lista omówiona i zatwierdzona przez właściciela. Każdą pozycję z checkboxe
 
 Sugestie z etapów 1–7 omówione z właścicielem 12.12.2026; decyzja o `__Host-` podjęta.
 
+### Etap 9 — Sprzątanie i wydajność
+
+Na podstawie audytu kodu z 12.12.2026 (na prośbę właściciela: bez powtórzeń w kodzie, lepsza wydajność).
+
+**Duplikacja**
+- [ ] Wspólne `daySchema` / `timeSchema` w `src/shared/schemas/common.ts` (zamiast 6 i 3 kopii regexów).
+- [ ] `ALL_DAYS_MASK` + helper maski harmonogramu zamiast literału `127` (`routes/habits.ts`, `routes/calendar.ts`, `heatmap.ts`, `weekDots.ts`).
+- [ ] Jedno `pluralPl()` w `src/shared` (zamiast kopii w stats, tasks, notifications).
+- [ ] `client/lib/format.ts`: wspólne formattery pl-PL (`Intl.DateTimeFormat`, `formatNumber`) i jeden zestaw skrótów dni (spójne „czw”/„cz”).
+- [ ] Jeden `PeriodNav` w `components/molecules` zamiast `goals/PeriodNav` i `stats/RangeNav`.
+- [ ] Helper `optimisticMutation` w `client/lib` dla wzorca cancel → snapshot → rollback → invalidate (tasks, calendar, habits, goals, projects).
+- [ ] E2E: `tests/e2e/helpers/{date,locators,seed}.ts` z importem dat z `src/shared/date` (zamiast lokalnych `weekStart`, `addWeeks`, `dayProgress`).
+
+**Martwy kod**
+- [ ] Usunąć nieużywane zależności (`zustand`, `workbox-window`, ew. `workbox-build`) i pliki (`molecules/Tabs`, `organisms/Dialog`, jeśli dalej nieużywane) oraz nieużywane eksporty.
+- [ ] Dodać `knip` (skrypt `npm run knip`) i wyczyścić zgłoszenia.
+
+**Wydajność**
+- [ ] Fonty tylko w podzbiorach `latin` + `latin-ext` (mniejszy precache SW).
+- [ ] Loadery tras z `queryClient.prefetchQuery` (today, tasks, habits, goals, calendar, stats, projects).
+- [ ] Persystencja cache: whitelista zapytań (`shouldDehydrateQuery`) albo krótszy `gcTime` dla stats/calendar/detali.
+- [ ] `invalidateTaskData`: bez `tags` przy zmianie statusu.
+- [ ] Mutacje celów i nawyków: odczyty walidujące w jednym `db.batch()`, update + odczyt razem.
+- [ ] Eksport JSON: pomiar CPU przy dużej historii; w razie potrzeby eksport porcjami.
+
+Pominięte świadomie (duży koszt, mały zysk): `zod/mini` na kliencie, React Compiler.
+
 ---
 
 ## 7. Otwarte decyzje
