@@ -1,6 +1,12 @@
 import { Hono } from 'hono'
 import { getDb } from '@/db/client'
-import { deleteSubscriptionQuery, listSubscriptionsQuery, MAX_SUBSCRIPTIONS, subscriptionStatsQuery, upsertSubscriptionQuery } from '@/db/queries/push'
+import {
+  deleteSubscriptionQuery,
+  listSubscriptionsQuery,
+  MAX_SUBSCRIPTIONS,
+  subscriptionStatsQuery,
+  upsertSubscriptionQuery,
+} from '@/db/queries/push'
 import { ERROR_CODES } from '@/shared/api-error'
 import { nowIso } from '@/shared/date'
 import type { PushStateResponse, PushTestResponse } from '@/shared/schemas/push'
@@ -50,12 +56,16 @@ pushRoutes.post('/test', async (c) => {
   const subs = await listSubscriptionsQuery(db)
   if (subs.length === 0) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Najpierw włącz powiadomienia na tym urządzeniu.')
   const send = createSender(db, vapid, subs)
-  const result: PushTestResponse = await send({
-    title: 'Habit Tracker',
-    body: 'Testowe powiadomienie — wszystko działa.',
-    url: '/today',
-    tag: 'test',
-  })
-  await send.flush()
+  let result: PushTestResponse
+  try {
+    result = await send({
+      title: 'Habit Tracker',
+      body: 'Testowe powiadomienie — wszystko działa.',
+      url: '/today',
+      tag: 'test',
+    })
+  } finally {
+    await send.flush()
+  }
   return c.json(result)
 })

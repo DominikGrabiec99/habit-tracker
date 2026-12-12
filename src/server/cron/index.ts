@@ -49,25 +49,29 @@ export async function runScheduled(env: Env, now: Date = new Date()): Promise<Cr
     summary.notifications++
   }
 
-  if (settings.morning.enabled && inWindow(settings.morning.time, win)) {
-    const [row] = await countOpenTasksForDayQuery(db, win.day)
-    const n = Number(row?.n ?? 0)
-    await notify('morning', 0, {
-      title: 'Habit Tracker',
-      body: n > 0 ? `Zaplanuj dzień — ${pluralTasks(n)} na dziś` : 'Zaplanuj dzień — nie masz jeszcze zadań na dziś',
-      url: '/today',
-      tag: 'morning',
-    })
+  try {
+    if (settings.morning.enabled && inWindow(settings.morning.time, win)) {
+      const [row] = await countOpenTasksForDayQuery(db, win.day)
+      const n = Number(row?.n ?? 0)
+      await notify('morning', 0, {
+        title: 'Habit Tracker',
+        body: n > 0 ? `Zaplanuj dzień — ${pluralTasks(n)} na dziś` : 'Zaplanuj dzień — nie masz jeszcze zadań na dziś',
+        url: '/today',
+        tag: 'morning',
+      })
+    }
+    if (settings.evening.enabled && inWindow(settings.evening.time, win)) {
+      await notify('evening', 0, { title: 'Habit Tracker', body: 'Podsumuj dzień', url: '/today?summary=1', tag: 'evening' })
+    }
+    if (settings.weekly.enabled && weekdayIndex(win.day) === 6 && inWindow(settings.weekly.time, win)) {
+      await notify('weekly', 0, { title: 'Habit Tracker', body: 'Czas na przegląd tygodnia', url: '/review', tag: 'weekly' })
+    }
+    if (settings.habits.enabled) await habitReminders(db, win, notify)
+  } finally {
+    // Jeden batch ze stanem subskrypcji (sukces/porażka/usunięcie) na cały przebieg —
+    // także gdy coś po drodze rzuci wyjątek, żeby nie zgubić usunięć 404/410.
+    await send.flush()
   }
-  if (settings.evening.enabled && inWindow(settings.evening.time, win)) {
-    await notify('evening', 0, { title: 'Habit Tracker', body: 'Podsumuj dzień', url: '/today?summary=1', tag: 'evening' })
-  }
-  if (settings.weekly.enabled && weekdayIndex(win.day) === 6 && inWindow(settings.weekly.time, win)) {
-    await notify('weekly', 0, { title: 'Habit Tracker', body: 'Czas na przegląd tygodnia', url: '/review', tag: 'weekly' })
-  }
-  if (settings.habits.enabled) await habitReminders(db, win, notify)
-  // Jeden batch ze stanem subskrypcji (sukces/porażka/usunięcie) na cały przebieg.
-  await send.flush()
   return summary
 }
 
@@ -86,6 +90,11 @@ async function habitReminders(
     if (own.some((l) => l.date === win.day)) continue
     const weekDone = own.filter((l) => l.status === 'done' && l.date < win.day).length
     if (!isHabitDueToday(habit, dow, weekDone)) continue
-    await notify('habit', habit.id, { title: 'Habit Tracker', body: `${habit.name} — czas na nawyk`, url: '/today', tag: `habit-${habit.id}` })
+    await notify('habit', habit.id, {
+      title: 'Habit Tracker',
+      body: `${habit.name} — czas na nawyk`,
+      url: '/today',
+      tag: `habit-${habit.id}`,
+    })
   }
 }

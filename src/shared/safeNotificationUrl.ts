@@ -10,7 +10,10 @@ export function safeNotificationUrl(raw: unknown, origin: string): string {
   try {
     const u = new URL(raw, origin)
     if (u.origin !== new URL(origin).origin) return DEFAULT_NOTIFICATION_URL
-    return `${u.pathname}${u.search}${u.hash}`
+    const out = `${u.pathname}${u.search}${u.hash}`
+    // Normalizacja usuwa dot-segmenty, więc np. `/.//evil.com` daje `//evil.com` — sprawdź wynik ponownie.
+    if (!out.startsWith('/') || out.startsWith('//') || out.startsWith('/\\')) return DEFAULT_NOTIFICATION_URL
+    return out
   } catch {
     return DEFAULT_NOTIFICATION_URL
   }
