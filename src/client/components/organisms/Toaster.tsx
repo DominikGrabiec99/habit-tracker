@@ -5,9 +5,9 @@ const style = {
   '--normal-bg': 'var(--popover)',
   '--normal-text': 'var(--popover-foreground)',
   '--normal-border': 'var(--border)',
-  '--success-bg': 'var(--color-accent-dark)',
-  '--success-text': '#ffffff',
-  '--success-border': 'var(--color-accent-dark)',
+  '--success-bg': 'var(--primary-hover)',
+  '--success-text': 'var(--primary-foreground)',
+  '--success-border': 'var(--primary-hover)',
   '--error-bg': 'var(--destructive)',
   '--error-text': 'var(--destructive-foreground)',
   '--error-border': 'var(--destructive)',
@@ -28,7 +28,16 @@ export function Toaster(props: ToasterProps) {
       offset={{ bottom: 96 }}
       mobileOffset={{ bottom: 96 }}
       containerAriaLabel="Powiadomienia"
-      toastOptions={{ closeButtonAriaLabel: 'Zamknij powiadomienie' }}
+      toastOptions={{
+        closeButtonAriaLabel: 'Zamknij powiadomienie',
+        classNames: {
+          // Domyślny przycisk sonnera ma 20 px — powiększamy do celu dotyku 44 px i przenosimy do prawej krawędzi;
+          // dopełnienie z prawej (52 px) odsuwa treść i przycisk akcji („Cofnij”), żeby nie leżały pod przyciskiem zamknięcia.
+          toast: '!pr-[52px]',
+          closeButton:
+            '!top-1/2 !right-1 !left-auto !size-11 !-translate-y-1/2 !transform-none !rounded-ctl !border-0 !bg-transparent !text-current hover:!bg-black/10',
+        },
+      }}
       style={style}
       {...props}
     />

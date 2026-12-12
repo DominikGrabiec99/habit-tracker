@@ -21,6 +21,15 @@ test('błąd 500 na /api/auth/me → ErrorState i „Spróbuj ponownie”', asyn
       body: JSON.stringify({ error: { code: 'INTERNAL', message: 'Coś poszło nie tak. Spróbuj ponownie.' } }),
     })
   await page.route('**/api/auth/me', failing)
+  // Cache zapytań (IndexedDB) zapisuje się z opóźnieniem do 1 s po logowaniu; jeśli zdąży, `me` pochodzi z cache
+  // i żądanie nie wychodzi. Usuwamy bazę, żeby test nie zależał od tego wyścigu (kolejność w pełnym przebiegu).
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const request = indexedDB.deleteDatabase('keyval-store')
+        request.onsuccess = request.onerror = request.onblocked = () => resolve(null)
+      }),
+  )
 
   await page.goto('/goals')
   await expect(page.getByText('Nie udało się połączyć z serwerem.')).toBeVisible({ timeout: 15_000 })

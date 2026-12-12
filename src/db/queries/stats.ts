@@ -1,10 +1,15 @@
 import { isNull, sql } from 'drizzle-orm'
 import { warsawDstWindow } from '@/shared/date'
+import { ALL_DAYS_MASK } from '@/shared/habits'
 import type { Db } from '../client'
 import { habits } from '../schema'
 import { DAY_NO } from './streaks'
 
-/** Aktywne nawyki z polami potrzebnymi do liczenia dni należnych. */
+/**
+ * Aktywne nawyki z polami potrzebnymi do liczenia dni należnych.
+ * `LIMIT 100`: aktywnych nawyków jest najwyżej MAX_ACTIVE_HABITS (50) — limit to zabezpieczenie przed
+ * nieograniczonym odczytem (koszt wierszy D1), nigdy nie obcina realnych danych.
+ */
 export function statsHabitsQuery(db: Db) {
   return db
     .select({
@@ -34,7 +39,7 @@ export function perDayLogsQuery(db: Db, from: string, to: string) {
         AND hl.status IN ('done', 'freeze')
         AND hl.date >= h.start_date
         AND h.archived_at IS NULL AND h.schedule_type <> 'per_week'
-        AND ((h.schedule_days >> (${sql.raw(DAY_NO('hl.date'))} % 7)) & 1) = 1
+        AND ((COALESCE(h.schedule_days, ${ALL_DAYS_MASK}) >> (${sql.raw(DAY_NO('hl.date'))} % 7)) & 1) = 1
       GROUP BY hl.date
     ) AS per_day`)
 }

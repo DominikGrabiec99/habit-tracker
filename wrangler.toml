@@ -15,6 +15,9 @@ database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "drizzle"
 
 [vars]
+# Publiczny origin aplikacji (https://...) — źródło rpID/origin WebAuthn i linku .ics. Wpisz przed pierwszym wdrożeniem
+# (patrz README). Pusty = fallback na URL żądania wyłącznie dla localhost; na innym hoście API zwróci 500.
+PUBLIC_ORIGIN = ""
 # Publiczny klucz VAPID (base64url) — wygeneruj `node scripts/generate-vapid.mjs` (patrz README, „Powiadomienia”).
 # Pusty = powiadomienia wyłączone. Klucz prywatny i VAPID_SUBJECT to sekrety.
 VAPID_PUBLIC_KEY = ""

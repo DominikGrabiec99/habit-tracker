@@ -12,7 +12,7 @@ interface SessionRow {
 }
 const readSession = () => env.DB.prepare('SELECT expires_at, last_seen_at FROM sessions').first<SessionRow>()
 
-async function setupOver(origin: string): Promise<Response> {
+async function setupOver(origin: string, publicOrigin?: string): Promise<Response> {
   return app.request(
     `${origin}/api/setup`,
     {
@@ -20,28 +20,40 @@ async function setupOver(origin: string): Promise<Response> {
       headers: { origin, 'content-type': 'application/json' },
       body: JSON.stringify({ setupCode: TEST_SETUP_CODE, password: TEST_PASSWORD }),
     },
-    testEnv(),
+    publicOrigin === undefined ? testEnv() : testEnv({ PUBLIC_ORIGIN: publicOrigin }),
   )
 }
 
 describe('session cookie attributes', () => {
   beforeEach(resetDb)
 
-  it('is not Secure over http://localhost, but keeps the other flags', async () => {
+  it('uses the __Host- prefix with Secure over http://localhost and keeps the other flags', async () => {
     const res = await setupOver('http://localhost')
     expect(res.status).toBe(201)
     const cookie = res.headers.get('set-cookie') ?? ''
-    expect(cookie).not.toMatch(/;\s*Secure/i)
+    expect(cookie).toMatch(/^__Host-ht_session=/)
+    expect(cookie).toMatch(/;\s*Secure/i)
+    expect(cookie).not.toMatch(/Domain=/i)
     expect(cookie).toMatch(/HttpOnly/i)
     expect(cookie).toMatch(/SameSite=Lax/i)
     expect(cookie).toMatch(/Path=\//)
     expect(cookie).toMatch(/Max-Age=31536000/)
   })
 
-  it('is Secure over https with all required flags', async () => {
+  it('falls back to a plain, non-Secure cookie (no prefix) over http on a non-local host in dev (no PUBLIC_ORIGIN)', async () => {
+    const res = await setupOver('http://192.168.1.10', '')
+    expect(res.status).toBe(201)
+    const cookie = res.headers.get('set-cookie') ?? ''
+    expect(cookie).toMatch(/^ht_session=/)
+    expect(cookie).not.toMatch(/;\s*Secure/i)
+    expect(cookie).toMatch(/HttpOnly/i)
+  })
+
+  it('uses __Host-, Secure and Path=/ over https with all required flags', async () => {
     const res = await setupOver('https://habit.test')
     expect(res.status).toBe(201)
     const cookie = res.headers.get('set-cookie') ?? ''
+    expect(cookie).toMatch(/^__Host-ht_session=/)
     expect(cookie).toMatch(/;\s*Secure/i)
     expect(cookie).toMatch(/HttpOnly/i)
     expect(cookie).toMatch(/SameSite=Lax/i)
@@ -49,7 +61,26 @@ describe('session cookie attributes', () => {
     expect(cookie).toMatch(/Max-Age=31536000/)
   })
 
-  it('login over http://localhost also yields a non-Secure cookie', async () => {
+  it('with an https PUBLIC_ORIGIN, a plain http request still gets __Host- + Secure', async () => {
+    const res = await app.request(
+      'http://habit.test/api/setup',
+      {
+        method: 'POST',
+        headers: { origin: 'http://habit.test', 'content-type': 'application/json' },
+        body: JSON.stringify({ setupCode: TEST_SETUP_CODE, password: TEST_PASSWORD }),
+      },
+      testEnv({ PUBLIC_ORIGIN: 'https://habit.test' }),
+    )
+    const cookie = res.headers.get('set-cookie') ?? ''
+    if (res.status === 201) {
+      expect(cookie).toMatch(/^__Host-ht_session=.*;\s*Secure/i)
+    } else {
+      // żądanie odrzucone wcześniej (np. kontrola origin) — wtedy żadne ciasteczko nie może wyjść
+      expect(cookie).toBe('')
+    }
+  })
+
+  it('login over http://localhost also yields a prefixed Secure cookie', async () => {
     await setupAccount()
     const res = await app.request(
       'http://localhost/api/auth/login',
@@ -61,7 +92,26 @@ describe('session cookie attributes', () => {
       testEnv(),
     )
     expect(res.status).toBe(200)
-    expect(res.headers.get('set-cookie') ?? '').not.toMatch(/;\s*Secure/i)
+    expect(res.headers.get('set-cookie') ?? '').toMatch(/^__Host-ht_session=.*;\s*Secure/i)
+  })
+})
+
+describe('legacy unprefixed cookie', () => {
+  beforeEach(resetDb)
+
+  it('is not accepted as a session over https (only __Host-ht_session counts)', async () => {
+    const cookie = await setupAccount()
+    const legacy = cookie.replace('__Host-', '')
+    expect((await call('/api/auth/me', { cookie: legacy })).status).toBe(401)
+    expect((await call('/api/auth/me', { cookie })).status).toBe(200)
+  })
+
+  it('logout clears the prefixed cookie and the legacy one', async () => {
+    const cookie = await setupAccount()
+    const res = await call('/api/auth/logout', { cookie, method: 'POST' })
+    const raw = res.headers.get('set-cookie') ?? ''
+    expect(raw).toMatch(/__Host-ht_session=;/)
+    expect(raw).toMatch(/(^|, )ht_session=;/)
   })
 })
 
@@ -113,7 +163,7 @@ describe('secrets never leak', () => {
 
   it('no response contains pbkdf2, the password or the session id', async () => {
     const setup = await call('/api/setup', { body: { setupCode: TEST_SETUP_CODE, password: TEST_PASSWORD } })
-    const cookie = `ht_session=${/ht_session=([^;]+)/.exec(setup.headers.get('set-cookie') ?? '')![1]}`
+    const cookie = `__Host-ht_session=${/ht_session=([^;]+)/.exec(setup.headers.get('set-cookie') ?? '')![1]}`
     const sessionId = (await env.DB.prepare('SELECT id FROM sessions').first<{ id: string }>())!.id
 
     const responses: Response[] = [

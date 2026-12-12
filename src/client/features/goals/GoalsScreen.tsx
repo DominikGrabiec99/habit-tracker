@@ -111,9 +111,9 @@ export function GoalsScreen() {
           onToday={isCurrent ? undefined : () => setAnchor(null)}
         />
         {body}
-        <Link to="/more" className="inline-flex min-h-11 items-center self-center rounded-ctl px-4 font-semibold text-accent-dark hover:bg-accent-light">
-          Wróć do Więcej
-        </Link>
+        <Button asChild variant="ghost" className="self-center">
+          <Link to="/more">Wróć do Więcej</Link>
+        </Button>
       </div>
       <GoalFormSheet open={formOpen} onOpenChange={setFormOpen} goal={editing} period={period} anchorDay={anchorDay} />
     </>

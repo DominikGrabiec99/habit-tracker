@@ -1,9 +1,8 @@
 import { cva, type VariantProps } from 'class-variance-authority'
-import { X } from 'lucide-react'
 import { Dialog as SheetPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
-import { Icon } from '@/client/components/atoms/Icon'
 import { cn } from '@/client/lib/utils'
+import { ModalClose, ModalOverlay } from './ModalParts'
 
 export const Sheet = SheetPrimitive.Root
 export const SheetTrigger = SheetPrimitive.Trigger
@@ -25,18 +24,6 @@ const sheetVariants = cva(
   },
 )
 
-export function SheetOverlay({ className, ...props }: ComponentProps<typeof SheetPrimitive.Overlay>) {
-  return (
-    <SheetPrimitive.Overlay
-      className={cn(
-        'fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-
 /** Domyślnie dolny arkusz (bottom sheet) — główny wzorzec modalny na telefonie. */
 export function SheetContent({
   className,
@@ -46,15 +33,10 @@ export function SheetContent({
 }: ComponentProps<typeof SheetPrimitive.Content> & VariantProps<typeof sheetVariants>) {
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <ModalOverlay />
       <SheetPrimitive.Content className={cn(sheetVariants({ side }), className)} {...props}>
         {children}
-        <SheetPrimitive.Close
-          aria-label="Zamknij"
-          className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-ctl text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <Icon icon={X} size={20} />
-        </SheetPrimitive.Close>
+        <ModalClose />
       </SheetPrimitive.Content>
     </SheetPortal>
   )

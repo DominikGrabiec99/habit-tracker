@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { call, resetDb, setupAccount } from '../setup/helpers'
+import { app } from '@/server/app'
+import { call, resetDb, setupAccount, testEnv } from '../setup/helpers'
 
 interface OptionsBody {
   challengeId: string
@@ -41,6 +42,31 @@ describe('passkey registration', () => {
       .bind(body.challengeId)
       .first<{ purpose: string; challenge: string }>()
     expect(row).toEqual({ purpose: 'register', challenge: body.options.challenge })
+  })
+
+  it('pins rpID and origin to PUBLIC_ORIGIN, not to the request host', async () => {
+    const cookie = await setupAccount()
+    const res = await call('/api/auth/passkeys/register/options', { method: 'POST', cookie, env: { PUBLIC_ORIGIN: 'https://app.example.com' } })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as OptionsBody).options.rp).toMatchObject({ id: 'app.example.com' })
+  })
+
+  it('fails with 500 when PUBLIC_ORIGIN is empty on a non-local host (no fallback to Host)', async () => {
+    const cookie = await setupAccount()
+    const res = await call('/api/auth/passkeys/register/options', { method: 'POST', cookie, env: { PUBLIC_ORIGIN: '' } })
+    expect(res.status).toBe(500)
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('INTERNAL')
+  })
+
+  it('falls back to the request URL for localhost when PUBLIC_ORIGIN is empty', async () => {
+    const cookie = await setupAccount()
+    const res = await app.request(
+      'http://localhost/api/auth/passkeys/register/options',
+      { method: 'POST', headers: { origin: 'http://localhost', cookie } },
+      testEnv({ PUBLIC_ORIGIN: '' }),
+    )
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as OptionsBody).options.rp).toMatchObject({ id: 'localhost' })
   })
 
   it('returns 400 VALIDATION_ERROR for a malformed body', async () => {

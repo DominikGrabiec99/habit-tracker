@@ -126,6 +126,33 @@ describe('POST /api/goals validation', () => {
   })
 })
 
+describe('parentId cannot form a cycle', () => {
+  // Cykl jest niemożliwy z konstrukcji: rodzic musi być z okresu o jeden poziom wyżej (day → week → month,
+  // miesiąc bez rodzica), a okres celu nie może się zmienić — nie ma osobnego sprawdzania cykli w kodzie.
+  const put = (id: number, body: Record<string, unknown>) =>
+    call(`/api/goals/${id}`, { cookie, method: 'PUT', body: { title: 'x', ...body } })
+  const fieldOf = async (res: Response) => ((await res.json()) as { error: { field?: string } }).error.field
+
+  it('rejects a goal as its own parent and a descendant or same-level goal as parent (PUT)', async () => {
+    const month = await createGoal(cookie, { period: 'month', periodStart: '2026-12-01' })
+    const week = await createGoal(cookie, { parentId: month.id })
+    const day = await createGoal(cookie, { period: 'day', periodStart: '2026-12-11', parentId: week.id })
+
+    const self = await put(week.id, { period: 'week', periodStart: '2026-12-07', parentId: week.id })
+    expect(self.status).toBe(400)
+    expect(await fieldOf(self)).toBe('parentId')
+    // miesiąc nie może mieć rodzica (także własnego potomka)
+    expect(await fieldOf(await put(month.id, { period: 'month', periodStart: '2026-12-01', parentId: week.id }))).toBe('parentId')
+    // tydzień nie może mieć za rodzica dnia (własnego potomka)
+    expect(await fieldOf(await put(week.id, { period: 'week', periodStart: '2026-12-07', parentId: day.id }))).toBe('parentId')
+    // zmiana okresu (czyli przepięcie w hierarchii) jest zabroniona
+    expect((await put(week.id, { period: 'day', periodStart: '2026-12-07', parentId: month.id })).status).toBe(400)
+
+    expect((await getGoal(cookie, week.id)).parentId).toBe(month.id)
+    expect((await getGoal(cookie, month.id)).parentId).toBeNull()
+  })
+})
+
 describe('PUT / PATCH / DELETE', () => {
   it('updates fields but refuses to change the period (400), 404 when missing', async () => {
     const goal = await createGoal(cookie, { title: 'Stary' })

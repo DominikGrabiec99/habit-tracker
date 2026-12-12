@@ -1,4 +1,7 @@
+import { env } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getDb } from '@/db/client'
+import { replacePlan } from '@/db/queries/plan'
 import { call, createGoal, createTask, resetDb, setupAccount } from '../setup/helpers'
 
 let cookie: string
@@ -74,6 +77,46 @@ describe('/api/plan/:date', () => {
     expect((await put('2026-12-11', { items: [{ goalId: week.id }] })).status).toBe(400)
     expect((await put('2026-02-30', { items: [] })).status).toBe(400)
     expect((await call('/api/plan/nie-data', { cookie })).status).toBe(400)
+  })
+
+  it('names both reasons in the message: the task does not exist or is a subtask', async () => {
+    const res = await put('2026-12-11', { items: [{ taskId: 999 }] })
+    const body = (await res.json()) as { error: { message: string; field?: string } }
+    expect(body.error.message).toBe('Któreś z wybranych zadań nie istnieje lub jest podzadaniem.')
+    expect(body.error.field).toBe('items')
+  })
+
+  describe('replacePlan (atomic existence check + write)', () => {
+    it('writes nothing, keeps the old plan and does not throw when a task vanished after validation', async () => {
+      const kept = await createTask(cookie, { title: 'Zostaje', date: '2026-12-11' })
+      const gone = await createTask(cookie, { title: 'Znika', date: '2026-12-11' })
+      await put('2026-12-11', { items: [{ taskId: kept.id }] })
+      await call(`/api/tasks/${gone.id}`, { cookie, method: 'DELETE' })
+
+      // Wyścig: walidacja przeszła, zadanie zniknęło przed zapisem — dawniej FK → 500 i częściowo wyczyszczony plan.
+      const db = getDb(env.DB)
+      const result = await replacePlan(db, '2026-12-11', [{ taskId: gone.id }, { taskId: kept.id }])
+      expect(result).toEqual({ inserted: 0 })
+      const plan = (await (await call('/api/plan/2026-12-11', { cookie })).json()) as Plan
+      expect(plan.items.map((i) => i.id)).toEqual([kept.id])
+    })
+
+    it('replaces the plan when everything exists, and clears it for an empty list', async () => {
+      const a = await createTask(cookie, { title: 'A', date: '2026-12-11' })
+      const goal = await createGoal(cookie, { period: 'day', periodStart: '2026-12-11' })
+      const db = getDb(env.DB)
+      expect(await replacePlan(db, '2026-12-11', [{ goalId: goal.id }, { taskId: a.id }])).toEqual({ inserted: 2 })
+      const plan = (await (await call('/api/plan/2026-12-11', { cookie })).json()) as Plan
+      expect(plan.items.map((i) => [i.position, i.kind])).toEqual([[1, 'goal'], [2, 'task']])
+      expect(await replacePlan(db, '2026-12-11', [])).toEqual({ inserted: 0 })
+      expect(((await (await call('/api/plan/2026-12-11', { cookie })).json()) as Plan).items).toEqual([])
+    })
+
+    it('treats a subtask as missing (only main tasks can be planned)', async () => {
+      const parent = await createTask(cookie, { title: 'P', date: '2026-12-11' })
+      const sub = (await (await call(`/api/tasks/${parent.id}/subtasks`, { cookie, body: { title: 's' } })).json()) as { subtask: { id: number } }
+      expect(await replacePlan(getDb(env.DB), '2026-12-11', [{ taskId: sub.subtask.id }])).toEqual({ inserted: 0 })
+    })
   })
 
   it('accepts only today or tomorrow (Warsaw day)', async () => {

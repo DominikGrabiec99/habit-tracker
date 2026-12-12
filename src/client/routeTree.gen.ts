@@ -18,12 +18,13 @@ import { Route as AppGoalsRouteImport } from './routes/_app/goals'
 import { Route as AppHabitsRouteImport } from './routes/_app/habits'
 import { Route as AppJournalRouteImport } from './routes/_app/journal'
 import { Route as AppMoreRouteImport } from './routes/_app/more'
-import { Route as AppProjectsRouteImport } from './routes/_app/projects'
 import { Route as AppReviewRouteImport } from './routes/_app/review'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppStatsRouteImport } from './routes/_app/stats'
 import { Route as AppTasksRouteImport } from './routes/_app/tasks'
 import { Route as AppTodayRouteImport } from './routes/_app/today'
+import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
+import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -69,11 +70,6 @@ const AppMoreRoute = AppMoreRouteImport.update({
   path: '/more',
   getParentRoute: () => AppRoute,
 } as any)
-const AppProjectsRoute = AppProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppReviewRoute = AppReviewRouteImport.update({
   id: '/review',
   path: '/review',
@@ -99,6 +95,16 @@ const AppTodayRoute = AppTodayRouteImport.update({
   path: '/today',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -109,12 +115,13 @@ export interface FileRoutesByFullPath {
   '/habits': typeof AppHabitsRoute
   '/journal': typeof AppJournalRoute
   '/more': typeof AppMoreRoute
-  '/projects': typeof AppProjectsRoute
   '/review': typeof AppReviewRoute
   '/settings': typeof AppSettingsRoute
   '/stats': typeof AppStatsRoute
   '/tasks': typeof AppTasksRoute
   '/today': typeof AppTodayRoute
+  '/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/projects/': typeof AppProjectsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -124,13 +131,14 @@ export interface FileRoutesByTo {
   '/habits': typeof AppHabitsRoute
   '/journal': typeof AppJournalRoute
   '/more': typeof AppMoreRoute
-  '/projects': typeof AppProjectsRoute
   '/review': typeof AppReviewRoute
   '/settings': typeof AppSettingsRoute
   '/stats': typeof AppStatsRoute
   '/tasks': typeof AppTasksRoute
   '/today': typeof AppTodayRoute
   '/': typeof AppIndexRoute
+  '/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/projects': typeof AppProjectsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -142,13 +150,14 @@ export interface FileRoutesById {
   '/_app/habits': typeof AppHabitsRoute
   '/_app/journal': typeof AppJournalRoute
   '/_app/more': typeof AppMoreRoute
-  '/_app/projects': typeof AppProjectsRoute
   '/_app/review': typeof AppReviewRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/stats': typeof AppStatsRoute
   '/_app/tasks': typeof AppTasksRoute
   '/_app/today': typeof AppTodayRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/_app/projects/': typeof AppProjectsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -161,12 +170,13 @@ export interface FileRouteTypes {
     | '/habits'
     | '/journal'
     | '/more'
-    | '/projects'
     | '/review'
     | '/settings'
     | '/stats'
     | '/tasks'
     | '/today'
+    | '/projects/$projectId'
+    | '/projects/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -176,13 +186,14 @@ export interface FileRouteTypes {
     | '/habits'
     | '/journal'
     | '/more'
-    | '/projects'
     | '/review'
     | '/settings'
     | '/stats'
     | '/tasks'
     | '/today'
     | '/'
+    | '/projects/$projectId'
+    | '/projects'
   id:
     | '__root__'
     | '/_app'
@@ -193,13 +204,14 @@ export interface FileRouteTypes {
     | '/_app/habits'
     | '/_app/journal'
     | '/_app/more'
-    | '/_app/projects'
     | '/_app/review'
     | '/_app/settings'
     | '/_app/stats'
     | '/_app/tasks'
     | '/_app/today'
     | '/_app/'
+    | '/_app/projects/$projectId'
+    | '/_app/projects/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -273,13 +285,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMoreRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/projects': {
-      id: '/_app/projects'
-      path: '/projects'
-      fullPath: '/projects'
-      preLoaderRoute: typeof AppProjectsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/review': {
       id: '/_app/review'
       path: '/review'
@@ -315,6 +320,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTodayRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/': {
+      id: '/_app/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof AppProjectsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId': {
+      id: '/_app/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof AppProjectsProjectIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -324,13 +343,14 @@ interface AppRouteChildren {
   AppHabitsRoute: typeof AppHabitsRoute
   AppJournalRoute: typeof AppJournalRoute
   AppMoreRoute: typeof AppMoreRoute
-  AppProjectsRoute: typeof AppProjectsRoute
   AppReviewRoute: typeof AppReviewRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppStatsRoute: typeof AppStatsRoute
   AppTasksRoute: typeof AppTasksRoute
   AppTodayRoute: typeof AppTodayRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
+  AppProjectsIndexRoute: typeof AppProjectsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -339,13 +359,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppHabitsRoute: AppHabitsRoute,
   AppJournalRoute: AppJournalRoute,
   AppMoreRoute: AppMoreRoute,
-  AppProjectsRoute: AppProjectsRoute,
   AppReviewRoute: AppReviewRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppStatsRoute: AppStatsRoute,
   AppTasksRoute: AppTasksRoute,
   AppTodayRoute: AppTodayRoute,
   AppIndexRoute: AppIndexRoute,
+  AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
+  AppProjectsIndexRoute: AppProjectsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

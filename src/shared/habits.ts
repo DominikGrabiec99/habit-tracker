@@ -44,6 +44,11 @@ export function daysToMask(days: readonly number[]): number {
   return mask
 }
 
+/** Maska dni należnych dla harmonogramu: `weekdays` → wybrane dni, pozostałe (daily, per_week) → wszystkie dni. */
+export function scheduleToMask(schedule: { type: 'weekdays'; days: readonly number[] } | { type: 'daily' | 'per_week' }): number {
+  return schedule.type === 'weekdays' ? daysToMask(schedule.days) : ALL_DAYS_MASK
+}
+
 export function maskToDays(mask: number): number[] {
   const days: number[] = []
   for (let i = 0; i < 7; i++) if ((mask >> i) & 1) days.push(i)

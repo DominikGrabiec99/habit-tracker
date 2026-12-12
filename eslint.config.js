@@ -5,6 +5,15 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 // Zasada zależności warstw komponentów (Atomic Design) — zob. CLAUDE.md, „Komponenty UI i ikony”.
+// Dodatkowo klient i `shared` nigdy nie importują kodu serwera ani bazy (`server/`, `db/`),
+// a `features/` nie importuje `routes/` (trasy składają widoki z features, nie odwrotnie).
+const serverAndDb = ['@/server', '@/server/**', '@/db', '@/db/**', '**/server/**', '**/db/**']
+const serverAndDbMsg = 'kod klienta i `shared` nie importuje `server/` ani `db/` (współdzielone typy i schematy trzymaj w `src/shared`)'
+
+function restrict(group, message) {
+  return { 'no-restricted-imports': ['error', { patterns: [{ group, message }] }] }
+}
+
 function layerRules() {
   const featuresAndRoutes = ['**/features/**', '**/routes/**']
   const layers = [
@@ -12,10 +21,19 @@ function layerRules() {
     { dir: 'molecules', forbidden: ['**/organisms/**', ...featuresAndRoutes], msg: 'molecules mogą importować tylko atoms' },
     { dir: 'organisms', forbidden: featuresAndRoutes, msg: 'organisms mogą importować atoms i molecules, ale nie features/routes' },
   ]
-  return layers.map(({ dir, forbidden, msg }) => ({
-    files: [`src/client/components/${dir}/**/*.{ts,tsx}`],
-    rules: { 'no-restricted-imports': ['error', { patterns: [{ group: forbidden, message: msg }] }] },
-  }))
+  return [
+    // Najpierw ogólna reguła (klient + shared), potem węższe nadpisania — dla tego samego pliku liczy się ostatnia,
+    // więc każda węższa lista powtarza `serverAndDb`.
+    { files: ['src/client/**/*.{ts,tsx}', 'src/shared/**/*.ts'], rules: restrict(serverAndDb, serverAndDbMsg) },
+    {
+      files: ['src/client/features/**/*.{ts,tsx}'],
+      rules: restrict([...serverAndDb, '**/routes/**'], 'features nie importuje routes/ ani server/ i db/'),
+    },
+    ...layers.map(({ dir, forbidden, msg }) => ({
+      files: [`src/client/components/${dir}/**/*.{ts,tsx}`],
+      rules: restrict([...serverAndDb, ...forbidden], `${msg}; nie importuj też server/ ani db/`),
+    })),
+  ]
 }
 
 export default tseslint.config(

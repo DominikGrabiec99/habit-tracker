@@ -7,6 +7,7 @@
   --color-line: #eeece6;
   --color-text: #17181a;
   --color-text-muted: #5c5f63;
+  --color-brand: #2f6b4f;
   --color-accent-dark: #1f4a36;
   --color-accent-light: #e6efe9;
   --color-info: #3b7fb5;
@@ -40,8 +41,9 @@
   --card-foreground: var(--color-text);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-text);
-  --primary: #2f6b4f;
+  --primary: var(--color-brand);
   --primary-foreground: #ffffff;
+  --primary-hover: var(--color-accent-dark);
   --secondary: var(--color-accent-light);
   --secondary-foreground: var(--color-accent-dark);
   --muted: var(--color-line);
@@ -53,6 +55,36 @@
   --border: var(--color-border);
   --input: var(--color-border);
   --ring: var(--color-info);
+}
+
+/*
+ * Motyw ciemny: klasa `dark` na <html> (ustawiana skryptem w index.html przed pierwszym renderem
+ * i przez `lib/theme.ts`). Kontrast tekstu >= 4.5:1, elementów graficznych (wykresy, heatmapa) >= 3:1.
+ * Kolor marki jest jaśniejszy (mięta) i ma ciemny tekst — biały tekst na jasnej zieleni nie spełnia 4.5:1.
+ */
+.dark {
+  color-scheme: dark;
+  --color-bg: #121413;
+  --color-surface: #1b1e1c;
+  --color-border: #464d49;
+  --color-line: #2a2f2c;
+  --color-text: #eceeea;
+  --color-text-muted: #a9afaa;
+  --color-brand: #4fae85;
+  --color-accent-dark: #8fd1ae;
+  --color-accent-light: #223a2e;
+  --color-info: #5fa3d8;
+  --color-warning: #f2a06b;
+  --color-warning-bg: #3a2412;
+  --color-heat-empty: #2a2f2c;
+  --color-heat-partial: #3f7a60;
+  --color-freeze: #4f7ea3;
+  --color-dot-outline: #7d847f;
+
+  --primary-foreground: #0e1a14;
+  --primary-hover: #6cc49d;
+  --destructive-foreground: #1b1e1c;
+  --input: #6b736e;
 }
 
 @theme inline {

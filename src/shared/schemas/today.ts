@@ -19,6 +19,8 @@ export const todayHabitSchema = z.object({
   streakBefore: z.number().int(),
   streakCapped: z.boolean(),
   weekDone: z.number().int(),
+  /** Tylko klient: ustawiane przez optimistic update, gdy `streakBefore` przestało być wiarygodne (serwer tego nie wysyła). */
+  streakStale: z.boolean().optional(),
 })
 export type TodayHabit = z.infer<typeof todayHabitSchema>
 

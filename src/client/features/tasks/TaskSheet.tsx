@@ -10,6 +10,7 @@ import type { TaskInput } from '@/shared/schemas/tasks'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
 import { useCreateTask, useDeleteTask, useMoveTaskToTomorrow, useUpdateTask } from './hooks'
 import { goalOptionsQueryOptions } from '@/client/features/goals/queries'
+import { projectsListQueryOptions } from '@/client/features/projects/queries'
 import { taskDetailQueryOptions, tagsQueryOptions } from './queries'
 import { SubtaskList } from './SubtaskList'
 import { emptyTaskFormValues, valuesFromTask, type TaskFormErrors, type TaskFormValues } from './taskForm'
@@ -24,6 +25,8 @@ export interface TaskSheetProps {
   draft?: Partial<TaskFormValues>
 }
 
+const RETRY_FEEDBACK_MS = 800
+
 function errorsFrom(error: unknown): TaskFormErrors {
   if (!isApiError(error)) return {}
   if (error.isNetwork) return { form: 'Brak połączenia z internetem. Spróbuj ponownie.' }
@@ -33,9 +36,7 @@ function errorsFrom(error: unknown): TaskFormErrors {
 export function TaskSheet({ open, onOpenChange, taskId, draft }: TaskSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby={undefined}>
-        {open ? <TaskSheetBody taskId={taskId} draft={draft} onOpenChange={onOpenChange} /> : null}
-      </SheetContent>
+      <SheetContent>{open ? <TaskSheetBody taskId={taskId} draft={draft} onOpenChange={onOpenChange} /> : null}</SheetContent>
     </Sheet>
   )
 }
@@ -45,11 +46,20 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
   const detail = useQuery({ ...taskDetailQueryOptions(taskId ?? 0), enabled: editing })
   const tags = useQuery(tagsQueryOptions)
   const goalOptions = useQuery(goalOptionsQueryOptions)
+  const projectsQuery = useQuery(projectsListQueryOptions)
   const create = useCreateTask()
   const update = useUpdateTask()
   const remove = useDeleteTask()
   const move = useMoveTaskToTomorrow()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Offline `refetch()` czeka na sieć (zapytanie jest wstrzymane), więc `isFetching` nie pokazuje żadnej reakcji —
+  // po kliknięciu „Spróbuj ponownie” pokazujemy „Ponawianie…” przez chwilę.
+  const [retrying, setRetrying] = useState(false)
+  const retry = () => {
+    setRetrying(true)
+    void detail.refetch()
+    window.setTimeout(() => setRetrying(false), RETRY_FEEDBACK_MS)
+  }
   const task = detail.data?.task
   const notFound = detail.isError && isApiError(detail.error) && detail.error.status === 404
 
@@ -74,22 +84,23 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
   // Formularz montujemy dopiero po świeżym pobraniu — cache z poprzedniego otwarcia mógłby cofnąć zmiany.
   const fresh = task !== undefined && detail.isFetchedAfterMount
   if (editing && !fresh) {
-    body = detail.fetchStatus === 'paused' ? (
-      <ErrorState message="Brak połączenia z internetem." onRetry={() => void detail.refetch()} retrying={false} />
-    ) : detail.isError && !notFound && !detail.isFetching ? (
-      <ErrorState
-        message={isApiError(detail.error) && detail.error.isNetwork ? 'Brak połączenia z internetem.' : 'Nie udało się wczytać zadania.'}
-        onRetry={() => void detail.refetch()}
-        retrying={detail.isFetching}
-      />
-    ) : (
-      <div role="status" aria-label="Wczytywanie zadania" className="flex flex-col gap-4">
-        <Skeleton className="h-[52px] w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-[52px] w-full" />
-        <Skeleton className="h-[52px] w-full" />
-      </div>
-    )
+    body =
+      detail.fetchStatus === 'paused' ? (
+        <ErrorState message="Brak połączenia z internetem." onRetry={retry} retrying={retrying} />
+      ) : detail.isError && !notFound && !detail.isFetching ? (
+        <ErrorState
+          message={isApiError(detail.error) && detail.error.isNetwork ? 'Brak połączenia z internetem.' : 'Nie udało się wczytać zadania.'}
+          onRetry={retry}
+          retrying={retrying || detail.isFetching}
+        />
+      ) : (
+        <div role="status" aria-label="Wczytywanie zadania" className="flex flex-col gap-4">
+          <Skeleton className="h-[52px] w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-[52px] w-full" />
+          <Skeleton className="h-[52px] w-full" />
+        </div>
+      )
   } else {
     body = (
       <TaskForm
@@ -97,6 +108,8 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
         initialValues={initialValues}
         tags={tags.data?.tags ?? []}
         goals={goalOptions.data?.items ?? []}
+        // Archiwalne projekty znikają z wyboru, chyba że zadanie już do nich należy.
+        projects={(projectsQuery.data?.items ?? []).filter((p) => p.status !== 'archived' || String(p.id) === initialValues.projectId)}
         pending={create.isPending || update.isPending}
         serverErrors={serverErrors}
         submitLabel={editing ? 'Zapisz zmiany' : 'Dodaj zadanie'}
@@ -112,7 +125,14 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
           task ? (
             <>
               {task.status === 'todo' ? (
-                <Button variant="outline" className="w-full" disabled={pending} loading={move.isPending} loadingText="Przenoszenie…" onClick={() => move.mutate(task.id, { onSuccess: close })}>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  disabled={pending}
+                  loading={move.isPending}
+                  loadingText="Przenoszenie…"
+                  onClick={() => move.mutate(task.id, { onSuccess: close })}
+                >
                   Na jutro
                 </Button>
               ) : null}
@@ -149,9 +169,11 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
     <>
       <SheetHeader>
         <SheetTitle>{editing ? 'Edytuj zadanie' : 'Nowe zadanie'}</SheetTitle>
-        <SheetDescription className="sr-only">Formularz zadania: tytuł, notatki, termin, priorytet, tagi, powtarzanie i podzadania.</SheetDescription>
+        <SheetDescription className="sr-only">
+          Formularz zadania: tytuł, notatki, termin, priorytet, tagi, powtarzanie i podzadania.
+        </SheetDescription>
       </SheetHeader>
-      {editing && !fresh && task ? <p className="truncate text-sm text-muted-foreground">{task.title}</p> : null}
+      {/* Tytuł z cache (poprzednie otwarcie) celowo nie jest pokazywany pod nagłówkiem — mógłby być nieaktualny. */}
       {body}
     </>
   )

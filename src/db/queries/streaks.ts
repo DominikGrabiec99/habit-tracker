@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, dayNumber } from '@/shared/date'
-import { countDueDays, heatmapFrom, HEATMAP_DAYS, STREAK_WINDOW_DAYS } from '@/shared/habits'
+import { ALL_DAYS_MASK, countDueDays, heatmapFrom, HEATMAP_DAYS, STREAK_WINDOW_DAYS } from '@/shared/habits'
 import type { Db } from '../client'
 
 /** Numer dnia (dni od pn 2000-01-03) kolumny z datą — odpowiednik `dayNumber()`. */
@@ -84,7 +84,7 @@ export function dailyStreaksQuery(db: Db, scope: StreakScope) {
     : sql.raw('0')
   return selectStreakRows(db, sql`
     WITH l AS (
-      SELECT hl.habit_id AS habit_id, hl.date AS date, hl.status AS status, h.schedule_days AS m,
+      SELECT hl.habit_id AS habit_id, hl.date AS date, hl.status AS status, COALESCE(h.schedule_days, ${ALL_DAYS_MASK}) AS m,
              ${sql.raw(DAY_NO('hl.date'))} AS d
       FROM habit_logs hl JOIN habits h ON h.id = hl.habit_id
       WHERE ${logHabitFilter(scope.habitId)}
@@ -99,7 +99,7 @@ export function dailyStreaksQuery(db: Db, scope: StreakScope) {
         AND h.schedule_type <> 'per_week'
         AND hl.date = ${scope.today}
         AND hl.status = 'skipped'
-        AND ((h.schedule_days >> ${todayDow}) & 1) = 1
+        AND ((COALESCE(h.schedule_days, ${ALL_DAYS_MASK}) >> ${todayDow}) & 1) = 1
     ),
     o AS (
       SELECT habit_id, date, status, m, ${sql.raw(ord('d'))} AS ord FROM l WHERE ((m >> (d % 7)) & 1) = 1

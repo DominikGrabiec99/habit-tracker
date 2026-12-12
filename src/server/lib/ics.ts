@@ -17,6 +17,13 @@ export interface IcsTask {
 
 export const ICS_DEFAULT_DURATION_MIN = 30
 export const ICS_MAX_EVENTS = 1000
+/** Notatki dłuższe niż tyle znaków są przycinane (wielkość pliku i limity klientów kalendarza). */
+export const ICS_NOTES_MAX = 500
+
+export function truncateNotes(notes: string): string {
+  const chars = Array.from(notes)
+  return chars.length <= ICS_NOTES_MAX ? notes : `${chars.slice(0, ICS_NOTES_MAX - 1).join('').trimEnd()}…`
+}
 
 /** Escapowanie wartości TEXT: `\`, `;`, `,` i nowe linie. */
 export function escapeIcsText(value: string): string {
@@ -99,7 +106,7 @@ export function eventLines(task: IcsTask): string[] {
     lines.push(`DTSTART;VALUE=DATE:${compactDay(task.date)}`, `DTEND;VALUE=DATE:${compactDay(addDays(task.date, 1))}`)
   }
   lines.push(`SUMMARY:${summary}`)
-  if (task.notes) lines.push(`DESCRIPTION:${escapeIcsText(task.notes)}`)
+  if (task.notes) lines.push(`DESCRIPTION:${escapeIcsText(truncateNotes(task.notes))}`)
   lines.push('END:VEVENT')
   return lines
 }

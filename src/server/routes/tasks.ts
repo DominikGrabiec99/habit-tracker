@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { getDb } from '@/db/client'
 import { findGoal } from '@/db/queries/goals'
+import { findProject } from '@/db/queries/projects'
 import { scheduleTaskQuery } from '@/db/queries/calendar'
 import { allTagsQuery } from '@/db/queries/tags'
 import {
@@ -100,10 +101,15 @@ async function assertGoal(db: ReturnType<typeof getDb>, goalId: number | null | 
   if (goalId && !(await findGoal(db, goalId))) throw invalid('Wybrany cel nie istnieje.', 'goalId')
 }
 
+async function assertProject(db: ReturnType<typeof getDb>, projectId: number | null | undefined): Promise<void> {
+  if (projectId && !(await findProject(db, projectId))) throw invalid('Wybrany projekt nie istnieje.', 'projectId')
+}
+
 taskRoutes.post('/', async (c) => {
   const input = await parseJson(c, taskInputSchema)
   const db = getDb(c.env.DB)
   await assertGoal(db, input.goalId)
+  await assertProject(db, input.projectId)
   const [created] = await insertTaskQuery(db, input, nowIso())
   if (!created) throw new Error('insert failed')
   const [, rows] = await db.batch([insertTaskTagsQuery(db, created.id, input.tagIds), taskByIdQuery(db, created.id)])
@@ -129,6 +135,7 @@ taskRoutes.put('/:id{[0-9]+}', async (c) => {
   if (!existing) throw notFoundTask()
   if (existing.parentId !== null) throw invalid('Podzadanie ma tylko tytuł.')
   await assertGoal(db, input.goalId)
+  await assertProject(db, input.projectId)
   const tagQueries = setTagsQueries(db, id, input.tagIds)
   const results = await db.batch([updateTaskQuery(db, id, input, nowIso()), tagQueries[0], tagQueries[1], taskByIdQuery(db, id)])
   const row = results[3][0]
@@ -197,12 +204,15 @@ taskRoutes.patch('/:id{[0-9]+}/schedule', async (c) => {
   const db = getDb(c.env.DB)
   const id = idParam(c)
   const { date, startTime } = await parseJson(c, scheduleInputSchema)
-  const existing = await findTask(db, id)
-  if (!existing) throw notFoundTask()
-  if (existing.parentId !== null) throw invalid('Podzadanie nie ma terminu.')
-  const [, rows] = await db.batch([scheduleTaskQuery(db, id, date, startTime, nowIso()), taskByIdQuery(db, id)])
+  // Jeden UPDATE ... WHERE parent_id IS NULL RETURNING + odczyt DTO w batchu; osobny odczyt tylko na ścieżce błędu
+  // (żeby odróżnić 404 od „podzadanie nie ma terminu”).
+  const [updated, rows] = await db.batch([scheduleTaskQuery(db, id, date, startTime, nowIso()), taskByIdQuery(db, id)])
   const row = rows[0]
-  if (!row) throw notFoundTask()
+  if (updated.length === 0 || !row) {
+    const existing = await findTask(db, id)
+    if (!existing) throw notFoundTask()
+    throw invalid('Podzadanie nie ma terminu.')
+  }
   return c.json({ task: toTaskDto(row) })
 })
 

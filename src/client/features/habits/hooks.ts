@@ -142,9 +142,18 @@ export function applyLogAction(habit: Pick<TodayHabit, 'type' | 'target' | 'step
   }
 }
 
+/**
+ * Nawyk z nowym wpisem (optimistic). Zmiana z „pominięte” na cokolwiek innego oznacza, że `streakBefore` z serwera
+ * (wyzerowane przez pominięcie) przestało być wiarygodne — flaga `streakStale` ukrywa serię do odświeżenia danych.
+ */
+export function withOptimisticLog(habit: TodayHabit, log: TodayLog): TodayHabit {
+  const streakStale = habit.streakStale || (habit.log?.status === 'skipped' && log?.status !== 'skipped')
+  return { ...habit, log, ...(streakStale ? { streakStale: true } : {}) }
+}
+
 function updateTodayLog(qc: QueryClient, habitId: number, log: TodayLog) {
   qc.setQueryData<TodayResponse>(queryKeys.today, (data) =>
-    data ? { ...data, habits: { items: data.habits.items.map((h) => (h.id === habitId ? { ...h, log } : h)) } } : data,
+    data ? { ...data, habits: { items: data.habits.items.map((h) => (h.id === habitId ? withOptimisticLog(h, log) : h)) } } : data,
   )
 }
 
@@ -185,7 +194,9 @@ export function useHabitLogMutation(habitId: number) {
         const current = readTodayLog(qc, habitId)
         if (current !== undefined && sameLog(current, context.applied)) updateTodayLog(qc, habitId, context.previous)
       }
-      toast.error(isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zapisać, spróbuj ponownie.')
+      toast.error(
+        isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zapisać, spróbuj ponownie.',
+      )
     },
     onSettled: () => {
       if (qc.isMutating({ mutationKey: ['habitLog'] }) === 1) void invalidateHabitData(qc)

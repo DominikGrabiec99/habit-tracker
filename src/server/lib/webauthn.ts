@@ -7,6 +7,8 @@ import {
   type WebAuthnCredential,
 } from '@simplewebauthn/server'
 import type { Context } from 'hono'
+import type { AppEnv } from '../env'
+import { publicOrigin } from './origin'
 import { base64UrlToBytes, bytesToBase64Url, randomBytes } from './crypto'
 import type { AuthenticationResponse, RegistrationResponse } from '@/shared/schemas/webauthn'
 
@@ -18,10 +20,10 @@ export interface RpInfo {
   origin: string
 }
 
-/** rpID = hostname, origin = origin żądania (działa lokalnie i na własnej domenie). */
-export function getRpInfo(c: Context): RpInfo {
-  const url = new URL(c.req.url)
-  return { rpID: url.hostname, origin: url.origin }
+/** origin = `PUBLIC_ORIGIN` (lokalnie fallback na URL żądania), rpID = jego hostname. */
+export function getRpInfo(c: Context<AppEnv>): RpInfo {
+  const origin = publicOrigin(c)
+  return { rpID: new URL(origin).hostname, origin }
 }
 
 export function newUserHandle(): string {

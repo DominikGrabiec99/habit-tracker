@@ -7,7 +7,7 @@ export const TEST_PASSWORD = 'correct horse battery staple'
 const ORIGIN = 'https://habit.test'
 
 export function testEnv(overrides: Partial<Env> = {}): Env {
-  return { DB: env.DB, SETUP_CODE: TEST_SETUP_CODE, ...overrides }
+  return { DB: env.DB, SETUP_CODE: TEST_SETUP_CODE, PUBLIC_ORIGIN: ORIGIN, ...overrides }
 }
 
 export interface CallOptions {
@@ -44,20 +44,22 @@ export async function resetDb(): Promise<void> {
     env.DB.prepare('DELETE FROM daily_plan_items'),
     env.DB.prepare('DELETE FROM journal'),
     env.DB.prepare('DELETE FROM weekly_reviews'),
+    env.DB.prepare('DELETE FROM milestones'),
     env.DB.prepare('DELETE FROM task_tags'),
     env.DB.prepare('DELETE FROM tasks'),
     env.DB.prepare('DELETE FROM goals'),
+    env.DB.prepare('DELETE FROM projects'),
     env.DB.prepare('DELETE FROM tags'),
     env.DB.prepare('DELETE FROM habit_logs'),
     env.DB.prepare('DELETE FROM habits'),
   ])
 }
 
-/** Wyciąga wartość `ht_session=...` z nagłówka Set-Cookie. */
+/** Wyciąga `__Host-ht_session=...` (albo `ht_session=...` po zwykłym http) z nagłówka Set-Cookie. */
 export function sessionCookieFrom(res: Response): string | null {
   const raw = res.headers.get('set-cookie')
-  const match = raw?.match(/ht_session=([^;]*)/)
-  return match && match[1] ? `ht_session=${match[1]}` : null
+  const match = raw?.match(/((?:__Host-)?ht_session)=([^;]*)/)
+  return match && match[2] ? `${match[1]}=${match[2]}` : null
 }
 
 /** Zakłada konto i zwraca ciasteczko sesji. */

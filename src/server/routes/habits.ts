@@ -26,7 +26,7 @@ import {
 import type { HabitRow } from '@/db/schema'
 import { ERROR_CODES } from '@/shared/api-error'
 import { addDays, isValidDay, nowIso, startOfWeek, todayInWarsaw } from '@/shared/date'
-import { heatmapFrom, LOG_BACKFILL_DAYS, MAX_ACTIVE_HABITS, round3 } from '@/shared/habits'
+import { ALL_DAYS_MASK, heatmapFrom, LOG_BACKFILL_DAYS, MAX_ACTIVE_HABITS, round3 } from '@/shared/habits'
 import {
   habitInputSchema,
   habitLogInputSchema,
@@ -114,12 +114,12 @@ habitRoutes.get('/:id{[0-9]+}', async (c) => {
   const [logs, streakRows, completionRows] = await db.batch([
     logsInRangeQuery(db, id, from, today),
     perWeek ? weeklyStreaksQuery(db, scope) : dailyStreaksQuery(db, scope),
-    perWeek ? weeklyCompletionQuery(db, id, from, today) : dailyCompletionQuery(db, id, row.scheduleDays ?? 127, from, today),
+    perWeek ? weeklyCompletionQuery(db, id, from, today) : dailyCompletionQuery(db, id, row.scheduleDays ?? ALL_DAYS_MASK, from, today),
   ])
   const streak = parseStreakRows(streakRows).get(id)
   const completionRate = perWeek
     ? weeklyCompletionRate(completionRows, row.startDate, row.perWeek ?? 1, today)
-    : dailyCompletionRate(completionRows, row.startDate, row.scheduleDays ?? 127, today)
+    : dailyCompletionRate(completionRows, row.startDate, row.scheduleDays ?? ALL_DAYS_MASK, today)
   const body: HabitDetailResponse = {
     habit: toHabitDto(row),
     stats: {

@@ -32,7 +32,7 @@ export interface QuickAddSheetProps {
 export function QuickAddSheet({ open, onOpenChange, onMoreOptions, initial }: QuickAddSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby={undefined}>
+      <SheetContent>
         {open ? <QuickAddBody onOpenChange={onOpenChange} onMoreOptions={onMoreOptions} initial={initial} /> : null}
       </SheetContent>
     </Sheet>

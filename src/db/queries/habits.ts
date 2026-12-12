@@ -124,15 +124,18 @@ export async function restoreHabit(db: Db, id: number, sort: number, now: string
 
 /**
  * Ustawia `sort` wg pozycji w tablicy. `ids` muszą być dokładnie zbiorem aktywnych nawyków —
- * inaczej zwraca `false` i nic nie zmienia. Odczyt aktywnych + UPDATE (json_each) w jednym batchu.
+ * inaczej nic się nie zmienia i zwraca `false`. Warunek i zapis to jedno atomowe zapytanie
+ * (liczniki w `WHERE` liczone w tej samej instrukcji co UPDATE), więc nie ma okna na wyścig.
  */
 export async function reorderHabits(db: Db, ids: number[]): Promise<boolean> {
-  const active = await db.select({ id: habits.id }).from(habits).where(isNull(habits.archivedAt))
-  const activeIds = new Set(active.map((h) => h.id))
-  if (activeIds.size !== ids.length || !ids.every((id) => activeIds.has(id))) return false
+  const n = ids.length
   const json = JSON.stringify(ids)
-  await db.run(
-    sql`UPDATE habits SET sort = (SELECT key FROM json_each(${json}) WHERE value = habits.id) WHERE archived_at IS NULL AND id IN (SELECT value FROM json_each(${json}))`,
+  const rows = await db.all<{ id: number }>(
+    sql`UPDATE habits SET sort = (SELECT key FROM json_each(${json}) WHERE value = habits.id)
+        WHERE archived_at IS NULL
+          AND (SELECT COUNT(*) FROM habits WHERE archived_at IS NULL) = ${n}
+          AND (SELECT COUNT(*) FROM habits WHERE archived_at IS NULL AND id IN (SELECT value FROM json_each(${json}))) = ${n}
+        RETURNING id`,
   )
-  return true
+  return rows.length === n
 }

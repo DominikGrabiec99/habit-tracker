@@ -10,6 +10,7 @@ import { isApiError } from '@/client/lib/api'
 import { setupFormSchema } from '@/shared/schemas/auth'
 import { fieldErrors } from './forms'
 import { useSetupMutation } from './hooks'
+import { isPasskeySupported } from './passkey'
 
 type Values = { setupCode: string; password: string; passwordConfirm: string }
 type Field = keyof Values
@@ -100,17 +101,20 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
           {formError}
         </p>
       ) : null}
-      <div className="flex items-start gap-3 rounded-2xl bg-card p-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-ctl bg-secondary text-primary">
-          <Icon icon={ScanFace} />
-        </span>
-        <div>
-          <p className="text-[15px] font-semibold">Krok 2: Face ID</p>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Po zapisaniu hasła telefon poprosi o Face ID lub odcisk palca. Potem logujesz się bez wpisywania hasła.
-          </p>
+      {isPasskeySupported() ? (
+        <div className="flex items-start gap-3 rounded-2xl bg-card p-4">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-ctl bg-secondary text-primary">
+            <Icon icon={ScanFace} />
+          </span>
+          <div>
+            <p className="text-[15px] font-semibold">Krok 2: klucz dostępu (opcjonalnie)</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Po zapisaniu hasła możesz dodać klucz dostępu (np. Face ID lub odcisk palca) i logować się bez wpisywania hasła. Możesz to
+              pominąć.
+            </p>
+          </div>
         </div>
-      </div>
+      ) : null}
       <Button type="submit" size="lg" className="w-full" loading={mutation.isPending} loadingText="Tworzenie konta…">
         Utwórz konto
       </Button>

@@ -35,9 +35,9 @@ export function TodayTasksSection({ items, overdue, tags, onOpen, onAdd }: Today
           <Button variant="ghost" size="icon" aria-label="Dodaj zadanie" onClick={onAdd}>
             <Icon icon={Plus} size={20} />
           </Button>
-          <Link to="/tasks" className="inline-flex min-h-11 items-center rounded-ctl px-2 text-[15px] font-semibold text-accent-dark hover:bg-accent-light">
-            Wszystkie
-          </Link>
+          <Button asChild variant="ghost" className="px-2">
+            <Link to="/tasks">Wszystkie</Link>
+          </Button>
         </div>
       </div>
 

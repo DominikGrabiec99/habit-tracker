@@ -69,7 +69,12 @@ export function JournalScreen() {
                   {entry.note ? <p className="text-[15px] break-words whitespace-pre-line text-foreground">{entry.note}</p> : null}
                 </div>
                 {editable ? (
-                  <Button variant="ghost" size="icon" aria-label={`Edytuj wpis: ${formatDayLongPl(entry.date)}`} onClick={() => setEditDate(entry.date)}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Edytuj wpis: ${formatDayLongPl(entry.date)}`}
+                    onClick={() => setEditDate(entry.date)}
+                  >
                     <Icon icon={Pencil} size={20} />
                   </Button>
                 ) : null}
@@ -78,7 +83,13 @@ export function JournalScreen() {
           })}
         </ul>
         {query.hasNextPage ? (
-          <Button variant="outline" className="w-full" loading={query.isFetchingNextPage} loadingText="Wczytywanie…" onClick={() => void query.fetchNextPage()}>
+          <Button
+            variant="outline"
+            className="w-full"
+            loading={query.isFetchingNextPage}
+            loadingText="Wczytywanie…"
+            onClick={() => void query.fetchNextPage()}
+          >
             Pokaż starsze
           </Button>
         ) : null}
@@ -105,9 +116,9 @@ export function JournalScreen() {
       />
       <div className="flex flex-col gap-4">
         {body}
-        <Link to="/more" className="inline-flex min-h-11 items-center self-center rounded-ctl px-4 font-semibold text-accent-dark hover:bg-accent-light">
-          Wróć do Więcej
-        </Link>
+        <Button asChild variant="ghost" className="self-center">
+          <Link to="/more">Wróć do Więcej</Link>
+        </Button>
       </div>
       <JournalSheet date={editDate} onClose={() => setEditDate(null)} />
     </>

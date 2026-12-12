@@ -42,7 +42,7 @@ describe('computeDayProgress', () => {
       tagIds: [],
       subtaskCount: { total: 3, done: 3 },
       hasNotes: false,
-      goalId: null,
+      goalId: null, projectId: null,
       sort: id,
     })
     const tasks = { items: [t(1, 'done'), t(2, 'todo')], overdue: [t(3, 'done')] }

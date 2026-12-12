@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, dayNumber } from './date'
-import { countDueDays, daysToMask, dueOrdinal, isDueOn, maskToDays, popcount7, round3 } from './habits'
+import { ALL_DAYS_MASK, countDueDays, daysToMask, dueOrdinal, isDueOn, maskToDays, popcount7, round3, scheduleToMask } from './habits'
 
 describe('habit masks', () => {
   it('daysToMask / maskToDays roundtrip', () => {
@@ -51,5 +51,14 @@ describe('habit masks', () => {
   it('round3 avoids floating point drift', () => {
     expect(round3(0.1 + 0.2)).toBe(0.3)
     expect(dayNumber('2000-01-03')).toBe(0)
+  })
+})
+
+describe('scheduleToMask', () => {
+  it('maps weekdays to their mask and everything else to all days', () => {
+    expect(scheduleToMask({ type: 'weekdays', days: [0, 2, 4] })).toBe(0b10101)
+    expect(scheduleToMask({ type: 'daily' })).toBe(ALL_DAYS_MASK)
+    expect(scheduleToMask({ type: 'per_week' })).toBe(ALL_DAYS_MASK)
+    expect(ALL_DAYS_MASK).toBe(127)
   })
 })

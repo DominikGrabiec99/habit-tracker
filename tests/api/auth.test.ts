@@ -40,7 +40,7 @@ describe('POST /api/auth/login (password)', () => {
     for (let i = 0; i < 4; i++) await call('/api/auth/login', { body: { method: 'password', password: 'bad' } })
     const ok = await call('/api/auth/login', { body: { method: 'password', password: TEST_PASSWORD } })
     expect(ok.status).toBe(200)
-    const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM throttle WHERE key='login'").first<{ n: number }>()
+    const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM throttle WHERE key LIKE 'login:%'").first<{ n: number }>()
     expect(left?.n).toBe(0)
 
     for (let i = 0; i < 5; i++) expect((await call('/api/auth/login', { body: { method: 'password', password: 'bad' } })).status).toBe(401)
@@ -82,7 +82,7 @@ describe('session middleware', () => {
   })
 
   it('rejects an unknown token and clears the cookie', async () => {
-    const res = await call('/api/auth/me', { cookie: 'ht_session=bogus' })
+    const res = await call('/api/auth/me', { cookie: '__Host-ht_session=bogus' })
     expect(res.status).toBe(401)
     expect(res.headers.get('set-cookie')).toMatch(/ht_session=;/)
   })

@@ -1,5 +1,17 @@
 import { addVirtualAuthenticator, E2E_PASSWORD, E2E_SETUP_CODE, expect, shot, test } from './fixtures'
 
+// Przed właściwą konfiguracją (konto jeszcze nie istnieje): bez WebAuthn karta „Krok 2” w ogóle się nie pokazuje.
+test('bez obsługi WebAuthn formularz konfiguracji nie obiecuje klucza dostępu', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PublicKeyCredential', { value: undefined, configurable: true })
+  })
+  await page.goto('/setup')
+  await expect(page.getByRole('heading', { name: 'Konfiguracja konta' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Utwórz konto' })).toBeVisible()
+  await expect(page.getByText('Krok 2: klucz dostępu (opcjonalnie)')).toHaveCount(0)
+  await expect(page.getByText('Face ID')).toHaveCount(0)
+})
+
 // Konfiguracja konta jest jednorazowa, więc cały przepływ to jeden test z krokami.
 // Zostawia w bazie konto z hasłem E2E_PASSWORD i jednym kluczem dostępu.
 test('konfiguracja → klucz dostępu → Dziś → wylogowanie → logowanie kluczem', async ({ page, context }, testInfo) => {
@@ -11,9 +23,9 @@ test('konfiguracja → klucz dostępu → Dziś → wylogowanie → logowanie kl
     await expect(page.getByRole('heading', { name: 'Konfiguracja konta' })).toBeVisible()
     await expect(page.getByText('Co najmniej 12 znaków')).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Postęp konfiguracji' })).toHaveAttribute('aria-valuenow', '1')
-    await expect(page.getByText('Krok 2: Face ID')).toBeVisible()
+    await expect(page.getByText('Krok 2: klucz dostępu (opcjonalnie)')).toBeVisible()
     // karta Face ID nie nakłada się na przycisk i mieści się w szerokości ekranu
-    const card = await page.getByText('Krok 2: Face ID').boundingBox()
+    const card = await page.getByText('Krok 2: klucz dostępu (opcjonalnie)').boundingBox()
     const btn = await page.getByRole('button', { name: 'Utwórz konto' }).boundingBox()
     expect(card && btn && card.y + card.height <= btn.y).toBe(true)
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)

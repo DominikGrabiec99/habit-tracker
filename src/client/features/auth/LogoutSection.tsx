@@ -63,7 +63,16 @@ export function LogoutSection() {
               </p>
             ) : null}
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={logout.isPending}>Anuluj</AlertDialogCancel>
+              {/* aria-disabled zamiast disabled: przycisk zostaje fokusowalny (fokus nie ginie w trakcie wylogowania). */}
+              <AlertDialogCancel
+                aria-disabled={logout.isPending || undefined}
+                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                onClick={(e) => {
+                  if (logout.isPending) e.preventDefault()
+                }}
+              >
+                Anuluj
+              </AlertDialogCancel>
               <Button
                 variant="destructive"
                 loading={logout.isPending}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildIcs, escapeIcsText, foldIcsLine } from './ics'
+import { buildIcs, escapeIcsText, foldIcsLine, ICS_NOTES_MAX, truncateNotes } from './ics'
 
 describe('escapeIcsText', () => {
   it('escapes backslash first, then separators and newlines', () => {
@@ -31,5 +31,25 @@ describe('buildIcs', () => {
     const text = buildIcs([])
     expect(text).toContain('BEGIN:VTIMEZONE')
     expect(text).not.toContain('BEGIN:VEVENT')
+  })
+})
+
+describe('truncateNotes', () => {
+  it('leaves notes up to the limit untouched', () => {
+    const notes = 'a'.repeat(ICS_NOTES_MAX)
+    expect(truncateNotes(notes)).toBe(notes)
+  })
+  it('cuts longer notes to the limit with an ellipsis, without splitting surrogate pairs', () => {
+    const out = truncateNotes('😀'.repeat(ICS_NOTES_MAX + 50))
+    expect(Array.from(out)).toHaveLength(ICS_NOTES_MAX)
+    expect(out.endsWith('…')).toBe(true)
+    expect(out).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/)
+  })
+  it('is applied to DESCRIPTION in the generated calendar', () => {
+    const ics = buildIcs([
+      { id: 1, title: 'Zadanie', notes: 'n'.repeat(5000), date: '2026-12-11', startTime: null, durationMin: null, status: 'todo', updatedAt: '2026-12-11T10:00:00.000Z' },
+    ])
+    expect(ics.replace(/\r\n /g, '')).toContain(`DESCRIPTION:${'n'.repeat(ICS_NOTES_MAX - 1)}…`)
+    expect(ics.length).toBeLessThan(2000)
   })
 })

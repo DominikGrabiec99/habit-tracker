@@ -227,6 +227,33 @@ test('cele: błąd wczytania pokazuje „Spróbuj ponownie”, a po ponowieniu l
   await expect(card(page, title)).toBeVisible()
 })
 
+test('cele: stan offline (brak sieci) → „Brak połączenia z internetem.”, a „Spróbuj ponownie” po powrocie sieci wczytuje listę', async ({ page, context }, testInfo) => {
+  const title = testName(testInfo, 'Cel offline')
+  created.push(await seedGoal(page, { title }))
+  let offline = true
+  await page.route('**/api/goals?*', (route) => (offline ? route.abort('internetdisconnected') : route.fallback()))
+  await page.goto('/goals')
+  const alert = page.getByRole('alert').filter({ hasText: 'Brak połączenia z internetem.' })
+  await expect(alert).toBeVisible({ timeout: 15_000 })
+  // Ponowienie bez sieci: przycisk pokazuje stan ponawiania, a błąd zostaje.
+  await alert.getByRole('button', { name: 'Spróbuj ponownie' }).click()
+  await expect(alert).toBeVisible()
+  offline = false
+  // Zapytanie ponawia się też samo (retry TanStack Query) — jeśli przycisk zdążył zniknąć, lista i tak się wczyta.
+  await alert.getByRole('button', { name: 'Spróbuj ponownie' }).click({ timeout: 3_000 }).catch(() => undefined)
+  await expect(card(page, title)).toBeVisible()
+  await expect(alert).toBeHidden()
+
+  // Utrata sieci po wczytaniu: zmiana okresu pokazuje błąd offline; po powrocie sieci wstrzymane zapytanie
+  // wznawia się samo (bez klikania), więc błąd znika i ekran wraca do stanu z danymi.
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Następny tydzień' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Brak połączenia z internetem.' })).toBeVisible({ timeout: 15_000 })
+  await context.setOffline(false)
+  await expect(page.getByRole('alert').filter({ hasText: 'Brak połączenia z internetem.' })).toBeHidden({ timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Wróć do bieżącego' })).toBeVisible()
+})
+
 test('zadanie podpięte do celu: pole „Cel” w formularzu zadania, postęp z zadań', async ({ page }, testInfo) => {
   const goal = testName(testInfo, 'Cel z zadań')
   const task = testName(testInfo, 'Zadanie celu')

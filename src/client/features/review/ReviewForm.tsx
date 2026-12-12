@@ -43,6 +43,8 @@ export function ReviewForm({ weekStart, review }: { weekStart: string; review: R
               id={f.id}
               value={values[f.key]}
               placeholder={f.placeholder}
+              // Zapas ponad limit celowo: wklejony dłuższy tekst nie jest po cichu ucinany — walidacja (validateReview)
+              // pokazuje błąd „za długie”, a twardy maxLength chroni tylko przed wklejeniem ogromnego tekstu.
               maxLength={REVIEW_TEXT_MAX + 200}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${f.id}-error` : undefined}

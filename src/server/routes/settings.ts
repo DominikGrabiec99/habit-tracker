@@ -7,13 +7,14 @@ import type { IcsLinkResponse } from '@/shared/schemas/calendar'
 import type { AppEnv } from '../env'
 import { parseJson } from '../middleware/errors'
 import { randomToken } from '../lib/crypto'
+import { publicOrigin } from '../lib/origin'
 import { ICS_TOKEN_KEY } from './calendar'
 
 export const settingsRoutes = new Hono<AppEnv>()
 
 function linkFor(c: Context<AppEnv>, token: string | undefined): IcsLinkResponse {
   if (!token) return { url: null }
-  return { url: `${new URL(c.req.url).origin}/api/calendar.ics?token=${encodeURIComponent(token)}` }
+  return { url: `${publicOrigin(c)}/api/calendar.ics?token=${encodeURIComponent(token)}` }
 }
 
 settingsRoutes.get('/ics', async (c) => {
