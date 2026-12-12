@@ -28,4 +28,24 @@ describe('computeDayProgress', () => {
     const items = [item('done'), item('done'), item(null), item('partial'), item('skipped'), item('freeze')]
     expect(computeDayProgress({ habits: { items } })).toEqual({ done: 2, total: 5 })
   })
+  it('adds today and overdue tasks (done counts as done)', () => {
+    const t = (id: number, status: 'todo' | 'done') => ({
+      id,
+      title: 'x',
+      date: '2026-12-11',
+      startTime: null,
+      durationMin: null,
+      priority: 'normal' as const,
+      status,
+      completedAt: null,
+      recurrence: null,
+      tagIds: [],
+      subtaskCount: { total: 3, done: 3 },
+      hasNotes: false,
+      sort: id,
+    })
+    const tasks = { items: [t(1, 'done'), t(2, 'todo')], overdue: [t(3, 'done')] }
+    expect(computeDayProgress({ habits: { items: [item('done'), item(null)] }, tasks })).toEqual({ done: 3, total: 5 })
+    expect(computeDayProgress({ habits: { items: [] }, tasks: { items: [], overdue: [] } })).toEqual({ done: 0, total: 0 })
+  })
 })

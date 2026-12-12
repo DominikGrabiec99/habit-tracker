@@ -9,6 +9,7 @@ export const badgeVariants = cva(
         secondary: 'border-transparent bg-secondary text-secondary-foreground',
         outline: 'border-border text-foreground',
         destructive: 'border-transparent bg-warning-bg text-destructive',
+        warning: 'border-transparent bg-warning-bg text-warning',
       },
     },
     defaultVariants: { variant: 'default' },

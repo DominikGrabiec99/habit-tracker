@@ -38,3 +38,8 @@ export async function loginWithPassword(page: Page, expectedUrl: RegExp = /\/tod
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   await expect(page).toHaveURL(expectedUrl)
 }
+
+/** Nazwa danych testowych unikalna dla projektu (baza e2e jest wspólna): `base` w `mobile`, `base desktop` w `desktop`. */
+export function testName(testInfo: TestInfo, base: string): string {
+  return testInfo.project.name === 'desktop' ? `${base} desktop` : base
+}

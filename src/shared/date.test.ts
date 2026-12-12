@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, addDaysIso, capitalizeFirst, dayNumber, diffDays, formatDayLongPl, isValidDay, startOfWeek, todayInWarsaw, weekdayIndex } from './date'
+import { addDays, addDaysIso, capitalizeFirst, dayNumber, diffDays, formatDayLongPl, isValidDay, startOfWeek, todayInWarsaw, warsawDayStartUtc, daysInMonth, weekdayIndex } from './date'
 
 describe('date', () => {
   it('todayInWarsaw uses Europe/Warsaw (winter, UTC+1)', () => {
@@ -70,5 +70,20 @@ describe('date', () => {
   it('capitalizeFirst', () => {
     expect(capitalizeFirst('piątek, 11 grudnia')).toBe('Piątek, 11 grudnia')
     expect(capitalizeFirst('')).toBe('')
+  })
+
+  it('warsawDayStartUtc handles winter, summer and DST switches', () => {
+    expect(warsawDayStartUtc('2026-12-11')).toBe('2026-12-10T23:00:00.000Z')
+    expect(warsawDayStartUtc('2026-07-11')).toBe('2026-07-10T22:00:00.000Z')
+    expect(warsawDayStartUtc('2026-03-29')).toBe('2026-03-28T23:00:00.000Z')
+    expect(warsawDayStartUtc('2026-03-30')).toBe('2026-03-29T22:00:00.000Z')
+    expect(warsawDayStartUtc('2026-10-25')).toBe('2026-10-24T22:00:00.000Z')
+    expect(warsawDayStartUtc('2026-10-26')).toBe('2026-10-25T23:00:00.000Z')
+  })
+
+  it('daysInMonth', () => {
+    expect(daysInMonth(2026, 2)).toBe(28)
+    expect(daysInMonth(2028, 2)).toBe(29)
+    expect(daysInMonth(2026, 12)).toBe(31)
   })
 })

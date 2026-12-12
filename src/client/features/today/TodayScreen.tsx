@@ -8,6 +8,8 @@ import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
 import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 import { HabitFormSheet } from '@/client/features/habits/HabitFormSheet'
 import { habitsListQueryOptions } from '@/client/features/habits/queries'
+import { AddTaskFlow } from '@/client/features/tasks/AddTaskFlow'
+import { TaskSheet } from '@/client/features/tasks/TaskSheet'
 import { isApiError } from '@/client/lib/api'
 import { useOnline } from '@/client/lib/useOnline'
 import { formatDayLongPl, capitalizeFirst } from '@/client/lib/date'
@@ -17,6 +19,7 @@ import { DayProgress } from './DayProgress'
 import { HabitLogSheet } from './HabitLogSheet'
 import { todayQueryOptions } from './queries'
 import { TodayHabitsSection } from './TodayHabitsSection'
+import { TodayTasksSection } from './TodayTasksSection'
 import { TodaySkeleton } from './TodaySkeleton'
 import { useCurrentDay } from './useCurrentDay'
 
@@ -26,6 +29,8 @@ export function TodayScreen() {
   const query = useQuery(todayQueryOptions)
   const [formOpen, setFormOpen] = useState(false)
   const [moreHabitId, setMoreHabitId] = useState<number | null>(null)
+  const [addTaskOpen, setAddTaskOpen] = useState(false)
+  const [openTaskId, setOpenTaskId] = useState<number | null>(null)
 
   const data = query.data
   const date = data?.date ?? currentDay
@@ -58,6 +63,13 @@ export function TodayScreen() {
         ) : (
           <NoHabitsToday onAdd={() => setFormOpen(true)} />
         )}
+        <TodayTasksSection
+          items={data.tasks.items}
+          overdue={data.tasks.overdue}
+          tags={data.tasks.tags}
+          onOpen={(task) => setOpenTaskId(task.id)}
+          onAdd={() => setAddTaskOpen(true)}
+        />
       </>
     )
   }
@@ -68,6 +80,8 @@ export function TodayScreen() {
       {body}
       <HabitLogSheet habit={moreHabit} date={date} onClose={() => setMoreHabitId(null)} />
       <HabitFormSheet open={formOpen} onOpenChange={setFormOpen} />
+      <AddTaskFlow open={addTaskOpen} onOpenChange={setAddTaskOpen} />
+      <TaskSheet open={openTaskId !== null} onOpenChange={(o) => !o && setOpenTaskId(null)} taskId={openTaskId ?? undefined} />
     </>
   )
 }

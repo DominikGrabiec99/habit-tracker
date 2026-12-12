@@ -39,6 +39,9 @@ export async function resetDb(): Promise<void> {
     env.DB.prepare('DELETE FROM passkeys'),
     env.DB.prepare('DELETE FROM auth_challenges'),
     env.DB.prepare('DELETE FROM throttle'),
+    env.DB.prepare('DELETE FROM task_tags'),
+    env.DB.prepare('DELETE FROM tasks'),
+    env.DB.prepare('DELETE FROM tags'),
     env.DB.prepare('DELETE FROM habit_logs'),
     env.DB.prepare('DELETE FROM habits'),
   ])
@@ -108,4 +111,58 @@ export async function seedLog(habitId: number, date: string, status: string, val
   await env.DB.prepare('INSERT OR REPLACE INTO habit_logs (habit_id, date, value, status, updated_at) VALUES (?, ?, ?, ?, ?)')
     .bind(habitId, date, value, status, '2026-01-01T00:00:00.000Z')
     .run()
+}
+
+export interface CreatedTask {
+  id: number
+  title: string
+  date: string | null
+  status: 'todo' | 'done'
+  tagIds: number[]
+  [key: string]: unknown
+}
+
+/** Tworzy zadanie przez API. */
+export async function createTask(cookie: string, body: Record<string, unknown> = {}): Promise<CreatedTask> {
+  const res = await call('/api/tasks', { cookie, body: { title: 'Zadanie', ...body } })
+  if (res.status !== 201) throw new Error(`createTask failed: ${res.status} ${await res.text()}`)
+  return ((await res.json()) as { task: CreatedTask }).task
+}
+
+export async function createTag(cookie: string, name = 'dom', color = 'blue'): Promise<{ id: number; name: string; color: string }> {
+  const res = await call('/api/tags', { cookie, body: { name, color } })
+  if (res.status !== 201) throw new Error(`createTag failed: ${res.status} ${await res.text()}`)
+  return ((await res.json()) as { tag: { id: number; name: string; color: string } }).tag
+}
+
+export interface SeedTask {
+  title?: string
+  date?: string | null
+  status?: 'todo' | 'done'
+  completedAt?: string | null
+  parentId?: number | null
+  priority?: 'normal' | 'high'
+  startTime?: string | null
+  sort?: number
+}
+
+/** Wstawia zadanie bezpośrednio do bazy (pomija walidację i logikę API). Zwraca id. */
+export async function seedTask(task: SeedTask = {}): Promise<number> {
+  const row = await env.DB.prepare(
+    `INSERT INTO tasks (title, date, status, completed_at, parent_id, priority, start_time, sort, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z') RETURNING id`,
+  )
+    .bind(
+      task.title ?? 'Zadanie',
+      task.date ?? null,
+      task.status ?? 'todo',
+      task.completedAt ?? (task.status === 'done' ? '2026-12-11T09:00:00.000Z' : null),
+      task.parentId ?? null,
+      task.priority ?? 'normal',
+      task.startTime ?? null,
+      task.sort ?? 1,
+    )
+    .first<{ id: number }>()
+  if (!row) throw new Error('seedTask failed')
+  return row.id
 }

@@ -48,8 +48,8 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 | --- | --- | --- |
 | habits | id, name, icon, color, category?, type (bool / quantity), target, unit, step, schedule_type (daily / weekdays / per_week), schedule_days (maska bitowa: bit0 = pn ... bit6 = nd, daily = 127, per_week = NULL), per_week (1–6), reminder_time ('HH:MM', Warszawa), sort, start_date, created_at, updated_at, archived_at | Archiwizacja zamiast usuwania. `start_date` = dzień utworzenia (obniżany przez wpis z przeszłości); nie wlicza się do % dni sprzed niego |
 | habit_logs | habit_id, date, value, status (done / partial / skipped / freeze), updated_at | PK (habit_id, date). `partial` = nawyk ilościowy z 0 < value < target; status liczony przy zapisie (bez przeliczania wstecz po zmianie celu); wartość 0 bez statusu skipped/freeze usuwa wiersz |
-| tasks | id, title, notes, date, start_time, duration_min, priority, status, parent_id, goal_id, project_id, recurrence, completed_at, sort | parent_id = podzadania |
-| tags, task_tags | id, name, color; task_id, tag_id | |
+| tasks | id, title, notes, date, start_time, duration_min, priority (normal / high), status (todo / done), parent_id, recurrence_type (daily / weekly / weekdays / monthly), recurrence_days (maska bitowa), recurrence_month_day, next_task_id, completed_at, sort, created_at, updated_at (goal_id i project_id dojdą w późniejszych etapach jako ALTER ADD COLUMN) | parent_id = podzadania (jeden poziom, kaskadowe usuwanie) |
+| tags, task_tags | id, name, color, created_at; task_id, tag_id | Nazwa tagu unikalna bez względu na wielkość liter (indeks po `lower(name)`), kolory jak u nawyków |
 | goals | id, title, period (month / week / day), period_start, parent_id, target_value, current_source, unit, status | Hierarchia przez parent_id |
 | daily_plan_items | date, position (1–3), task_id lub goal_id | Top 3 |
 | journal | date, note, mood, energy, evening_summary | Jeden wiersz na dzień |
@@ -62,11 +62,19 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 | settings | key, value, updated_at | hash hasła, webauthn_user_id, token .ics, godziny powiadomień |
 | throttle | key (login/setup), failures, window_start, locked_until (ms) | atomowy licznik nieudanych prób logowania hasłem i kodu konfiguracji (5 błędów w 15 min → blokada 15 min) |
 
-Indeksy: `habits(archived_at, sort)`, `habit_logs(date)`, `tasks(date, status)`, `goals(period, period_start)`, `sessions(expires_at)`, `auth_challenges(expires_at)`.
+Indeksy: `habits(archived_at, sort)`, `habit_logs(date)`, `tasks(status, date)`, `tasks(status, completed_at)`, `tasks(parent_id)`, `task_tags(tag_id)`, `goals(period, period_start)`, `sessions(expires_at)`, `auth_challenges(expires_at)`.
 
 Kategorie nawyków: opcjonalne pole `category` (tekst do 30 znaków, podpowiedzi z istniejących kategorii przez `<datalist>`) — decyzja zamknięta w §7.
 
 Serie i % realizacji (etap 2): seria dzienna = kolejne NALEŻNE dni z `done` (dni nienależne nie przerywają, `freeze` mostkuje bez wydłużania, `skipped` i brak wpisu przerywają, dziś bez wpisu nie przerywa); seria tygodniowa (`per_week`, tydzień pn–nd) liczona w tygodniach, tydzień neutralny gdy done + freeze ≥ cel lub zawiera `start_date`. % realizacji w oknie 12 tygodni obciętym do `start_date`, dni `freeze` poza mianownikiem. Dzisiejszy wpis `skipped` na dniu należnym zeruje obecną serię dzienną (najdłuższa zostaje); `skipped` na dniu nienależnym jest ignorowany; w serii tygodniowej `skipped` nie ma wpływu (liczy się tylko `done`/`freeze`). Seria na liście i ekranie Dziś liczona w oknie 120 dni (`STREAK_WINDOW_DAYS`, zapytanie po PK `(habit_id, date)`, czyta tylko `done`/`freeze` + dzisiejszy `skipped`); gdy obecna seria sięga początku okna, DTO ma `currentStreakCapped`/`streakCapped: true` i UI pokazuje „120+ dni”; szczegół nawyku liczy bez okna (dokładnie). Zmiana harmonogramu przelicza całą historię wg nowego harmonogramu (bez wersjonowania harmonogramów). Wpisy można zmieniać tylko dla dni dziś − 7 … dziś.
+
+Zadania (etap 3):
+- **Powtarzanie = „następne wystąpienie przy odhaczeniu”**: seria ma zawsze jeden otwarty `todo`. Odhaczenie zadania z regułą tworzy JEDEN nowy wiersz z datą pierwszego dnia reguły ściśle po późniejszej z dat (zadania, dziś); kopiowane są tytuł, notatki, godzina, czas trwania, priorytet, reguła, tagi i podzadania (jako `todo`). Id następnika w `next_task_id` — ponowne „zrobione” nie tworzy drugiego. Cofnięcie odhaczenia usuwa następnika, jeśli jest nadal `todo` (razem z jego zmianami, podzadaniami i tagami); następnik już zrobiony zostaje. Usunięcie zadania kończy serię. Powtarzanie wymaga daty i dotyczy tylko zadań głównych. Reguły: codziennie; co tydzień (dzień); wybrane dni (maska); co miesiąc (dzień 1–31, przycinany do ostatniego dnia miesiąca bez dryfu: 31 sty → 28 lut → 31 mar).
+- **Podzadania**: jeden poziom, tylko tytuł/status; nie są wierszami na Dziś i nie liczą się do paska; odhaczenie rodzica nie odhacza podzadań.
+- **Dziś**: `items` = zadania główne z datą dzisiejszą (dowolny status); `overdue` = otwarte z datą < dziś + zrobione z datą < dziś i `completed_at` od początku doby warszawskiej (zostają widoczne do końca dnia). Kolejność: godzina (puste na końcu), pilne, `sort`, `id`.
+- **Pasek dnia** = nawyki (bez „dnia wolnego”) + zadania z `items` i `overdue`.
+- Limity: tytuł 200, notatki 2000, tag 20 znaków, ≤ 50 tagów, ≤ 10 tagów na zadanie, ≤ 30 podzadań; lista otwartych do 500 (`truncated`), zaległe na Dziś do 100, zrobione stronicowane kursorem po 30.
+- „Przenieś na jutro” przesuwa tylko otwarte zadania główne (pojedynczo albo zbiorczo: tylko zaległe / dziś + zaległe), godzina zostaje.
 
 ---
 
@@ -98,7 +106,9 @@ Serie i % realizacji (etap 2): seria dzienna = kolejne NALEŻNE dni z `done` (dn
 
 ## 5. Ekrany (zgodnie z makietami)
 
-Konfiguracja (raz), Logowanie, Dziś, Podsumowanie dnia, Kalendarz, Nawyki, Cele, Statystyki + Więcej (Przegląd tygodnia, Dziennik, Projekty, Ustawienia). Dolna nawigacja: Dziś, Kalendarz, Nawyki, Cele, Więcej.
+Konfiguracja (raz), Logowanie, Dziś, Zadania, Podsumowanie dnia, Kalendarz, Nawyki, Cele, Statystyki + Więcej (Cele, Przegląd tygodnia, Statystyki, Dziennik, Projekty, Ustawienia). Dolna nawigacja: Dziś, Zadania, Kalendarz, Nawyki, Więcej.
+
+**Zmiana względem makiet (etap 3, zatwierdzona przez właściciela):** ekran Zadania (`/tasks`) dostał własną zakładkę w dolnej nawigacji (druga pozycja), a „Cele” przeniesiono do listy „Więcej” jako pierwszą pozycję (trasa `/goals` bez zmian, „Więcej” jest aktywne także na `/goals`). Powód: zadania są używane codziennie (skrzynka, planowanie na jutro), cele tygodniowo/miesięcznie, a cele dnia i tak pojawią się na ekranie Dziś w etapie 4. Ekran Zadania (sekcje Zaległe / Dziś / Jutro / Później / Bez daty, filtr tagów, zwinięte „Zrobione”) nie występuje w makietach — do zatwierdzenia przez właściciela. Na Dziś sekcja „Zadania” (link „Wszystkie” → `/tasks`).
 
 ---
 
@@ -119,10 +129,10 @@ Konfiguracja (raz), Logowanie, Dziś, Podsumowanie dnia, Kalendarz, Nawyki, Cele
 - [x] Ekran Nawyki: tydzień z kropkami, heatmapa 12 tygodni
 
 ### Etap 3 — Zadania
-- [ ] CRUD zadań, podzadania, tagi, priorytet
-- [ ] Powtarzanie zadań
-- [ ] Przenoszenie niezrobionych na jutro
-- [ ] Sekcja Zadania na ekranie Dziś + szybkie dodawanie
+- [x] CRUD zadań, podzadania, tagi, priorytet
+- [x] Powtarzanie zadań
+- [x] Przenoszenie niezrobionych na jutro
+- [x] Sekcja Zadania na ekranie Dziś + szybkie dodawanie
 
 ### Etap 4 — Cele, plan dnia, dziennik
 - [ ] Cele miesiąc → tydzień → dzień, postęp automatyczny (z zadań i nawyków)

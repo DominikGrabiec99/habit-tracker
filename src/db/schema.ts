@@ -1,5 +1,5 @@
 import { sql, type InferSelectModel } from 'drizzle-orm'
-import { check, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 
 // Znaczniki czasu: TEXT w formacie ISO 8601 (UTC).
 
@@ -102,3 +102,70 @@ export const habitLogs = sqliteTable(
 
 export type HabitRow = InferSelectModel<typeof habits>
 export type HabitLogRow = InferSelectModel<typeof habitLogs>
+
+export const tasks = sqliteTable(
+  'tasks',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    title: text('title').notNull(),
+    notes: text('notes'),
+    /** Dzień YYYY-MM-DD (Europe/Warsaw); NULL = bez daty. */
+    date: text('date'),
+    /** 'HH:MM' w Europe/Warsaw. */
+    startTime: text('start_time'),
+    durationMin: integer('duration_min'),
+    priority: text('priority', { enum: ['normal', 'high'] }).notNull().default('normal'),
+    status: text('status', { enum: ['todo', 'done'] }).notNull().default('todo'),
+    /** Podzadanie wskazuje zadanie główne (jeden poziom). */
+    parentId: integer('parent_id').references((): AnySQLiteColumn => tasks.id, { onDelete: 'cascade' }),
+    recurrenceType: text('recurrence_type', { enum: ['daily', 'weekly', 'weekdays', 'monthly'] }),
+    /** Maska dni (bit0 = pn) dla weekly/weekdays. */
+    recurrenceDays: integer('recurrence_days'),
+    recurrenceMonthDay: integer('recurrence_month_day'),
+    /** Następne wystąpienie powtarzanego zadania (utworzone przy odhaczeniu). */
+    nextTaskId: integer('next_task_id').references((): AnySQLiteColumn => tasks.id, { onDelete: 'set null' }),
+    completedAt: text('completed_at'),
+    sort: integer('sort').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('tasks_status_date_idx').on(t.status, t.date),
+    index('tasks_status_completed_idx').on(t.status, t.completedAt),
+    index('tasks_parent_idx').on(t.parentId),
+    check('tasks_priority_check', sql`${t.priority} IN ('normal','high')`),
+    check('tasks_status_check', sql`${t.status} IN ('todo','done')`),
+    check(
+      'tasks_recurrence_type_check',
+      sql`${t.recurrenceType} IN ('daily','weekly','weekdays','monthly')`,
+    ),
+  ],
+)
+
+export const tags = sqliteTable(
+  'tags',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    color: text('color').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  // Unikalność bez względu na wielkość liter (ASCII) — jak COLLATE NOCASE.
+  (t) => [uniqueIndex('tags_name_nocase_idx').on(sql`lower(${t.name})`)],
+)
+
+export const taskTags = sqliteTable(
+  'task_tags',
+  {
+    taskId: integer('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.tagId] }), index('task_tags_tag_idx').on(t.tagId)],
+)
+
+export type TaskRow = InferSelectModel<typeof tasks>
+export type TagRow = InferSelectModel<typeof tags>

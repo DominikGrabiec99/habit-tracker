@@ -16,6 +16,7 @@ export function useCurrentDay(): string {
       setDay(now)
       void qc.invalidateQueries({ queryKey: queryKeys.today })
       void qc.invalidateQueries({ queryKey: queryKeys.habits })
+      void qc.invalidateQueries({ queryKey: queryKeys.tasks })
     }
     const id = window.setInterval(check, 60_000)
     document.addEventListener('visibilitychange', check)

@@ -54,6 +54,17 @@ export async function parseJson<S extends ZodType>(c: Context, schema: S): Promi
   return result.data
 }
 
+/** Waliduje parametry zapytania (query string) schematem Zod; błąd → 400 VALIDATION_ERROR. */
+export function parseQuery<S extends ZodType>(c: Context, schema: S): z.infer<S> {
+  const result = schema.safeParse(c.req.query())
+  if (!result.success) {
+    const issue = result.error.issues[0]
+    const field = issue?.path.length ? issue.path.map(String).join('.') : undefined
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Nieprawidłowe parametry zapytania.', field)
+  }
+  return result.data
+}
+
 /** Wymaga Content-Type: application/json dla metod zmieniających stan (dodatkowa ochrona CSRF). */
 export const requireJson: MiddlewareHandler = async (c, next) => {
   const method = c.req.method
