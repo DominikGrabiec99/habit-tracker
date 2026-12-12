@@ -175,7 +175,7 @@ Konfiguracja (raz), Logowanie, Dziś (z kartą „Top 3 na dziś” i celami dni
 
 #### Sugestie z review do wykonania w etapie 8
 
-Każdą sugestię wykonaj albo świadomie odrzuć z jednym zdaniem uzasadnienia w opisie PR.
+Lista omówiona i zatwierdzona przez właściciela. Każdą pozycję z checkboxem wykonaj; jeśli w trakcie okaże się niewykonalna, opisz powód w PR.
 
 **Etap 1 — fundament i logowanie (PR #3)**
 - [ ] Throttle: brak zapisu do tabeli `throttle` w trakcie trwającej blokady (warunek w `DO UPDATE`, pusty `RETURNING` = 429).
@@ -183,7 +183,7 @@ Każdą sugestię wykonaj albo świadomie odrzuć z jednym zdaniem uzasadnienia 
 - [ ] Test limitu body (`bodyLimit`) dla żądania bez `Content-Length` (chunked) — oczekiwane 413.
 - [ ] Karta „Krok 2: Face ID” w Konfiguracji: złagodzić tekst albo ukryć, gdy `!isPasskeySupported()`.
 - [ ] `rpID` i origin WebAuthn przypięte do zmiennej w `wrangler.toml` (`vars`), z fallbackiem na URL tylko lokalnie.
-- [ ] Rozważyć prefiks `__Host-` dla ciasteczka sesji na produkcji.
+- [ ] Prefiks `__Host-` dla ciasteczka sesji na produkcji — **do decyzji właściciela przed etapem 8** (jednorazowo wyloguje wszystkie urządzenia).
 - [ ] `.npmrc` z `legacy-peer-deps=true`: sprawdzić, czy nowsze npm/wersje pakietów pozwalają go usunąć.
 - [ ] Wspólny `Close` i `Overlay` dla Dialog i Sheet (wyciągnąć zdublowany kod).
 - [ ] Przycisk zamknięcia toasta (sonner) min. 44 px albo bez `closeButton`.
@@ -197,22 +197,27 @@ Każdą sugestię wykonaj albo świadomie odrzuć z jednym zdaniem uzasadnienia 
 - [ ] `reorderHabits`: poprawić komentarz o „jednym batchu” albo przenieść SELECT i UPDATE do `db.batch()`.
 - [ ] Wspólny helper `scheduleToMask` w `src/shared/habits.ts` (zamiast trzech kopii; `ALL_DAYS_MASK` zamiast 127).
 - [ ] Optimistic update po zmianie „pominięte” → „zrobione”: nie pokazywać mylącej „Serii: 1” do czasu odświeżenia danych.
-- [ ] `streaks.ts`: CTE `sk` przez jeden `LEFT JOIN` zamiast trzech `IN (SELECT …)`.
-- [ ] `capped` („120+”): fałszywie dodatnie, gdy seria zaczyna się dokładnie na początku okna — ocenić i ewentualnie poprawić.
 
 **Etap 3 — zadania (PR #5)**
 - [ ] Stan „Ponawianie…” po kliknięciu „Spróbuj ponownie” offline w arkuszu zadania.
-- [ ] Odczyt po atomowym zapisie powtarzania (`taskByIdQuery` + `successorOfQuery`) dołączyć do tego samego batcha.
 - [ ] Arkusz zadania offline: tytuł z cache pod nagłówkiem — usunąć albo oznaczyć jako nieaktualny.
 - [ ] `useDeleteTask` używa `removeQueries`, a update/move `invalidateQueries` — dopisać komentarz z powodem.
-- [ ] `NEXT_SORT` czyta wszystkie otwarte zadania przy każdym dodaniu — ocenić koszt (limit 500) albo zastąpić tańszym rozwiązaniem.
 
 **Etap 4 — cele, plan dnia, dziennik (PR #6)**
 - [ ] `PUT /api/plan/:date`: komunikat „nie istnieje lub jest podzadaniem” zamiast „nie istnieje”.
 - [ ] `PUT /api/plan/:date`: sprawdzenie istnienia i zapis atomowo (bez 500 z FK, gdy zadanie zniknie w międzyczasie).
-- [ ] `PUT /goals/:id`: jawne sprawdzenie cyklu `parentId` (dziś wykluczone przez okresy, ale bez testu).
 - [ ] Lista celów: `EXPLAIN QUERY PLAN` i pomiar CPU przy ok. 50 celach z celami podrzędnymi (`fractionSql` rozwijane wielokrotnie).
 - [ ] E2E: stan offline i „Spróbuj ponownie” na ekranie Cele.
+- [ ] Test potwierdzający, że cel nie może mieć cyklu w `parentId` (zamiast jawnego sprawdzenia w kodzie).
+
+**Odrzucone po omówieniu z właścicielem (12.12.2026)**
+- `streaks.ts`: CTE `sk` przez jeden `LEFT JOIN` zamiast trzech `IN (SELECT …)`. — **odrzucone:** znikomy zysk przy 50 nawykach, ryzyko błędu w działającym SQL serii.
+- `capped` („120+”): fałszywie dodatnie, gdy seria zaczyna się dokładnie na początku okna — ocenić i ewentualnie poprawić. — **odrzucone:** dotyczy tylko serii równej dokładnie 120 dni i tylko listy.
+- Odczyt po atomowym zapisie powtarzania (`taskByIdQuery` + `successorOfQuery`) dołączyć do tego samego batcha. — **odrzucone:** oszczędza jedno zapytanie kosztem przepisania działającego kodu na surowy SQL.
+- `NEXT_SORT` czyta wszystkie otwarte zadania przy każdym dodaniu — ocenić koszt (limit 500) albo zastąpić tańszym rozwiązaniem. — **odrzucone:** przy limicie 500 otwartych zadań koszt pomijalny.
+- `PUT /goals/:id`: jawne sprawdzenie cyklu `parentId` (dziś wykluczone przez okresy, ale bez testu). — **odrzucone:** cykl wykluczają reguły okresów; zamiast tego wystarczy test potwierdzający.
+
+Nowe sugestie z review etapów 5–7 dopisujemy tutaj dopiero po omówieniu z właścicielem.
 
 ---
 
