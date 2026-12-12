@@ -11,4 +11,12 @@ export const queryKeys = {
   tasksDoneAll: ['tasks', 'done'] as const,
   taskDetail: (id: number) => ['tasks', 'detail', id] as const,
   tags: ['tags'] as const,
+  goals: ['goals'] as const,
+  goalsList: (period: string, start: string) => ['goals', 'list', period, start] as const,
+  goalsListAll: ['goals', 'list'] as const,
+  goalDetail: (id: number) => ['goals', 'detail', id] as const,
+  goalOptions: ['goals', 'options'] as const,
+  journal: ['journal'] as const,
+  journalList: ['journal', 'list'] as const,
+  journalEntry: (date: string) => ['journal', 'entry', date] as const,
 }

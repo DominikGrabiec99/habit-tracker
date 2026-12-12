@@ -1,5 +1,8 @@
 import { z } from 'zod'
 import { scheduleSchema } from './habits'
+import { goalDtoSchema } from './goals'
+import { journalEntrySchema } from './journal'
+import { planItemDtoSchema } from './plan'
 import { tagDtoSchema, taskDtoSchema } from './tasks'
 
 export const todayHabitSchema = z.object({
@@ -26,5 +29,8 @@ export const todayResponseSchema = z.object({
   tasks: z
     .object({ items: z.array(taskDtoSchema), overdue: z.array(taskDtoSchema), tags: z.array(tagDtoSchema) })
     .default({ items: [], overdue: [], tags: [] }),
+  plan: z.object({ items: z.array(planItemDtoSchema) }).default({ items: [] }),
+  goals: z.object({ items: z.array(goalDtoSchema) }).default({ items: [] }),
+  journal: journalEntrySchema.nullable().default(null),
 })
 export type TodayResponse = z.output<typeof todayResponseSchema>

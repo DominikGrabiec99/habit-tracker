@@ -1,0 +1,96 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { call, createGoal, createTask, resetDb, setupAccount } from '../setup/helpers'
+
+let cookie: string
+
+beforeEach(async () => {
+  await resetDb()
+  cookie = await setupAccount()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-11T10:00:00Z'))
+})
+afterEach(() => vi.useRealTimers())
+
+interface Plan {
+  date: string
+  items: { position: number; kind: 'task' | 'goal'; id: number; title: string; done: boolean }[]
+}
+
+const put = (date: string, body: unknown) => call(`/api/plan/${date}`, { cookie, method: 'PUT', body })
+
+describe('/api/plan/:date', () => {
+  it('requires a session (401)', async () => {
+    expect((await call('/api/plan/2026-12-11')).status).toBe(401)
+    expect((await call('/api/plan/2026-12-11', { method: 'PUT', body: { items: [] } })).status).toBe(401)
+  })
+
+  it('GET returns an empty plan', async () => {
+    const res = await call('/api/plan/2026-12-11', { cookie })
+    expect(await res.json()).toEqual({ date: '2026-12-11', items: [] })
+  })
+
+  it('PUT stores tasks and day goals in order and replaces the previous plan', async () => {
+    const a = await createTask(cookie, { title: 'A', date: '2026-12-11' })
+    const b = await createTask(cookie, { title: 'B', date: '2026-12-11' })
+    const goal = await createGoal(cookie, { title: 'Cel dnia', period: 'day', periodStart: '2026-12-11' })
+    const res = await put('2026-12-11', { items: [{ goalId: goal.id }, { taskId: b.id }, { taskId: a.id }] })
+    expect(res.status).toBe(200)
+    const plan = (await res.json()) as Plan
+    expect(plan.items.map((i) => [i.position, i.kind, i.title])).toEqual([
+      [1, 'goal', 'Cel dnia'],
+      [2, 'task', 'B'],
+      [3, 'task', 'A'],
+    ])
+    const replaced = (await (await put('2026-12-11', { items: [{ taskId: a.id }] })).json()) as Plan
+    expect(replaced.items).toHaveLength(1)
+    expect(((await (await call('/api/plan/2026-12-11', { cookie })).json()) as Plan).items.map((i) => i.id)).toEqual([a.id])
+    expect(((await (await put('2026-12-11', { items: [] })).json()) as Plan).items).toEqual([])
+  })
+
+  it('reports done state of tasks and goals', async () => {
+    const task = await createTask(cookie, { title: 'A', date: '2026-12-11' })
+    const goal = await createGoal(cookie, { period: 'day', periodStart: '2026-12-11' })
+    await put('2026-12-11', { items: [{ taskId: task.id }, { goalId: goal.id }] })
+    await call(`/api/tasks/${task.id}/status`, { cookie, method: 'PATCH', body: { status: 'done' } })
+    await call(`/api/goals/${goal.id}/status`, { cookie, method: 'PATCH', body: { status: 'done' } })
+    const plan = (await (await call('/api/plan/2026-12-11', { cookie })).json()) as Plan
+    expect(plan.items.map((i) => i.done)).toEqual([true, true])
+  })
+
+  it('validates: max 3, duplicates, unknown ids, subtasks, goals of another day or period, bad dates', async () => {
+    const tasks = [] as { id: number }[]
+    for (const t of ['A', 'B', 'C', 'D']) tasks.push(await createTask(cookie, { title: t }))
+    const [a, b, c, d] = tasks as [{ id: number }, { id: number }, { id: number }, { id: number }]
+    expect((await put('2026-12-11', { items: [a, b, c, d].map((t) => ({ taskId: t.id })) })).status).toBe(400)
+    expect((await put('2026-12-11', { items: [{ taskId: a.id }, { taskId: a.id }] })).status).toBe(400)
+    expect((await put('2026-12-11', { items: [{ taskId: 999 }] })).status).toBe(400)
+    expect((await put('2026-12-11', { items: [{ taskId: a.id, goalId: 1 }] })).status).toBe(400)
+    expect((await put('2026-12-11', { items: 'x' })).status).toBe(400)
+    const sub = (await (await call(`/api/tasks/${a.id}/subtasks`, { cookie, body: { title: 's' } })).json()) as { subtask: { id: number } }
+    expect((await put('2026-12-11', { items: [{ taskId: sub.subtask.id }] })).status).toBe(400)
+    const otherDay = await createGoal(cookie, { period: 'day', periodStart: '2026-12-12' })
+    const week = await createGoal(cookie, { period: 'week', periodStart: '2026-12-07' })
+    expect((await put('2026-12-11', { items: [{ goalId: otherDay.id }] })).status).toBe(400)
+    expect((await put('2026-12-11', { items: [{ goalId: week.id }] })).status).toBe(400)
+    expect((await put('2026-02-30', { items: [] })).status).toBe(400)
+    expect((await call('/api/plan/nie-data', { cookie })).status).toBe(400)
+  })
+
+  it('accepts only today or tomorrow (Warsaw day)', async () => {
+    expect((await put('2026-12-12', { items: [] })).status).toBe(200)
+    expect((await put('2026-12-10', { items: [] })).status).toBe(400)
+    expect((await put('2026-12-13', { items: [] })).status).toBe(400)
+    vi.setSystemTime(new Date('2026-12-11T23:30:00Z')) // w Warszawie już 12 grudnia
+    expect((await put('2026-12-13', { items: [] })).status).toBe(200)
+    expect((await put('2026-12-11', { items: [] })).status).toBe(400)
+  })
+
+  it('removing a task or goal drops it from the plan', async () => {
+    const task = await createTask(cookie, { title: 'A', date: '2026-12-11' })
+    const goal = await createGoal(cookie, { period: 'day', periodStart: '2026-12-11' })
+    await put('2026-12-11', { items: [{ taskId: task.id }, { goalId: goal.id }] })
+    await call(`/api/tasks/${task.id}`, { cookie, method: 'DELETE' })
+    await call(`/api/goals/${goal.id}`, { cookie, method: 'DELETE' })
+    expect(((await (await call('/api/plan/2026-12-11', { cookie })).json()) as Plan).items).toEqual([])
+  })
+})

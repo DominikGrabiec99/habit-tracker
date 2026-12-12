@@ -31,8 +31,13 @@ export function mapTask(items: TaskDto[], id: number, fn: (task: TaskDto) => Tas
   return items.map((t) => (t.id === id ? fn(t) : t))
 }
 
-export function patchToday(data: TodayResponse, id: number, fn: (task: TaskDto) => TaskDto): TodayResponse {
-  return { ...data, tasks: { ...data.tasks, items: mapTask(data.tasks.items, id, fn), overdue: mapTask(data.tasks.overdue, id, fn) } }
+/** `status` (gdy podany) ustawia też pole `done` wiersza zadania w Top 3. */
+export function patchToday(data: TodayResponse, id: number, fn: (task: TaskDto) => TaskDto, status?: TaskStatus): TodayResponse {
+  const plan =
+    status === undefined
+      ? data.plan
+      : { items: data.plan.items.map((i) => (i.kind === 'task' && i.id === id ? { ...i, done: status === 'done' } : i)) }
+  return { ...data, plan, tasks: { ...data.tasks, items: mapTask(data.tasks.items, id, fn), overdue: mapTask(data.tasks.overdue, id, fn) } }
 }
 
 export function patchOpenList(data: TasksListResponse, id: number, fn: (task: TaskDto) => TaskDto): TasksListResponse {
@@ -69,14 +74,16 @@ function invalidateTaskData(qc: QueryClient) {
     qc.invalidateQueries({ queryKey: queryKeys.tasks }),
     qc.invalidateQueries({ queryKey: queryKeys.tags }),
     qc.invalidateQueries({ queryKey: queryKeys.today }),
+    // Postęp celów ze źródłem „zadania”.
+    qc.invalidateQueries({ queryKey: queryKeys.goals }),
   ])
 }
 
 type DonePages = InfiniteData<TasksDoneResponse, string | null>
 
 /** Łata zadanie we wszystkich zbuforowanych widokach (Dziś, lista, zrobione, szczegół). */
-function patchEverywhere(qc: QueryClient, id: number, fn: (task: TaskDto) => TaskDto) {
-  qc.setQueryData<TodayResponse>(queryKeys.today, (d) => (d ? patchToday(d, id, fn) : d))
+function patchEverywhere(qc: QueryClient, id: number, fn: (task: TaskDto) => TaskDto, status?: TaskStatus) {
+  qc.setQueryData<TodayResponse>(queryKeys.today, (d) => (d ? patchToday(d, id, fn, status) : d))
   qc.setQueryData<TasksListResponse>(queryKeys.tasksOpen, (d) => (d ? patchOpenList(d, id, fn) : d))
   qc.setQueriesData<DonePages>({ queryKey: queryKeys.tasksDoneAll }, (d) => (d ? patchDonePages(d, id, fn) : d))
   qc.setQueryData<TaskDetailResponse>(queryKeys.taskDetail(id), (d) => (d ? patchDetail(d, fn) : d))
@@ -86,6 +93,8 @@ function readStatus(qc: QueryClient, id: number): TaskStatus | undefined {
   const today = qc.getQueryData<TodayResponse>(queryKeys.today)
   const fromToday = [...(today?.tasks.items ?? []), ...(today?.tasks.overdue ?? [])].find((t) => t.id === id)
   if (fromToday) return fromToday.status
+  const fromPlan = today?.plan.items.find((i) => i.kind === 'task' && i.id === id)
+  if (fromPlan) return fromPlan.done ? 'done' : 'todo'
   const open = qc.getQueryData<TasksListResponse>(queryKeys.tasksOpen)?.items.find((t) => t.id === id)
   if (open) return open.status
   for (const [, data] of qc.getQueriesData<DonePages>({ queryKey: queryKeys.tasksDoneAll })) {
@@ -197,13 +206,13 @@ export function useTaskStatusMutation(id: number, options: { undoToast?: boolean
       await qc.cancelQueries({ queryKey: queryKeys.tasks })
       await qc.cancelQueries({ queryKey: queryKeys.today })
       const previous = readStatus(qc, id)
-      patchEverywhere(qc, id, (t) => withStatus(t, status, new Date().toISOString()))
+      patchEverywhere(qc, id, (t) => withStatus(t, status, new Date().toISOString()), status)
       return { previous }
     },
     onError: (error, { status }, context) => {
       if (context?.previous && readStatus(qc, id) === status) {
         const previous = context.previous
-        patchEverywhere(qc, id, (t) => withStatus(t, previous, new Date().toISOString()))
+        patchEverywhere(qc, id, (t) => withStatus(t, previous, new Date().toISOString()), previous)
       }
       toast.error(saveErrorMessage(error))
     },

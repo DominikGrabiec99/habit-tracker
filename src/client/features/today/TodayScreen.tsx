@@ -15,6 +15,10 @@ import { useOnline } from '@/client/lib/useOnline'
 import { formatDayLongPl, capitalizeFirst } from '@/client/lib/date'
 import type { TodayHabit } from '@/shared/schemas/today'
 import { computeDayProgress } from './dayProgress'
+import { DayGoalsSection } from './DayGoalsSection'
+import { DaySummarySheet } from './DaySummarySheet'
+import { PlanSheet } from './PlanSheet'
+import { TopThreeSection } from './TopThreeSection'
 import { DayProgress } from './DayProgress'
 import { HabitLogSheet } from './HabitLogSheet'
 import { todayQueryOptions } from './queries'
@@ -31,6 +35,8 @@ export function TodayScreen() {
   const [moreHabitId, setMoreHabitId] = useState<number | null>(null)
   const [addTaskOpen, setAddTaskOpen] = useState(false)
   const [openTaskId, setOpenTaskId] = useState<number | null>(null)
+  const [planOpen, setPlanOpen] = useState(false)
+  const [summaryOpen, setSummaryOpen] = useState(false)
 
   const data = query.data
   const date = data?.date ?? currentDay
@@ -58,11 +64,13 @@ export function TodayScreen() {
       <>
         {offline ? <OfflineNotice /> : null}
         <DayProgress progress={computeDayProgress(data)} />
+        <TopThreeSection items={data.plan.items} onPlan={() => setPlanOpen(true)} />
         {items.length > 0 ? (
           <TodayHabitsSection items={items} date={date} onMore={(h) => setMoreHabitId(h.id)} />
         ) : (
           <NoHabitsToday onAdd={() => setFormOpen(true)} />
         )}
+        <DayGoalsSection goals={data.goals.items} />
         <TodayTasksSection
           items={data.tasks.items}
           overdue={data.tasks.overdue}
@@ -76,11 +84,23 @@ export function TodayScreen() {
 
   return (
     <>
-      <ScreenHeader eyebrow={capitalizeFirst(formatDayLongPl(date))} title="Dziś" />
+      <ScreenHeader
+        eyebrow={capitalizeFirst(formatDayLongPl(date))}
+        title="Dziś"
+        action={
+          data ? (
+            <Button variant="outline" className="mt-1" onClick={() => setSummaryOpen(true)}>
+              Podsumuj dzień
+            </Button>
+          ) : undefined
+        }
+      />
       {body}
       <HabitLogSheet habit={moreHabit} date={date} onClose={() => setMoreHabitId(null)} />
       <HabitFormSheet open={formOpen} onOpenChange={setFormOpen} />
       <AddTaskFlow open={addTaskOpen} onOpenChange={setAddTaskOpen} />
+      {data ? <PlanSheet open={planOpen} onOpenChange={setPlanOpen} today={data} /> : null}
+      {data ? <DaySummarySheet open={summaryOpen} onOpenChange={setSummaryOpen} today={data} /> : null}
       <TaskSheet open={openTaskId !== null} onOpenChange={(o) => !o && setOpenTaskId(null)} taskId={openTaskId ?? undefined} />
     </>
   )

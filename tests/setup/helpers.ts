@@ -39,8 +39,11 @@ export async function resetDb(): Promise<void> {
     env.DB.prepare('DELETE FROM passkeys'),
     env.DB.prepare('DELETE FROM auth_challenges'),
     env.DB.prepare('DELETE FROM throttle'),
+    env.DB.prepare('DELETE FROM daily_plan_items'),
+    env.DB.prepare('DELETE FROM journal'),
     env.DB.prepare('DELETE FROM task_tags'),
     env.DB.prepare('DELETE FROM tasks'),
+    env.DB.prepare('DELETE FROM goals'),
     env.DB.prepare('DELETE FROM tags'),
     env.DB.prepare('DELETE FROM habit_logs'),
     env.DB.prepare('DELETE FROM habits'),
@@ -165,4 +168,35 @@ export async function seedTask(task: SeedTask = {}): Promise<number> {
     .first<{ id: number }>()
   if (!row) throw new Error('seedTask failed')
   return row.id
+}
+
+export interface CreatedGoal {
+  id: number
+  title: string
+  period: 'month' | 'week' | 'day'
+  periodStart: string
+  periodEnd: string
+  parentId: number | null
+  parentTitle: string | null
+  source: 'manual' | 'habit' | 'tasks'
+  status: 'todo' | 'done'
+  value: number
+  progress: number
+  done: boolean
+  measurable: boolean
+  childCount: number
+  taskCount: { total: number; done: number }
+  [key: string]: unknown
+}
+
+/** Tworzy cel przez API (domyślnie cel tygodnia od 2026-12-07, ręczny, bez celu liczbowego). */
+export async function createGoal(cookie: string, body: Record<string, unknown> = {}): Promise<CreatedGoal> {
+  const res = await call('/api/goals', { cookie, body: { title: 'Cel', period: 'week', periodStart: '2026-12-07', ...body } })
+  if (res.status !== 201) throw new Error(`createGoal failed: ${res.status} ${await res.text()}`)
+  return ((await res.json()) as { goal: CreatedGoal }).goal
+}
+
+export async function getGoal(cookie: string, id: number): Promise<CreatedGoal> {
+  const res = await call(`/api/goals/${id}`, { cookie })
+  return ((await res.json()) as { goal: CreatedGoal }).goal
 }

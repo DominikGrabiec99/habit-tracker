@@ -16,6 +16,7 @@ function task(id: number, date: string | null): TaskDto {
     tagIds: [],
     subtaskCount: { total: 0, done: 0 },
     hasNotes: false,
+    goalId: null,
     sort: id,
   }
 }

@@ -125,12 +125,15 @@ export const tasks = sqliteTable(
     /** Następne wystąpienie powtarzanego zadania (utworzone przy odhaczeniu). */
     nextTaskId: integer('next_task_id').references((): AnySQLiteColumn => tasks.id, { onDelete: 'set null' }),
     completedAt: text('completed_at'),
+    /** Cel, do którego zadanie się wlicza (postęp celu ze źródła „zadania”). */
+    goalId: integer('goal_id').references((): AnySQLiteColumn => goals.id, { onDelete: 'set null' }),
     sort: integer('sort').notNull(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
   (t) => [
     index('tasks_status_date_idx').on(t.status, t.date),
+    index('tasks_goal_idx').on(t.goalId),
     index('tasks_status_completed_idx').on(t.status, t.completedAt),
     index('tasks_parent_idx').on(t.parentId),
     check('tasks_priority_check', sql`${t.priority} IN ('normal','high')`),
@@ -169,3 +172,67 @@ export const taskTags = sqliteTable(
 
 export type TaskRow = InferSelectModel<typeof tasks>
 export type TagRow = InferSelectModel<typeof tags>
+
+export const goals = sqliteTable(
+  'goals',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    title: text('title').notNull(),
+    period: text('period', { enum: ['month', 'week', 'day'] }).notNull(),
+    /** Pierwszy dzień miesiąca / poniedziałek / dzień (YYYY-MM-DD, Europe/Warsaw). */
+    periodStart: text('period_start').notNull(),
+    /** Cel z okresu bezpośrednio wyżej (dzień → tydzień → miesiąc). */
+    parentId: integer('parent_id').references((): AnySQLiteColumn => goals.id, { onDelete: 'set null' }),
+    targetValue: real('target_value'),
+    unit: text('unit'),
+    /** Ręcznie wpisany postęp (źródło „manual”). */
+    currentValue: real('current_value').notNull().default(0),
+    source: text('source', { enum: ['manual', 'habit', 'tasks'] }).notNull().default('manual'),
+    habitId: integer('habit_id').references(() => habits.id, { onDelete: 'set null' }),
+    status: text('status', { enum: ['todo', 'done'] }).notNull().default('todo'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('goals_period_start_idx').on(t.period, t.periodStart),
+    index('goals_parent_idx').on(t.parentId),
+    index('goals_status_start_idx').on(t.status, t.periodStart),
+    check('goals_period_check', sql`${t.period} IN ('month','week','day')`),
+    check('goals_source_check', sql`${t.source} IN ('manual','habit','tasks')`),
+    check('goals_status_check', sql`${t.status} IN ('todo','done')`),
+  ],
+)
+
+/** Top 3 na dzień: dokładnie jedno z `task_id` / `goal_id`. */
+export const dailyPlanItems = sqliteTable(
+  'daily_plan_items',
+  {
+    date: text('date').notNull(),
+    position: integer('position').notNull(),
+    taskId: integer('task_id').references(() => tasks.id, { onDelete: 'cascade' }),
+    goalId: integer('goal_id').references(() => goals.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.date, t.position] }),
+    check('daily_plan_position_check', sql`${t.position} BETWEEN 1 AND 3`),
+    check('daily_plan_target_check', sql`(${t.taskId} IS NULL) <> (${t.goalId} IS NULL)`),
+  ],
+)
+
+export const journal = sqliteTable(
+  'journal',
+  {
+    date: text('date').primaryKey(),
+    note: text('note'),
+    mood: integer('mood'),
+    energy: integer('energy'),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    check('journal_mood_check', sql`${t.mood} IS NULL OR ${t.mood} BETWEEN 1 AND 5`),
+    check('journal_energy_check', sql`${t.energy} IS NULL OR ${t.energy} BETWEEN 1 AND 5`),
+  ],
+)
+
+export type GoalRow = InferSelectModel<typeof goals>
+export type JournalRow = InferSelectModel<typeof journal>

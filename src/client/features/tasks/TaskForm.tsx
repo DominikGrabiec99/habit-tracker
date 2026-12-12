@@ -4,6 +4,9 @@ import { Label } from '@/client/components/atoms/Label'
 import { Textarea } from '@/client/components/atoms/Textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/client/components/atoms/ToggleGroup'
 import { FormField } from '@/client/components/molecules/FormField'
+import { SelectField } from '@/client/components/molecules/SelectField'
+import { formatPeriodTitle } from '@/client/features/goals/format'
+import type { GoalOption } from '@/shared/schemas/goals'
 import type { TagDto, TaskInput } from '@/shared/schemas/tasks'
 import { TASK_NOTES_MAX } from '@/shared/tasks'
 import { RecurrenceField } from './RecurrenceField'
@@ -13,6 +16,8 @@ import { emptyTaskFormValues, validateTaskForm, type TaskFormErrors, type TaskFo
 export interface TaskFormProps {
   initialValues?: TaskFormValues
   tags: TagDto[]
+  /** Otwarte cele do podpięcia (pole „Cel”). */
+  goals: GoalOption[]
   pending: boolean
   serverErrors: TaskFormErrors
   submitLabel: string
@@ -23,7 +28,7 @@ export interface TaskFormProps {
   actionsSlot?: ReactNode
 }
 
-export function TaskForm({ initialValues, tags, pending, serverErrors, submitLabel, onSubmit, subtasksSlot, actionsSlot }: TaskFormProps) {
+export function TaskForm({ initialValues, tags, goals, pending, serverErrors, submitLabel, onSubmit, subtasksSlot, actionsSlot }: TaskFormProps) {
   const [values, setValues] = useState<TaskFormValues>(initialValues ?? emptyTaskFormValues())
   const [clientErrors, setClientErrors] = useState<TaskFormErrors>({})
   const errors: TaskFormErrors = { ...serverErrors, ...clientErrors }
@@ -118,6 +123,17 @@ export function TaskForm({ initialValues, tags, pending, serverErrors, submitLab
         }}
         error={errors['recurrence'] ?? errors['recurrence.days']}
       />
+
+      {goals.length > 0 || values.goalId !== '' ? (
+        <SelectField label="Cel" value={values.goalId} onChange={(e) => patch({ goalId: e.target.value })} error={errors['goalId']}>
+          <option value="">Bez celu</option>
+          {goals.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.title} ({formatPeriodTitle(g.period, g.periodStart)})
+            </option>
+          ))}
+        </SelectField>
+      ) : null}
 
       {subtasksSlot}
 
