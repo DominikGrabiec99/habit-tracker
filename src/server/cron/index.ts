@@ -26,6 +26,8 @@ export interface CronSummary {
  * Handler crona (co 15 minut, UTC). Wylicza okno czasu Warszawy i wysyła należne powiadomienia.
  * Idempotencja: wiersz w `push_log` rezerwowany PRZED wysyłką (at-most-once) — ponowne uruchomienie
  * w tym samym oknie niczego nie powtarza.
+ * DST: okno liczone jest w czasie Warszawy; w dniu zmiany na czas letni doba nie ma godziny 02:00–02:59,
+ * więc przypomnienia ustawione na ten przedział tego dnia nie zostaną wysłane.
  */
 export async function runScheduled(env: Env, now: Date = new Date()): Promise<CronSummary> {
   const summary: CronSummary = { notifications: 0 }
@@ -64,6 +66,8 @@ export async function runScheduled(env: Env, now: Date = new Date()): Promise<Cr
     await notify('weekly', 0, { title: 'Habit Tracker', body: 'Czas na przegląd tygodnia', url: '/review', tag: 'weekly' })
   }
   if (settings.habits.enabled) await habitReminders(db, win, notify)
+  // Jeden batch ze stanem subskrypcji (sukces/porażka/usunięcie) na cały przebieg.
+  await send.flush()
   return summary
 }
 

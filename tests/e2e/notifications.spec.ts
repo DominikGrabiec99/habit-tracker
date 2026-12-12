@@ -37,7 +37,7 @@ async function mockPush(page: Page, { permission = 'default', withPushManager = 
       }
       // Subskrypcja przeżywa odświeżenie strony (jak prawdziwa) — endpoint trzymamy w sessionStorage.
       const STORE = '__mockPushEndpoint'
-      const endpoint = sessionStorage.getItem(STORE) ?? `https://push.example.test/e2e-${Math.random().toString(36).slice(2)}`
+      const endpoint = sessionStorage.getItem(STORE) ?? `https://fcm.googleapis.com/e2e-${Math.random().toString(36).slice(2)}`
       const make = () => ({
         endpoint,
         toJSON: () => ({ endpoint, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } }),
@@ -86,7 +86,7 @@ test.describe('Ustawienia → Powiadomienia', () => {
     const subscribe = page.waitForRequest((r) => r.url().endsWith('/api/push/subscribe') && r.method() === 'POST')
     await box.getByRole('button', { name: 'Włącz powiadomienia' }).click()
     const body = (await subscribe).postDataJSON() as { endpoint: string; keys: { p256dh: string; auth: string }; deviceName: string }
-    expect(body.endpoint).toMatch(/^https:\/\/push\.example\.test\/e2e-/)
+    expect(body.endpoint).toMatch(/^https:\/\/fcm\.googleapis\.com\/e2e-/)
     expect(body.keys.auth).toBeTruthy()
     expect(body.deviceName).toBeTruthy()
     expect(await page.evaluate(() => (window as unknown as Record<string, number>)['__permissionRequests'])).toBe(1)

@@ -14,8 +14,10 @@ export function showUpdateToast(apply: () => void): void {
 
 /** Rejestruje Service Workera (tylko build produkcyjny; w `vite dev` SW jest wyłączony). */
 export async function registerServiceWorker(): Promise<void> {
-  // Szew testowy: e2e wywołuje zdarzenie, żeby sprawdzić wygląd toasta bez realnej nowej wersji.
-  window.addEventListener(UPDATE_EVENT, () => showUpdateToast(() => window.location.reload()))
+  // Szew testowy (tylko poza produkcją lub w buildzie e2e z VITE_E2E=1): e2e wywołuje zdarzenie, żeby sprawdzić wygląd toasta bez realnej nowej wersji.
+  if (!import.meta.env.PROD || import.meta.env.VITE_E2E === '1') {
+    window.addEventListener(UPDATE_EVENT, () => showUpdateToast(() => window.location.reload()))
+  }
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   const { registerSW } = await import('virtual:pwa-register')
   const update = registerSW({

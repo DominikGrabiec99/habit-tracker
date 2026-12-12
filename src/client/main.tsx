@@ -5,14 +5,13 @@ import { createRoot } from 'react-dom/client'
 import { AppRouter } from './AppRouter'
 import { clearPersistedCache, persistOptions } from './lib/persistence'
 import { registerServiceWorker } from './lib/pwa'
-import { queryKeys } from './lib/queryKeys'
 import { createQueryClient } from './lib/queryClient'
 import { routeTree } from './routeTree.gen'
 import './styles/index.css'
 
 const queryClient = createQueryClient(() => {
   // Sesja wygasła w trakcie pracy: guard `_app` odeśle na /login z powrotem na bieżącą stronę.
-  queryClient.removeQueries({ queryKey: queryKeys.me })
+  queryClient.clear()
   void clearPersistedCache()
   void router.invalidate()
 })

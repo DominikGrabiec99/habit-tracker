@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { getDb } from '@/db/client'
-import { deleteSubscriptionQuery, listSubscriptionsQuery, upsertSubscriptionQuery } from '@/db/queries/push'
+import { deleteSubscriptionQuery, listSubscriptionsQuery, MAX_SUBSCRIPTIONS, subscriptionStatsQuery, upsertSubscriptionQuery } from '@/db/queries/push'
 import { ERROR_CODES } from '@/shared/api-error'
 import { nowIso } from '@/shared/date'
 import type { PushStateResponse, PushTestResponse } from '@/shared/schemas/push'
@@ -23,8 +23,13 @@ pushRoutes.get('/', async (c) => {
 
 pushRoutes.post('/subscribe', async (c) => {
   const input = await parseJson(c, pushSubscribeSchema)
+  const db = getDb(c.env.DB)
+  const [stats] = await subscriptionStatsQuery(db, input.endpoint)
+  if (Number(stats?.existing ?? 0) === 0 && Number(stats?.n ?? 0) >= MAX_SUBSCRIPTIONS) {
+    throw new AppError(409, ERROR_CODES.LIMIT_REACHED, `Osiągnięto limit urządzeń (${MAX_SUBSCRIPTIONS}). Usuń nieużywane urządzenie.`)
+  }
   await upsertSubscriptionQuery(
-    getDb(c.env.DB),
+    db,
     { endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, deviceName: input.deviceName ?? null },
     nowIso(),
   )
@@ -51,5 +56,6 @@ pushRoutes.post('/test', async (c) => {
     url: '/today',
     tag: 'test',
   })
+  await send.flush()
   return c.json(result)
 })

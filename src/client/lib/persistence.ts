@@ -5,13 +5,18 @@ import { del, get, set } from 'idb-keyval'
 /** Cache zapytań trzymamy w IndexedDB do 7 dni (odczyt offline). */
 export const PERSIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const PERSIST_KEY = 'ht-query-cache'
+const THROTTLE_MS = 1000
+/** Gdy true, zapisy do IndexedDB są pomijane (trwa czyszczenie po wylogowaniu). */
+let writesBlocked = false
 
 export const persister = createAsyncStoragePersister({
   key: PERSIST_KEY,
-  throttleTime: 1000,
+  throttleTime: THROTTLE_MS,
   storage: {
     getItem: (key) => get<string>(key).then((v) => v ?? null),
-    setItem: (key, value) => set(key, value),
+    setItem: async (key, value) => {
+      if (!writesBlocked) await set(key, value)
+    },
     removeItem: (key) => del(key),
   },
 })
@@ -28,11 +33,18 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   },
 }
 
-/** Usuwa zapisany cache (wylogowanie / wygasła sesja). */
+/**
+ * Usuwa zapisany cache (wylogowanie / wygasła sesja). Zapisy są blokowane na czas jednego okna
+ * `throttleTime`, żeby oczekujący (opóźniony) zapis ze starymi danymi nie nadpisał czyszczenia.
+ */
 export async function clearPersistedCache(): Promise<void> {
+  writesBlocked = true
   try {
+    await new Promise((resolve) => setTimeout(resolve, THROTTLE_MS + 100))
     await persister.removeClient()
   } catch {
     // IndexedDB niedostępne — nie ma czego czyścić.
+  } finally {
+    writesBlocked = false
   }
 }

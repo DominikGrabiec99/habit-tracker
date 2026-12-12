@@ -68,7 +68,7 @@ describe('runScheduled', () => {
   let sub: TestSubscriber
   let cfg: Env
   let fetchMock: ReturnType<typeof vi.fn>
-  const ENDPOINT = 'https://push.example.test/send/one'
+  const ENDPOINT = 'https://fcm.googleapis.com/send/one'
 
   /** Treści wysłanych powiadomień (odszyfrowane kluczem odbiorcy). */
   async function sentPayloads(): Promise<{ title: string; body: string; url: string }[]> {
@@ -226,12 +226,12 @@ describe('runScheduled', () => {
     it('usuwa subskrypcję po 410 i kontynuuje wysyłkę na pozostałe urządzenia', async () => {
       const other = await makeSubscriber()
       await env.DB.prepare('UPDATE push_subscriptions SET created_at = ?').bind('2026-12-01T00:00:00.000Z').run()
-      await insertSubscription('https://push.example.test/send/two', other)
+      await insertSubscription('https://fcm.googleapis.com/send/two', other)
       await env.DB.prepare("UPDATE push_subscriptions SET created_at = '2026-12-02T00:00:00.000Z' WHERE endpoint LIKE '%two'").run()
       fetchMock.mockImplementation(async (url: unknown) => new Response(null, { status: String(url).endsWith('/one') ? 410 : 201 }))
       await run('2026-12-11T20:00:00')
       const left = (await env.DB.prepare('SELECT endpoint FROM push_subscriptions').all<{ endpoint: string }>()).results.map((r) => r.endpoint)
-      expect(left).toEqual(['https://push.example.test/send/two'])
+      expect(left).toEqual(['https://fcm.googleapis.com/send/two'])
       expect(fetchMock).toHaveBeenCalledTimes(2)
     })
   })

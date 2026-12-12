@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { safeNotificationUrl } from '../shared/safeNotificationUrl'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -31,7 +32,7 @@ function parsePayload(event: PushEvent): PushPayload {
     return {
       title: typeof data.title === 'string' ? data.title : fallback.title,
       body: typeof data.body === 'string' ? data.body : '',
-      url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : fallback.url,
+      url: safeNotificationUrl(data.url, self.location.origin),
       tag: typeof data.tag === 'string' ? data.tag : undefined,
     }
   } catch {
@@ -54,7 +55,10 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL((event.notification.data as { url?: string } | undefined)?.url ?? '/today', self.location.origin).href
+  const url = new URL(
+    safeNotificationUrl((event.notification.data as { url?: string } | undefined)?.url, self.location.origin),
+    self.location.origin,
+  ).href
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })

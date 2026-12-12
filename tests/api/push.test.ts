@@ -6,7 +6,7 @@ import { call, insertSubscription, makeSubscriber, makeVapid, resetDb, setupAcco
 let cookie: string
 let sub: TestSubscriber
 let vapidEnv: Awaited<ReturnType<typeof makeVapid>>['env']
-const ENDPOINT = 'https://push.example.test/send/one'
+const ENDPOINT = 'https://fcm.googleapis.com/send/one'
 
 beforeEach(async () => {
   await resetDb()
@@ -53,6 +53,9 @@ describe('POST/DELETE /api/push/subscribe', () => {
     for (const bad of [
       subscribeBody({ endpoint: 'http://insecure.example.test/x' }),
       subscribeBody({ endpoint: 'nie-url' }),
+      subscribeBody({ endpoint: 'https://evil.example.com/x' }),
+      subscribeBody({ endpoint: 'https://fcm.googleapis.com.evil.com/x' }),
+      subscribeBody({ endpoint: 'https://169.254.169.254/latest' }),
       subscribeBody({ keys: { p256dh: 'za krótki!', auth: sub.auth } }),
       subscribeBody({ keys: undefined }),
       subscribeBody({ deviceName: 'x'.repeat(61) }),
@@ -69,6 +72,17 @@ describe('POST/DELETE /api/push/subscribe', () => {
     expect((await call('/api/push/subscribe', { cookie, method: 'DELETE', body: {} })).status).toBe(400)
     expect((await call('/api/push/subscribe', { cookie, method: 'DELETE', body: { endpoint: ENDPOINT } })).status).toBe(204)
     expect(await count()).toBe(0)
+  })
+})
+
+describe('limit subskrypcji', () => {
+  it('returns 409 above 20 devices but allows refreshing an existing endpoint', async () => {
+    for (let i = 0; i < 20; i++) await insertSubscription(`https://fcm.googleapis.com/send/${i}`, sub)
+    const res = await call('/api/push/subscribe', { cookie, body: subscribeBody({ endpoint: 'https://fcm.googleapis.com/send/new' }) })
+    expect(res.status).toBe(409)
+    expect(await count()).toBe(20)
+    expect((await call('/api/push/subscribe', { cookie, body: subscribeBody({ endpoint: 'https://fcm.googleapis.com/send/3' }) })).status).toBe(201)
+    expect(await count()).toBe(20)
   })
 })
 
@@ -112,6 +126,40 @@ describe('POST /api/push/test', () => {
     expect(await res.json()).toEqual({ sent: 0, failed: 1, removed: 0 })
     const row = await env.DB.prepare('SELECT failure_count FROM push_subscriptions').first<{ failure_count: number }>()
     expect(row?.failure_count).toBe(1)
+  })
+})
+
+describe('failure_count', () => {
+  it('removes the subscription after 10 consecutive failures and resets the counter on success', async () => {
+    await insertSubscription(ENDPOINT, sub)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
+    for (let i = 0; i < 9; i++) await call('/api/push/test', { cookie, method: 'POST', env: vapidEnv })
+    expect(await count()).toBe(1)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 201 })))
+    await call('/api/push/test', { cookie, method: 'POST', env: vapidEnv })
+    const row = await env.DB.prepare('SELECT failure_count FROM push_subscriptions').first<{ failure_count: number }>()
+    expect(row?.failure_count).toBe(0)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
+    for (let i = 0; i < 10; i++) await call('/api/push/test', { cookie, method: 'POST', env: vapidEnv })
+    expect(await count()).toBe(0)
+  })
+
+  it('treats a 3xx answer as failed and does not follow redirects', async () => {
+    await insertSubscription(ENDPOINT, sub)
+    const fetchMock = vi.fn(async (..._a: unknown[]) => new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const res = await call('/api/push/test', { cookie, method: 'POST', env: vapidEnv })
+    expect(await res.json()).toEqual({ sent: 0, failed: 1, removed: 0 })
+    expect((fetchMock.mock.calls[0]?.[1] as { redirect?: string }).redirect).toBe('manual')
+  })
+
+  it('does not send to a legacy row with a disallowed host', async () => {
+    await insertSubscription('https://evil.example.com/x', sub)
+    const fetchMock = vi.fn(async (..._a: unknown[]) => new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const res = await call('/api/push/test', { cookie, method: 'POST', env: vapidEnv })
+    expect(await res.json()).toEqual({ sent: 0, failed: 1, removed: 0 })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 

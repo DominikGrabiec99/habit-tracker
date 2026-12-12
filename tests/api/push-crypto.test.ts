@@ -21,11 +21,11 @@ describe('web push: szyfrowanie i podpis', () => {
     if (!config) throw new Error('vapid')
     const payload = { title: 'Habit Tracker', body: 'Czytanie — czas na nawyk', url: '/today' }
 
-    const outcome = await deliver(row('https://push.example.test/send/abc', sub), payload, config)
+    const outcome = await deliver(row('https://fcm.googleapis.com/send/abc', sub), payload, config)
     expect(outcome).toBe('sent')
 
     const [url, init] = fetchMock.mock.calls[0] as [string, { method: string; headers: Record<string, string>; body: Uint8Array }]
-    expect(url).toBe('https://push.example.test/send/abc')
+    expect(url).toBe('https://fcm.googleapis.com/send/abc')
     expect(init.method.toUpperCase()).toBe('POST')
     expect(init.headers['content-encoding']).toBe('aes128gcm')
     expect(JSON.parse(await decryptPush(init.body, sub))).toEqual(payload)
@@ -35,7 +35,7 @@ describe('web push: szyfrowanie i podpis', () => {
     expect(match?.[2]).toBe(vapid.env.VAPID_PUBLIC_KEY)
     const [h, p, sig] = (match?.[1] ?? '').split('.')
     const claims = JSON.parse(atob((p ?? '').replace(/-/g, '+').replace(/_/g, '/'))) as { aud: string; sub: string; exp: number }
-    expect(claims.aud).toBe('https://push.example.test')
+    expect(claims.aud).toBe('https://fcm.googleapis.com')
     expect(claims.sub).toBe('mailto:test@habit.test')
     expect(claims.exp).toBeGreaterThan(Date.now() / 1000)
     const valid = await crypto.subtle.verify(
@@ -52,7 +52,7 @@ describe('web push: szyfrowanie i podpis', () => {
     const sub = await makeSubscriber()
     const config = vapidFromEnv(vapid.env)
     if (!config) throw new Error('vapid')
-    const r = row('https://push.example.test/x', sub)
+    const r = row('https://fcm.googleapis.com/x', sub)
     const payload = { title: 't', body: 'b', url: '/today' }
     for (const [status, expected] of [[404, 'removed'], [410, 'removed'], [500, 'failed'], [201, 'sent']] as const) {
       vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status })))

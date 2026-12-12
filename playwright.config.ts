@@ -97,7 +97,8 @@ export default defineConfig({
       url: `http://localhost:${PREVIEW_PORT}`,
       reuseExistingServer: false,
       timeout: 180_000,
-      env: { ...serverEnv, CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false' },
+      // VITE_E2E włącza szew testowy `ht:update-available` w buildzie (w prawdziwej produkcji go nie ma).
+      env: { ...serverEnv, CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false', VITE_E2E: '1' },
     },
   ],
 })

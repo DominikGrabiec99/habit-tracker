@@ -97,3 +97,37 @@ test('toast „Dostępna nowa wersja” z przyciskiem „Odśwież”', async ({
   await expect(page.getByRole('button', { name: 'Odśwież' })).toBeVisible()
   await shot(page, testInfo, 'update-toast')
 })
+
+test('wylogowanie czyści cache zapytań w IndexedDB (brak danych nawyków/zadań)', async ({ page }, testInfo) => {
+  const name = testName(testInfo, 'Wylogowany nawyk')
+  await loginWithPassword(page)
+  await seedHabit(page, { name })
+  await page.goto('/today')
+  await expect(page.getByRole('button', { name: new RegExp(`^${name}`) }).first()).toBeVisible()
+  await page.waitForTimeout(1500)
+
+  const nav = page.getByRole('navigation', { name: 'Nawigacja główna' })
+  await nav.getByRole('link', { name: 'Więcej' }).click()
+  await page.getByRole('navigation', { name: 'Więcej' }).getByRole('link', { name: 'Ustawienia' }).click()
+  await page.getByRole('button', { name: 'Wyloguj' }).click()
+  await page.getByRole('button', { name: 'Wyloguj' }).click()
+  await expect(page).toHaveURL(/\/login/)
+
+  // Czyszczenie czeka okno throttlingu (1 s) — potem w IndexedDB nie może być śladu danych.
+  await page.waitForTimeout(2500)
+  const cache = await page.evaluate(
+    () =>
+      new Promise<string | null>((resolve) => {
+        const open = indexedDB.open('keyval-store')
+        open.onerror = () => resolve(null)
+        open.onsuccess = () => {
+          const db = open.result
+          if (!db.objectStoreNames.contains('keyval')) return resolve(null)
+          const req = db.transaction('keyval').objectStore('keyval').get('ht-query-cache')
+          req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null)
+          req.onerror = () => resolve(null)
+        }
+      }),
+  )
+  expect(cache === null || !cache.includes(name)).toBe(true)
+})
