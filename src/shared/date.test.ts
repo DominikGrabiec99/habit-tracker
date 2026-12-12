@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, addDaysIso, capitalizeFirst, dayNumber, diffDays, formatDayLongPl, isValidDay, startOfWeek, todayInWarsaw, warsawDayStartUtc, daysInMonth, weekdayIndex, nowTimeInWarsaw } from './date'
+import { addDays, addDaysIso, capitalizeFirst, dayNumber, diffDays, formatDayLongPl, isValidDay, startOfWeek, todayInWarsaw, warsawDayStartUtc, daysInMonth, weekdayIndex, nowTimeInWarsaw, warsawDstWindow } from './date'
 
 describe('date', () => {
   it('todayInWarsaw uses Europe/Warsaw (winter, UTC+1)', () => {
@@ -92,5 +92,12 @@ describe('nowTimeInWarsaw', () => {
   it('returns HH:MM in Europe/Warsaw (winter and summer time)', () => {
     expect(nowTimeInWarsaw(new Date('2026-12-11T08:05:00Z'))).toBe('09:05')
     expect(nowTimeInWarsaw(new Date('2026-07-01T22:30:00Z'))).toBe('00:30')
+  })
+})
+
+describe('warsawDstWindow', () => {
+  it('returns last Sunday of March and October at 01:00 UTC', () => {
+    expect(warsawDstWindow(2026)).toEqual({ start: '2026-03-29T01:00:00.000Z', end: '2026-10-25T01:00:00.000Z' })
+    expect(warsawDstWindow(2027)).toEqual({ start: '2027-03-28T01:00:00.000Z', end: '2027-10-31T01:00:00.000Z' })
   })
 })

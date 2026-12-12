@@ -261,3 +261,14 @@ export const pushLog = sqliteTable(
 )
 
 export type PushSubscriptionRow = InferSelectModel<typeof pushSubscriptions>
+
+/** Przegląd tygodnia: jeden wiersz na tydzień (week_start = poniedziałek, YYYY-MM-DD). */
+export const weeklyReviews = sqliteTable('weekly_reviews', {
+  weekStart: text('week_start').primaryKey(),
+  wentWell: text('went_well'),
+  toImprove: text('to_improve'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+})
+
+export type WeeklyReviewRow = InferSelectModel<typeof weeklyReviews>

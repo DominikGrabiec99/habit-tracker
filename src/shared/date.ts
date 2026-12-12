@@ -117,3 +117,13 @@ const timeFormatter = new Intl.DateTimeFormat('en-GB', {
 export function nowTimeInWarsaw(now: Date = new Date()): string {
   return timeFormatter.format(now)
 }
+
+function lastSundayOf(year: number, month: '03' | '10'): string {
+  const lastDay = `${String(year).padStart(4, '0')}-${month}-31`
+  return addDays(lastDay, -((weekdayIndex(lastDay) + 1) % 7))
+}
+
+/** Czas letni w Europe/Warsaw: [start, end) jako ISO UTC (ostatnia niedziela marca / października, 01:00 UTC). */
+export function warsawDstWindow(year: number): { start: string; end: string } {
+  return { start: `${lastSundayOf(year, '03')}T01:00:00.000Z`, end: `${lastSundayOf(year, '10')}T01:00:00.000Z` }
+}

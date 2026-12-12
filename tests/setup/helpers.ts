@@ -43,6 +43,7 @@ export async function resetDb(): Promise<void> {
     env.DB.prepare('DELETE FROM throttle'),
     env.DB.prepare('DELETE FROM daily_plan_items'),
     env.DB.prepare('DELETE FROM journal'),
+    env.DB.prepare('DELETE FROM weekly_reviews'),
     env.DB.prepare('DELETE FROM task_tags'),
     env.DB.prepare('DELETE FROM tasks'),
     env.DB.prepare('DELETE FROM goals'),

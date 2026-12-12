@@ -23,6 +23,10 @@ export const queryKeys = {
   /** Stan przeglądarki (nie z serwera) — nie jest persystowany. */
   browserPush: ['browser', 'push'] as const,
   icsLink: ['settings', 'ics'] as const,
+  stats: (range: string, from: string) => ['stats', range, from] as const,
+  reviews: ['reviews'] as const,
+  reviewsList: ['reviews', 'list'] as const,
+  review: (weekStart: string) => ['reviews', 'week', weekStart] as const,
   journal: ['journal'] as const,
   journalList: ['journal', 'list'] as const,
   journalEntry: (date: string) => ['journal', 'entry', date] as const,

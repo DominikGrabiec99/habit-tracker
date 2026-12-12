@@ -187,8 +187,19 @@ Decyzje:
 Kroki dla właściciela przed wdrożeniem — README, sekcja „Powiadomienia”.
 
 ### Etap 7 — Statystyki i przegląd tygodnia
-- [ ] `/api/stats` (agregaty w SQL), wykresy
-- [ ] Ekran Przegląd tygodnia
+- [x] `/api/stats` (agregaty w SQL), wykresy
+- [x] Ekran Przegląd tygodnia
+
+Decyzje (etap 7):
+- **`GET /api/stats?range=week|month|year&date=`**: jeden `db.batch()` (10 zapytań, po indeksach `habit_logs(date)`, PK, `tasks(status, date|completed_at)`). Okres: tydzień pn–nd, miesiąc i rok kalendarzowy (Warszawa); okres bieżący obcięty do dziś, przyszły daje puste dane (nie błąd). SQL sumuje wpisy `done`/`freeze` per dzień (maska dni należnych w SQL), a mianowniki (dni należne − `freeze`, od `start_date`) to arytmetyka maski w JS jak w etapie 2 (`src/server/lib/stats.ts`, czysta funkcja `buildStats`). Dziś bez wpisu nie wlicza się do mianownika.
+- **Nawyki „X razy w tygodniu”** liczone w „slotach”: tydzień należy do okresu, w którym wypada jego poniedziałek; sloty = cel − `freeze`, zaliczone = min(done, sloty); tydzień w toku lub tydzień `start_date` liczy tylko zaliczone (nie karze za niedokończony tydzień). Nie mają dnia, więc nie wchodzą do wykresu dni tygodnia ani serii dziennej (tylko do % ogólnego i serii rocznej tygodniowej).
+- **Seria w czasie**: dziennie dla tygodnia i miesiąca, tygodniowo (klucz = poniedziałek) dla roku. **Delta** = pp względem pełnego poprzedniego okresu (porównanie okresu w toku z pełnym poprzednim).
+- **Zadania**: zrobione = zadania główne z `completed_at` w dobie warszawskiej okresu (granice przez `warsawDayStartUtc`); „na czas” = dzień wykonania (offset +1/+2 h wybierany w SQL oknami DST z `warsawDstWindow`) ≤ termin, „po terminie” = późniejszy; zadania bez terminu liczą się tylko w sumie. `open` = niezrobione z terminem w okresie (dla przeglądu tygodnia).
+- **Najdłuższe serie**: top 3 z `dailyStreaksQuery`/`weeklyStreaksQuery` w oknie 365 dni (ogranicza odczyty wierszy); serie tygodniowe porównywane jako tygodnie × 7 dni.
+- **Nastrój a realizacja**: dla dni z nastrojem 1–5 średnia dziennej realizacji (nawyki dzienne i wybranych dni).
+- **Wykresy**: własne SVG (`organisms/BarChart`, `LineChart`), bez biblioteki; `role="img"` + `aria-label` z danymi + `<table class="sr-only">`. Tytuł-wniosek generuje `weekdayConclusion` (≥ 3 dni z danymi; „weekend” gdy sb i nd są ≥ 5 pp poniżej średniej pn–pt). Słupki poniżej średniej: kolor `warning` #B54708 + kreskowanie zamiast #E0864A z makiety (kontrast ~2,6:1 < 3:1 na białym) — odstępstwo od makiety, do akceptacji.
+- **Przegląd tygodnia**: migracja `0006_reviews` (`weekly_reviews`). `GET /api/reviews` (ostatnie 4 tygodnie), `GET/PUT /api/reviews/:weekStart` — poniedziałek, nie przyszły tydzień; zapis tylko dla 4 ostatnich tygodni; pusty przegląd usuwa wiersz. Liczby tygodnia z `/api/stats?range=week`, cele z `/api/goals`; „Cele na przyszły tydzień” używa `POST /api/goals` (`useCreateGoal`).
+- Skill `dataviz` nie istniał w środowisku — zasady (kontrast ≥ 3:1, kolor nie jedynym nośnikiem, oś od zera, tytuł-wniosek, tabela danych) zastosowano z ogólnej wiedzy.
 
 ### Etap 8 — Projekty i dopracowanie
 - [ ] Projekty i kamienie milowe

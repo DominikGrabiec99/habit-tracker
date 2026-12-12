@@ -5,7 +5,7 @@ import { countDueDays, heatmapFrom, HEATMAP_DAYS, STREAK_WINDOW_DAYS } from '@/s
 import type { Db } from '../client'
 
 /** Numer dnia (dni od pn 2000-01-03) kolumny z datą — odpowiednik `dayNumber()`. */
-const DAY_NO = (col: string) => `CAST(julianday(${col}) - 2451546.5 AS INTEGER)`
+export const DAY_NO = (col: string) => `CAST(julianday(${col}) - 2451546.5 AS INTEGER)`
 
 /** Liczba ustawionych bitów (0–6) w wyrażeniu SQL `x`. */
 export function popcount7(x: string): string {
