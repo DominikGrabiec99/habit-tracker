@@ -6,14 +6,26 @@ import { AppRouter } from './AppRouter'
 import { clearPersistedCache, persistOptions } from './lib/persistence'
 import { registerServiceWorker } from './lib/pwa'
 import { createQueryClient } from './lib/queryClient'
+import { queryKeys } from './lib/queryKeys'
 import { routeTree } from './routeTree.gen'
 import './styles/index.css'
 
+let handlingUnauthorized = false
 const queryClient = createQueryClient(() => {
-  // Sesja wygasła w trakcie pracy: guard `_app` odeśle na /login z powrotem na bieżącą stronę.
-  queryClient.clear()
-  void clearPersistedCache()
-  void router.invalidate()
+  // Sesja wygasła w trakcie pracy: najpierw usuń `me` i przejdź do logowania z powrotem na bieżącą
+  // stronę, a dopiero potem wyczyść resztę cache (pamięć i IndexedDB). `clear()` przed nawigacją
+  // usuwał zapytania aktywnego ekranu, które od razu pobierały się ponownie, i guard nie przekierowywał.
+  if (handlingUnauthorized) return
+  handlingUnauthorized = true
+  queryClient.removeQueries({ queryKey: queryKeys.me })
+  const redirectTo = router.state.location.href
+  void router
+    .navigate({ to: '/login', search: { redirect: redirectTo }, replace: true })
+    .finally(() => {
+      queryClient.clear()
+      void clearPersistedCache()
+      handlingUnauthorized = false
+    })
 })
 
 const router = createRouter({
