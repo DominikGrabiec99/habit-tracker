@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { getDb } from '@/db/client'
 import { allTagsQuery } from '@/db/queries/tags'
 import {
-  copyChildrenQueries,
+  completeRecurringStatements,
   deleteOpenSuccessorQuery,
   deleteTaskQuery,
   doneCursor,
@@ -18,8 +18,8 @@ import {
   rowRecurrence,
   setStatusQuery,
   setTagsQueries,
-  spawnNextQuery,
   subtaskStatsQuery,
+  successorOfQuery,
   subtasksQuery,
   taskByIdQuery,
   taskDetailQuery,
@@ -174,21 +174,13 @@ taskRoutes.patch('/:id{[0-9]+}/status', async (c) => {
   // Powtarzanie: następne wystąpienie po późniejszej z dat (zadania i dzisiaj) — zawsze jeden otwarty następnik.
   const today = todayInWarsaw()
   const date = nextOccurrence(rule, row.date > today ? row.date : today)
-  const [, inserted] = await db.batch([setStatusQuery(db, id, 'done', now), spawnNextQuery(db, row, date, now)])
-  const spawnedId = inserted[0]?.id
-  if (spawnedId === undefined) throw new Error('spawn failed')
-  const children = copyChildrenQueries(db, id, spawnedId, now)
-  const results = await db.batch([
-    children[0],
-    children[1],
-    children[2],
-    taskByIdQuery(db, id),
-    taskByIdQuery(db, spawnedId),
-  ])
-  const task = results[3][0]
-  const spawned = results[4][0]
-  if (!task || !spawned) throw notFoundTask()
-  return c.json({ task: toTaskDto(task), spawned: toTaskDto(spawned) })
+  // Jedna transakcja (patrz `completeRecurringStatements`); odczyty po niej — nie wpływają na atomowość zapisu.
+  await c.env.DB.batch(completeRecurringStatements(c.env.DB, id, date, now))
+  const [rows, successors] = await db.batch([taskByIdQuery(db, id), successorOfQuery(db, id)])
+  const task = rows[0]
+  const spawned = successors[0]
+  if (!task) throw notFoundTask()
+  return c.json({ task: toTaskDto(task), spawned: spawned ? toTaskDto(spawned) : null })
 })
 
 taskRoutes.post('/:id{[0-9]+}/subtasks', async (c) => {
@@ -213,7 +205,8 @@ taskRoutes.post('/:id{[0-9]+}/move-to-tomorrow', async (c) => {
   const row = await findTask(db, id)
   if (!row) throw notFoundTask()
   if (row.parentId !== null || row.status !== 'todo') throw invalid('Tego zadania nie można przenieść na jutro.')
-  const [, rows] = await db.batch([moveTaskQuery(db, id, addDays(todayInWarsaw(), 1), nowIso()), taskByIdQuery(db, id)])
+  const [moved, rows] = await db.batch([moveTaskQuery(db, id, addDays(todayInWarsaw(), 1), nowIso()), taskByIdQuery(db, id)])
+  if (moved.length === 0) throw invalid('Tego zadania nie można przenieść na jutro.')
   const current = rows[0]
   if (!current) throw notFoundTask()
   return c.json({ task: toTaskDto(current) })

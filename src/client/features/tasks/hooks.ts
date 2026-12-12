@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { queryKeys } from '@/client/lib/queryKeys'
 import { saveErrorMessage } from '@/client/lib/messages'
@@ -13,6 +14,7 @@ import type {
   TasksListResponse,
 } from '@/shared/schemas/tasks'
 import { tagsApi, tasksApi } from './api'
+import { formatTasks } from './format'
 
 export type TaskStatus = TaskDto['status']
 export interface TaskDetailResponse {
@@ -110,7 +112,9 @@ export function useUpdateTask() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, input }: { id: number; input: TaskInputRaw }) => tasksApi.update(id, input),
-    onSuccess: async () => {
+    onSuccess: async (_data, { id }) => {
+      // Szczegół w cache jest już nieaktualny — następne otwarcie musi pobrać świeży.
+      qc.removeQueries({ queryKey: queryKeys.taskDetail(id) })
       await invalidateTaskData(qc)
       toast.success('Zapisano zmiany')
     },
@@ -133,7 +137,8 @@ export function useMoveTaskToTomorrow() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => tasksApi.moveToTomorrow(id),
-    onSuccess: async () => {
+    onSuccess: async (_data, id) => {
+      qc.removeQueries({ queryKey: queryKeys.taskDetail(id) })
       await invalidateTaskData(qc)
       toast.success('Przeniesiono na jutro')
     },
@@ -146,7 +151,7 @@ export function useMoveManyToTomorrow() {
     mutationFn: (scope: MoveScope) => tasksApi.moveManyToTomorrow(scope),
     onSuccess: async ({ moved }) => {
       await invalidateTaskData(qc)
-      toast.success(moved === 1 ? 'Przeniesiono 1 zadanie na jutro' : `Przeniesiono ${moved} zadań na jutro`)
+      toast.success(`Przeniesiono ${formatTasks(moved)} na jutro`)
     },
   })
 }
@@ -183,7 +188,8 @@ export function useCreateTag() {
  */
 export function useTaskStatusMutation(id: number, options: { undoToast?: boolean } = {}) {
   const qc = useQueryClient()
-  return useMutation({
+  const mutateRef = useRef<(vars: { status: TaskStatus }) => void>(() => undefined)
+  const mutation = useMutation({
     mutationKey: ['taskStatus'],
     scope: { id: `task-${id}` },
     mutationFn: ({ status }: { status: TaskStatus }) => tasksApi.setStatus(id, status),
@@ -206,12 +212,7 @@ export function useTaskStatusMutation(id: number, options: { undoToast?: boolean
         toast('Zrobione', {
           action: {
             label: 'Cofnij',
-            onClick: () => {
-              tasksApi
-                .setStatus(id, 'todo')
-                .then(() => invalidateTaskData(qc))
-                .catch((error: unknown) => toast.error(saveErrorMessage(error)))
-            },
+            onClick: () => mutateRef.current({ status: 'todo' }),
           },
         })
       }
@@ -220,6 +221,12 @@ export function useTaskStatusMutation(id: number, options: { undoToast?: boolean
       if (qc.isMutating({ mutationKey: ['taskStatus'] }) === 1) void invalidateTaskData(qc)
     },
   })
+  // „Cofnij” w toaście wywołuje tę samą mutację (optimistic update, scope, wycofanie błędu).
+  const { mutate } = mutation
+  useEffect(() => {
+    mutateRef.current = mutate
+  }, [mutate])
+  return mutation
 }
 
 /** Odhaczanie podzadania (optimistic na szczególe rodzica i liczniku w listach). */

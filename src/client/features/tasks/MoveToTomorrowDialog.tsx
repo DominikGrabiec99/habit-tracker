@@ -8,22 +8,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/client/components/organisms/AlertDialog'
-
-function tasksWord(count: number): string {
-  if (count === 1) return '1 zadanie'
-  const mod10 = count % 10
-  const mod100 = count % 100
-  return mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? `${count} zadania` : `${count} zadań`
-}
+import { formatTasks } from './format'
 
 export function MoveToTomorrowDialog({
   count,
+  atLeast = false,
   open,
   onOpenChange,
   onConfirm,
   pending,
 }: {
   count: number
+  /** Lista zaległych jest ucięta limitem — faktycznie przeniesiemy co najmniej `count`. */
+  atLeast?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
@@ -33,7 +30,7 @@ export function MoveToTomorrowDialog({
     <AlertDialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Przenieść {tasksWord(count)} na jutro?</AlertDialogTitle>
+          <AlertDialogTitle>Przenieść {atLeast ? 'co najmniej ' : ''}{formatTasks(count)} na jutro?</AlertDialogTitle>
           <AlertDialogDescription>Niezrobione zadania z dzisiaj i zaległe dostaną jutrzejszą datę. Godziny zostaną bez zmian.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

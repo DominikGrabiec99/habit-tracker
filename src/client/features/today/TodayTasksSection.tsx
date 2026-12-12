@@ -7,6 +7,7 @@ import { EmptyState } from '@/client/components/organisms/EmptyState'
 import { MoveToTomorrowDialog } from '@/client/features/tasks/MoveToTomorrowDialog'
 import { useMoveManyToTomorrow } from '@/client/features/tasks/hooks'
 import { TaskList } from '@/client/features/tasks/TaskList'
+import { OVERDUE_TODAY_LIMIT } from '@/shared/tasks'
 import type { TagDto, TaskDto } from '@/shared/schemas/tasks'
 
 export interface TodayTasksSectionProps {
@@ -21,6 +22,7 @@ export function TodayTasksSection({ items, overdue, tags, onOpen, onAdd }: Today
   const move = useMoveManyToTomorrow()
   const [confirm, setConfirm] = useState(false)
   const openCount = [...items, ...overdue].filter((t) => t.status === 'todo').length
+  const overdueTruncated = overdue.filter((t) => t.status === 'todo').length >= OVERDUE_TODAY_LIMIT
   const overdueOpen = overdue.some((t) => t.status === 'todo')
 
   return (
@@ -71,6 +73,7 @@ export function TodayTasksSection({ items, overdue, tags, onOpen, onAdd }: Today
       ) : null}
       <MoveToTomorrowDialog
         count={openCount}
+        atLeast={overdueTruncated}
         open={confirm}
         onOpenChange={setConfirm}
         pending={move.isPending}

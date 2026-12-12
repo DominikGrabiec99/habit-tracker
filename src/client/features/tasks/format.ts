@@ -2,13 +2,22 @@ import { capitalizeFirst } from '@/client/lib/date'
 import type { RecurrenceInput } from '@/shared/schemas/tasks'
 import { DAY_SHORT_PL } from '@/client/features/habits/format'
 
-/** „1 podzadanie”, „2 podzadania”, „5 podzadań”, „22 podzadania”. */
-export function formatSubtasks(count: number): string {
+function isPaucal(count: number): boolean {
   const mod10 = count % 10
   const mod100 = count % 100
+  return mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)
+}
+
+/** „1 podzadanie”, „2 podzadania”, „5 podzadań”, „22 podzadania”. */
+export function formatSubtasks(count: number): string {
   if (count === 1) return '1 podzadanie'
-  if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) return `${count} podzadania`
-  return `${count} podzadań`
+  return isPaucal(count) ? `${count} podzadania` : `${count} podzadań`
+}
+
+/** „1 zadanie”, „2 zadania”, „5 zadań”, „22 zadania”. */
+export function formatTasks(count: number): string {
+  if (count === 1) return '1 zadanie'
+  return isPaucal(count) ? `${count} zadania` : `${count} zadań`
 }
 
 const dateFormatter = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })

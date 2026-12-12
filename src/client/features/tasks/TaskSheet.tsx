@@ -69,8 +69,10 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
   }
 
   let body
-  if (editing && !task) {
-    body = detail.isError && !notFound ? (
+  // Formularz montujemy dopiero po świeżym pobraniu — cache z poprzedniego otwarcia mógłby cofnąć zmiany.
+  const fresh = task !== undefined && detail.isFetchedAfterMount
+  if (editing && !fresh) {
+    body = detail.isError && !notFound && !detail.isFetching ? (
       <ErrorState
         message={isApiError(detail.error) && detail.error.isNetwork ? 'Brak połączenia z internetem.' : 'Nie udało się wczytać zadania.'}
         onRetry={() => void detail.refetch()}

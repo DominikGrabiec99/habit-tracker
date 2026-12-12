@@ -113,6 +113,8 @@ export function compareTasks(a: TaskDto, b: TaskDto): number {
 }
 
 const MAIN = isNull(tasks.parentId)
+/** Jak `MAIN`, ale z unarnym plusem — planer nie wybiera wtedy `tasks_parent_idx` (mało selektywny: prawie wszystkie wiersze to NULL). */
+const MAIN_NO_INDEX = sql`+${tasks.parentId} IS NULL`
 
 /** Otwarte zadania główne (indeks status+date); `OPEN_TASKS_LIMIT + 1`, by wykryć obcięcie. */
 export function openTasksQuery(db: Db) {
@@ -122,10 +124,10 @@ export function openTasksQuery(db: Db) {
     .limit(OPEN_TASKS_LIMIT + 1)
 }
 
-/** Zadania główne z datą = dziś, dowolny status. `status IN` pozwala użyć indeksu (status, date). */
+/** Zadania główne z datą = dziś, dowolny status. `status IN` + `+parent_id` pozwalają użyć indeksu (status, date). */
 export function todayItemsQuery(db: Db, today: string) {
   return taskListSelect(db)
-    .where(and(inArray(tasks.status, ['todo', 'done']), eq(tasks.date, today), MAIN))
+    .where(and(inArray(tasks.status, ['todo', 'done']), eq(tasks.date, today), MAIN_NO_INDEX))
     .orderBy(...dayOrder)
     .limit(200)
 }
@@ -281,39 +283,64 @@ export function setStatusQuery(db: Db, id: number, status: 'todo' | 'done', now:
     .where(and(eq(tasks.id, id), eq(tasks.status, status === 'done' ? 'todo' : 'done')))
 }
 
-/** Następne wystąpienie serii: kopia zadania z nową datą (bez podzadań i tagów — te dokłada `copyChildrenQueries`). */
-export function spawnNextQuery(db: Db, row: TaskRow, date: string, now: string) {
-  return db
-    .insert(tasks)
-    .values({
-      title: row.title,
-      notes: row.notes,
-      date,
-      startTime: row.startTime,
-      durationMin: row.durationMin,
-      priority: row.priority,
-      recurrenceType: row.recurrenceType,
-      recurrenceDays: row.recurrenceDays,
-      recurrenceMonthDay: row.recurrenceMonthDay,
-      sort: row.sort,
-      createdAt: now,
-      updatedAt: now,
-    })
-    .returning({ id: tasks.id })
+/**
+ * Odhaczenie zadania z serii jako jedna transakcja (`D1Database.batch`): zamknięcie, następnik, powiązanie,
+ * kopia podzadań i tagów. Raw SQL, bo drizzle nie pozwala w batchu na `INSERT (kolumny) SELECT` z warunkiem.
+ *
+ * Następnik wstawiany jest warunkowo — tylko gdy to żądanie właśnie zamknęło zadanie
+ * (`status='done' AND completed_at=now`) i nie ma ono jeszcze następnika. Przegrany wyścig dwóch „done”
+ * nic nie wstawia (`changes() = 0`), więc nie zostaje osierocony następnik. Podzadania i tagi kopiujemy
+ * tylko do następnika, który jeszcze ich nie ma.
+ */
+export function completeRecurringStatements(d1: D1Database, id: number, date: string, now: string): D1PreparedStatement[] {
+  const successor = '(SELECT next_task_id FROM tasks WHERE id = ?1 AND completed_at = ?3)'
+  return [
+    d1
+      .prepare(
+        `UPDATE tasks SET status = 'done', completed_at = ?3, updated_at = ?3 WHERE id = ?1 AND status = 'todo'`,
+      )
+      .bind(id, date, now),
+    d1
+      .prepare(
+        `INSERT INTO tasks (title, notes, date, start_time, duration_min, priority, status, recurrence_type,
+                            recurrence_days, recurrence_month_day, sort, created_at, updated_at)
+         SELECT title, notes, ?2, start_time, duration_min, priority, 'todo', recurrence_type,
+                recurrence_days, recurrence_month_day, sort, ?3, ?3
+         FROM tasks
+         WHERE id = ?1 AND status = 'done' AND completed_at = ?3 AND next_task_id IS NULL AND parent_id IS NULL`,
+      )
+      .bind(id, date, now),
+    // changes() = 1 tylko wtedy, gdy poprzedni INSERT coś wstawił — wtedy last_insert_rowid() to nasz następnik.
+    d1
+      .prepare(
+        `UPDATE tasks SET next_task_id = last_insert_rowid()
+         WHERE id = ?1 AND status = 'done' AND completed_at = ?3 AND next_task_id IS NULL AND changes() = 1`,
+      )
+      .bind(id, date, now),
+    d1
+      .prepare(
+        `INSERT INTO tasks (title, parent_id, status, sort, created_at, updated_at)
+         SELECT title, ${successor}, 'todo', sort, ?3, ?3
+         FROM tasks
+         WHERE parent_id = ?1 AND ${successor} IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = ${successor})`,
+      )
+      .bind(id, date, now),
+    d1
+      .prepare(
+        `INSERT INTO task_tags (task_id, tag_id)
+         SELECT ${successor}, tag_id
+         FROM task_tags
+         WHERE task_id = ?1 AND ${successor} IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM task_tags t WHERE t.task_id = ${successor})`,
+      )
+      .bind(id, date, now),
+  ]
 }
 
-export function copyChildrenQueries(db: Db, fromId: number, toId: number, now: string) {
-  return [
-    db.update(tasks).set({ nextTaskId: toId }).where(eq(tasks.id, fromId)),
-    // Kolumny w kolejności schematu: id, title, notes, date, start_time, duration_min, priority, status, parent_id,
-    // recurrence_type, recurrence_days, recurrence_month_day, next_task_id, completed_at, sort, created_at, updated_at.
-    db
-      .insert(tasks)
-      .select(
-        sql`SELECT NULL, title, NULL, NULL, NULL, NULL, 'normal', 'todo', ${toId}, NULL, NULL, NULL, NULL, NULL, sort, ${now}, ${now} FROM tasks WHERE parent_id = ${fromId}`,
-      ),
-    db.insert(taskTags).select(sql`SELECT ${toId}, tag_id FROM task_tags WHERE task_id = ${fromId}`),
-  ] as const
+/** Następnik zadania (jeśli istnieje) — ta sama lista pól co `taskByIdQuery`. */
+export function successorOfQuery(db: Db, id: number) {
+  return taskListSelect(db).where(sql`${tasks.id} = (SELECT next_task_id FROM tasks WHERE id = ${id})`).limit(1)
 }
 
 /** Cofnięcie odhaczenia: usuwa następnika serii, jeśli nadal jest otwarty (kaskadowo podzadania i tagi). */
@@ -322,7 +349,11 @@ export function deleteOpenSuccessorQuery(db: Db, id: number) {
 }
 
 export function moveTaskQuery(db: Db, id: number, date: string, now: string) {
-  return db.update(tasks).set({ date, updatedAt: now }).where(eq(tasks.id, id))
+  return db
+    .update(tasks)
+    .set({ date, updatedAt: now })
+    .where(and(eq(tasks.id, id), eq(tasks.status, 'todo'), MAIN))
+    .returning({ id: tasks.id })
 }
 
 /** Zbiorcze przeniesienie otwartych zadań głównych (indeks status+date). */

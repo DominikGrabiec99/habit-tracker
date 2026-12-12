@@ -164,7 +164,7 @@ test('„Przenieś niezrobione na jutro”: AlertDialog z odmianą (5 zadań →
   await expect(dialog.getByRole('heading', { name: 'Przenieść 3 zadania na jutro?' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Przenieś na jutro' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByText('Przeniesiono 3 zad')).toBeVisible()
+  await expect(page.getByText('Przeniesiono 3 zadania na jutro')).toBeVisible()
   // zrobione zostają na Dziś, niezrobione znikają
   await expect(page.getByRole('button', { name: names[1]! })).toBeVisible()
   await expect(page.getByRole('button', { name: names[3]! })).toHaveCount(0)
@@ -238,6 +238,36 @@ test('TaskSheet: edycja pól, nowy tag, podzadania (dodaj, odhacz, usuń), zapis
   await expect(again.getByText('Godzina wymaga daty.')).toBeVisible()
   await expect(again.getByLabel('Godzina')).toHaveAttribute('aria-invalid', 'true')
   await expect(again).toBeVisible()
+})
+
+test('TaskSheet: ponowne otwarcie po zapisie pokazuje nowe wartości, a kolejny zapis ich nie cofa', async ({ page }, testInfo) => {
+  const title = testName(testInfo, 'Zadanie do edycji')
+  const renamed = testName(testInfo, 'Zadanie po edycji')
+  await seedTask(page, { title, date: warsawToday(), notes: 'stare notatki' })
+  await page.goto('/today')
+  await page.getByRole('button', { name: title }).click()
+  const sheet = page.getByRole('dialog', { name: 'Edytuj zadanie' })
+  await expect(sheet.getByLabel('Tytuł')).toHaveValue(title)
+  await sheet.getByLabel('Tytuł').fill(renamed)
+  await sheet.getByLabel('Notatki').fill('nowe notatki')
+  await sheet.getByRole('button', { name: 'Zapisz zmiany' }).click()
+  await expect(page.getByText('Zapisano zmiany')).toBeVisible()
+  await expect(sheet).toBeHidden()
+
+  // ponowne otwarcie bez przeładowania strony: świeże wartości, nie z cache
+  await page.getByRole('button', { name: renamed }).click()
+  const again = page.getByRole('dialog', { name: 'Edytuj zadanie' })
+  await expect(again.getByLabel('Tytuł')).toHaveValue(renamed)
+  await expect(again.getByLabel('Notatki')).toHaveValue('nowe notatki')
+  await again.getByLabel('Godzina').fill('11:15')
+  await again.getByRole('button', { name: 'Zapisz zmiany' }).click()
+  await expect(again).toBeHidden()
+
+  await page.getByRole('button', { name: renamed }).click()
+  const third = page.getByRole('dialog', { name: 'Edytuj zadanie' })
+  await expect(third.getByLabel('Tytuł')).toHaveValue(renamed)
+  await expect(third.getByLabel('Notatki')).toHaveValue('nowe notatki')
+  await expect(third.getByLabel('Godzina')).toHaveValue('11:15')
 })
 
 test('TaskSheet: wyczyszczenie daty blokuje godzinę i powtarzanie (nie da się zapisać godziny bez daty)', async ({ page }, testInfo) => {

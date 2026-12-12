@@ -190,6 +190,22 @@ describe('PATCH /api/tasks/:id/status', () => {
       expect(await taskCount()).toBe(3)
     })
 
+    it('copies subtasks and tags to the successor, and two concurrent "done" create exactly one successor', async () => {
+      const tag = await createTag(cookie)
+      const task = await createTask(cookie, { date: '2026-12-11', recurrence: { type: 'daily' }, tagIds: [tag.id] })
+      await call(`/api/tasks/${task.id}/subtasks`, { cookie, body: { title: 'A' } })
+      await call(`/api/tasks/${task.id}/subtasks`, { cookie, body: { title: 'B' } })
+      await Promise.all([setStatus(task.id, 'done'), setStatus(task.id, 'done')])
+      expect(await taskCount()).toBe(2)
+      const successor = await env.DB.prepare('SELECT id FROM tasks WHERE parent_id IS NULL AND id != ?').bind(task.id).first<{ id: number }>()
+      const subs = await env.DB.prepare('SELECT title FROM tasks WHERE parent_id = ? ORDER BY sort').bind(successor?.id ?? 0).all<{ title: string }>()
+      expect(subs.results.map((r) => r.title)).toEqual(['A', 'B'])
+      const tags = await env.DB.prepare('SELECT count(*) AS n FROM task_tags WHERE task_id = ?').bind(successor?.id ?? 0).first<{ n: number }>()
+      expect(tags?.n).toBe(1)
+      const link = await env.DB.prepare('SELECT next_task_id AS n FROM tasks WHERE id = ?').bind(task.id).first<{ n: number }>()
+      expect(link?.n).toBe(successor?.id)
+    })
+
     it('tasks without recurrence do not spawn', async () => {
       const task = await createTask(cookie, { date: '2026-12-11' })
       await setStatus(task.id, 'done')
