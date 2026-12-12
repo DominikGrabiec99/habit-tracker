@@ -219,6 +219,8 @@ Lista omówiona i zatwierdzona przez właściciela. Każdą pozycję z checkboxe
 
 Nowe sugestie z review etapów 5–7 dopisujemy tutaj dopiero po omówieniu z właścicielem.
 
+**Przed etapem 8 (po zakończeniu etapu 7):** zebrać wszystkie nieblokujące sugestie z review etapów 5–7 i przygotować dla właściciela tabelę do omówienia, w tym samym formacie co dla etapów 1–4: numer, sugestia, rekomendacja (✅ zrobić / ❌ odrzucić / 🤔 do decyzji właściciela) i krótki powód. Po omówieniu zatwierdzone pozycje dopisać jako checkboxy, a odrzucone do sekcji „Odrzucone” z datą i powodem. Wtedy też rozstrzygnąć otwartą decyzję o prefiksie `__Host-`.
+
 ---
 
 ## 7. Otwarte decyzje
