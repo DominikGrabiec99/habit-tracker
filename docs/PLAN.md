@@ -309,6 +309,14 @@ Na podstawie audytu kodu z 12.12.2026 (na prośbę właściciela: bez powtórze�
 - [ ] Mutacje celów i nawyków: odczyty walidujące w jednym `db.batch()`, update + odczyt razem.
 - [ ] Eksport JSON: pomiar CPU przy dużej historii; w razie potrzeby eksport porcjami.
 
+**Sugestie z review etapu 8 (PR #11), zaakceptowane przez właściciela 12.12.2026**
+- [ ] Throttle IPv6: klucz per prefiks /64 zamiast pełnego adresu.
+- [ ] Na produkcji (`PUBLIC_ORIGIN` na https) odrzucać żądania auth bez `CF-Connecting-IP` zamiast wspólnego klucza `local`.
+- [ ] Eksport JSON: paginacja/strumieniowanie przy dużej historii (łącznie z pomiarem CPU wyżej).
+- [ ] Sprzątanie wygasłych wpisów tabeli `throttle` w cronie `daily`.
+- [ ] Osobny klucz throttle `password:<ip>` dla zmiany hasła (bez zerowania licznika logowania).
+- [ ] `GET /api/projects/:id`: `LIMIT limit+1` w SQL zamiast obcinania zadań w JS.
+
 Pominięte świadomie (duży koszt, mały zysk): `zod/mini` na kliencie, React Compiler.
 
 ---
