@@ -202,10 +202,16 @@ Decyzje (etap 7):
 - Skill `dataviz` nie istniał w środowisku — zasady (kontrast ≥ 3:1, kolor nie jedynym nośnikiem, oś od zera, tytuł-wniosek, tabela danych) zastosowano z ogólnej wiedzy.
 
 ### Etap 8 — Projekty i dopracowanie
-- [ ] Projekty i kamienie milowe
-- [ ] Ustawienia: urządzenia, zmiana hasła, motyw ciemny, eksport JSON
-- [ ] Stany puste, testy e2e kluczowych ścieżek, przegląd dostępności
+- [x] Projekty i kamienie milowe
+- [x] Ustawienia: urządzenia, zmiana hasła, motyw ciemny, eksport JSON
+- [x] Stany puste, testy e2e kluczowych ścieżek, przegląd dostępności
 - [ ] Wszystkie nieblokujące sugestie z review etapów 1–4 (lista niżej)
+
+Decyzje (etap 8, część A):
+- **Projekty**: migracja `0007` — `projects` (status `active` / `done` / `archived`), `milestones` (kaskadowo z projektem, `done_at`) i `tasks.project_id` (ON DELETE SET NULL, indeks). Bez koloru/emoji (nie ma ich w modelu). Postęp = zrobione / wszystkie zadania projektu, liczony w SQL; kamienie milowe mają osobny licznik. Limity: 100 projektów, 50 kamieni na projekt, 200 zadań na szczegół (`truncated`). `GET /api/projects/:id` zwraca projekt, kamienie, zadania i tagi jednym `db.batch()`; usunięcie projektu zachowuje zadania. Zadanie należy do jednego projektu (pole „Projekt” w formularzu zadania), następnik powtarzanego zadania nie dziedziczy projektu (jak cel).
+- **Urządzenia i hasło**: `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id` (nie bieżącą), `POST /api/auth/sessions/revoke-others`, `GET/DELETE /api/auth/passkeys`, `POST /api/auth/password` (ten sam throttle `login` co logowanie, PBKDF2, unieważnia inne sesje, bieżąca zostaje).
+- **Motyw**: `localStorage['ht-theme']` (`light` / `dark` / `system`), klasa `dark` na `<html>` ustawiana skryptem inline w `index.html` przed renderem, ciemne tokeny w `tokens.css` (kolor marki jaśniejszy, ciemny tekst na przyciskach — kontrast ≥ 4.5:1), `theme-color` aktualizowany.
+- **Eksport**: `GET /api/export` — 11 tabel domenowych + ustawienia powiadomień w jednym `db.batch()`; bez sesji, passkeys, subskrypcji push, throttle, hasła, `webauthn_user_id` i tokenu .ics. Plik `habit-tracker-YYYY-MM-DD.json`.
 
 #### Sugestie z review do wykonania w etapie 8
 

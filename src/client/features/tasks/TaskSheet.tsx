@@ -10,6 +10,7 @@ import type { TaskInput } from '@/shared/schemas/tasks'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
 import { useCreateTask, useDeleteTask, useMoveTaskToTomorrow, useUpdateTask } from './hooks'
 import { goalOptionsQueryOptions } from '@/client/features/goals/queries'
+import { projectsListQueryOptions } from '@/client/features/projects/queries'
 import { taskDetailQueryOptions, tagsQueryOptions } from './queries'
 import { SubtaskList } from './SubtaskList'
 import { emptyTaskFormValues, valuesFromTask, type TaskFormErrors, type TaskFormValues } from './taskForm'
@@ -45,6 +46,7 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
   const detail = useQuery({ ...taskDetailQueryOptions(taskId ?? 0), enabled: editing })
   const tags = useQuery(tagsQueryOptions)
   const goalOptions = useQuery(goalOptionsQueryOptions)
+  const projectsQuery = useQuery(projectsListQueryOptions)
   const create = useCreateTask()
   const update = useUpdateTask()
   const remove = useDeleteTask()
@@ -97,6 +99,8 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
         initialValues={initialValues}
         tags={tags.data?.tags ?? []}
         goals={goalOptions.data?.items ?? []}
+        // Archiwalne projekty znikają z wyboru, chyba że zadanie już do nich należy.
+        projects={(projectsQuery.data?.items ?? []).filter((p) => p.status !== 'archived' || String(p.id) === initialValues.projectId)}
         pending={create.isPending || update.isPending}
         serverErrors={serverErrors}
         submitLabel={editing ? 'Zapisz zmiany' : 'Dodaj zadanie'}

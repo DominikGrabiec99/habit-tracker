@@ -7,10 +7,12 @@ import { AppError, notFound, onError, requireJson } from './middleware/errors'
 import { sessionMiddleware } from './middleware/session'
 import { authRoutes } from './routes/auth'
 import { calendarRoutes, icsFeedHandler } from './routes/calendar'
+import { exportRoutes } from './routes/export'
 import { goalRoutes } from './routes/goals'
 import { habitRoutes } from './routes/habits'
 import { journalRoutes } from './routes/journal'
 import { planRoutes } from './routes/plan'
+import { projectRoutes } from './routes/projects'
 import { pushRoutes } from './routes/push'
 import { reviewRoutes } from './routes/reviews'
 import { settingsRoutes } from './routes/settings'
@@ -54,3 +56,5 @@ app.route('/calendar', calendarRoutes)
 app.get('/calendar.ics', icsFeedHandler)
 app.route('/settings', settingsRoutes)
 app.route('/push', pushRoutes)
+app.route('/projects', projectRoutes)
+app.route('/export', exportRoutes)

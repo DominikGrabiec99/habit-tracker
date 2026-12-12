@@ -45,19 +45,27 @@ PLAYWRIGHT_CHROME_PATH=/usr/bin/google-chrome npm run test:e2e
 
 Bez zmiennej Playwright użyje kanału `chrome`. `npm run test:e2e` najpierw czyści i migruje osobną bazę (`.wrangler/e2e-state`), a serwer e2e startuje na porcie 5174 z testowym `SETUP_CODE` (patrz `playwright.config.ts`). Lokalny stan deweloperski nie jest ruszany.
 
-## Wdrożenie (robi właściciel)
+## Pierwsze wdrożenie
+
+Robi właściciel, jednorazowo, z własnego komputera (agenci niczego nie wdrażają). Kolejność ma znaczenie — migracje i sekrety muszą istnieć **przed** pierwszym `deploy`.
 
 1. `npx wrangler login`
-2. `npx wrangler d1 create habit-tracker` i wpisz zwrócone `database_id` do `wrangler.toml`.
-3. `npx wrangler d1 migrations apply habit-tracker --remote`
-4. Wygeneruj kod konfiguracji i zapisz go jako secret:
+2. `npx wrangler d1 create habit-tracker` i wpisz zwrócone `database_id` do `wrangler.toml` (sekcja `[[d1_databases]]`).
+3. Wygeneruj klucze VAPID lokalnie: `node scripts/generate-vapid.mjs` (klucz prywatny zachowaj tylko do kroku 5; nie zapisuj go w repo).
+4. Klucz **publiczny** wpisz do `wrangler.toml` w `[vars]` → `VAPID_PUBLIC_KEY` (nie jest tajny).
+5. `npx wrangler d1 migrations apply habit-tracker --remote`
+6. Ustaw sekrety (każde polecenie zapyta o wartość):
    ```bash
-   openssl rand -base64 32
+   openssl rand -base64 32              # wartość dla SETUP_CODE — zapisz ją, wpiszesz ją w kroku 9
    npx wrangler secret put SETUP_CODE
+   npx wrangler secret put VAPID_PRIVATE_KEY
+   npx wrangler secret put VAPID_SUBJECT   # np. mailto:ty@example.com
    ```
-5. `npm run deploy`
-6. Wejdź na adres Workera, `/setup`: podaj `SETUP_CODE`, ustaw hasło i dodaj passkey.
-7. Opcjonalnie po konfiguracji: `npx wrangler secret delete SETUP_CODE` (`/api/setup` i tak zwraca 403).
+7. `npm run deploy` (rejestruje też cron `*/15 * * * *` z `wrangler.toml`).
+8. Na iPhonie otwórz adres Workera w Safari → Udostępnij → „Dodaj do ekranu początkowego” i od teraz uruchamiaj aplikację z ikony (powiadomienia push na iPhonie działają tylko w zainstalowanej PWA).
+9. W aplikacji z ikony zrobi się `/setup`: podaj `SETUP_CODE`, ustaw hasło (min. 12 znaków) i zgódź się na Face ID (klucz dostępu).
+10. Ustawienia → Powiadomienia → „Włącz powiadomienia” (zgoda systemowa) → „Wyślij testowe powiadomienie”.
+11. Opcjonalnie: `npx wrangler secret delete SETUP_CODE` (`/api/setup` i tak zwraca 403). Kopię zapasową pobierzesz w Ustawieniach → „Eksport danych”.
 
 Uwagi:
 
@@ -67,19 +75,7 @@ Uwagi:
 
 ## Powiadomienia (Web Push)
 
-Wymaga jednorazowej konfiguracji (robi właściciel):
-
-1. Wygeneruj klucze VAPID: `node scripts/generate-vapid.mjs`.
-2. Klucz publiczny wpisz do `wrangler.toml` w `[vars]` → `VAPID_PUBLIC_KEY` (nie jest tajny).
-3. Klucz prywatny i kontakt zapisz jako sekrety:
-   ```bash
-   npx wrangler secret put VAPID_PRIVATE_KEY
-   npx wrangler secret put VAPID_SUBJECT   # np. mailto:ty@example.com
-   ```
-   Lokalnie te same wartości w `.dev.vars` (wzór: `.dev.vars.example`).
-4. Zastosuj migrację `0005_push` zdalnie **przed** wdrożeniem: `npx wrangler d1 migrations apply habit-tracker --remote`.
-5. `npm run deploy` (cron `*/15 * * * *` z `wrangler.toml` zostanie zarejestrowany).
-6. Na telefonie: iPhone — dodaj aplikację do ekranu początkowego (Safari → Udostępnij) i otwórz ją stamtąd; następnie Ustawienia → Powiadomienia → „Włącz powiadomienia” → „Wyślij testowe powiadomienie”.
+Konfiguracja kluczy VAPID jest częścią „Pierwszego wdrożenia” (kroki 3–4, 6, 10).
 
 Uwagi: zmiana klucza VAPID unieważnia istniejące subskrypcje (trzeba włączyć powiadomienia ponownie). Godziny powiadomień są w czasie Warszawy; przypomnienia nawyków używają `reminder_time` nawyku. Cron odpala się co 15 minut, więc powiadomienie może przyjść do 15 minut po wybranej godzinie. Ikony PWA odtworzysz poleceniem `node scripts/generate-icons.mjs`.
 

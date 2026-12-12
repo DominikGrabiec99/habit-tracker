@@ -62,6 +62,8 @@ export const taskInputSchema = z
     recurrence: recurrenceSchema.nullish().transform((v) => v ?? null),
     /** `undefined` = bez zmiany (PUT), `null` = odepnij od celu. */
     goalId: z.number().int().positive().nullish(),
+    /** `undefined` = bez zmiany (PUT), `null` = odepnij od projektu. */
+    projectId: z.number().int().positive().nullish(),
   })
   .superRefine((v, ctx) => {
     if (v.startTime && !v.date) {
@@ -115,6 +117,7 @@ export const taskDtoSchema = z.object({
   subtaskCount: z.object({ total: z.number().int(), done: z.number().int() }),
   hasNotes: z.boolean(),
   goalId: z.number().int().nullable().default(null),
+  projectId: z.number().int().nullable().default(null),
   sort: z.number().int(),
 })
 export type TaskDto = z.infer<typeof taskDtoSchema>

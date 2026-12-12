@@ -2,7 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query
 import { guessDeviceName } from '@/client/lib/device'
 import { queryKeys } from '@/client/lib/queryKeys'
 import type { NotificationSettings } from '@/shared/notifications'
-import { icsApi, notificationSettingsApi, pushApi } from './api'
+import { icsApi, notificationSettingsApi, passkeysApi, passwordApi, pushApi, sessionsApi } from './api'
 import { getLocalEndpoint, subscribeThisDevice, unsubscribeThisDevice, type PermissionState } from './push'
 
 export const icsLinkQueryOptions = queryOptions({
@@ -88,5 +88,45 @@ export function useSaveNotificationSettings() {
       if (ctx?.previous) qc.setQueryData(queryKeys.notificationSettings, ctx.previous)
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.notificationSettings }),
+  })
+}
+
+export const sessionsQueryOptions = queryOptions({ queryKey: queryKeys.sessions, queryFn: sessionsApi.list, staleTime: 0 })
+export const passkeysQueryOptions = queryOptions({ queryKey: queryKeys.passkeys, queryFn: passkeysApi.list, staleTime: 0 })
+
+export function useRevokeSession() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: sessionsApi.revoke,
+    onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.sessions }),
+  })
+}
+
+export function useRevokeOtherSessions() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: sessionsApi.revokeOthers,
+    onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.sessions }),
+  })
+}
+
+export function useRemovePasskey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: passkeysApi.remove,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.passkeys })
+      // `hasPasskey` w danych sesji decyduje o karcie „Klucz dostępu”.
+      void qc.invalidateQueries({ queryKey: queryKeys.me })
+    },
+  })
+}
+
+/** Zmiana hasła unieważnia inne sesje — odświeżamy ich listę. */
+export function useChangePassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: passwordApi.change,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.sessions }),
   })
 }

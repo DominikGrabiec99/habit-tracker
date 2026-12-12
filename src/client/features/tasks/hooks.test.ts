@@ -17,7 +17,7 @@ function task(id: number, status: 'todo' | 'done' = 'todo'): TaskDto {
     tagIds: [],
     subtaskCount: { total: 2, done: 1 },
     hasNotes: false,
-    goalId: null,
+    goalId: null, projectId: null,
     sort: id,
   }
 }

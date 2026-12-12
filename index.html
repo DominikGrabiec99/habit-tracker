@@ -10,6 +10,27 @@
     <meta name="apple-mobile-web-app-title" content="Nawyki" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Habit Tracker</title>
+    <style>
+      html.dark {
+        background-color: #121413;
+        color-scheme: dark;
+      }
+    </style>
+    <script>
+      // Motyw przed pierwszym renderem (bez migania). Logika jak w src/client/lib/theme.ts:
+      // „ciemny” albo brak / „systemowy” / nieznana wartość przy ciemnym ustawieniu systemu.
+      ;(function () {
+        var stored = null
+        try {
+          stored = localStorage.getItem('ht-theme')
+        } catch (e) {}
+        var dark = stored === 'dark' || (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        if (dark) {
+          document.documentElement.classList.add('dark')
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#121413')
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

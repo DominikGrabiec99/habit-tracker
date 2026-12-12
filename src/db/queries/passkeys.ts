@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import type { Db } from '../client'
 import { passkeys } from '../schema'
 
@@ -39,4 +39,17 @@ export async function findPasskey(db: Db, credentialId: string) {
 
 export function updatePasskeyUsageQuery(db: Db, credentialId: string, counter: number, now: string) {
   return db.update(passkeys).set({ counter, lastUsedAt: now }).where(eq(passkeys.credentialId, credentialId))
+}
+
+/** Passkeye do wyświetlenia (bez klucza publicznego i licznika). */
+export function passkeyListQuery(db: Db) {
+  return db
+    .select({ credentialId: passkeys.credentialId, deviceName: passkeys.deviceName, createdAt: passkeys.createdAt, lastUsedAt: passkeys.lastUsedAt })
+    .from(passkeys)
+    .orderBy(desc(passkeys.createdAt))
+    .limit(50)
+}
+
+export function deletePasskeyQuery(db: Db, credentialId: string) {
+  return db.delete(passkeys).where(eq(passkeys.credentialId, credentialId)).returning({ credentialId: passkeys.credentialId })
 }

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { AppRouter } from './AppRouter'
 import { clearPersistedCache, persistOptions } from './lib/persistence'
 import { registerServiceWorker } from './lib/pwa'
+import { watchSystemTheme } from './lib/theme'
 import { createQueryClient } from './lib/queryClient'
 import { queryKeys } from './lib/queryKeys'
 import { routeTree } from './routeTree.gen'
@@ -59,3 +60,4 @@ createRoot(rootElement).render(
 )
 
 void registerServiceWorker()
+watchSystemTheme()

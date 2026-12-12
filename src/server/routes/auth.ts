@@ -1,12 +1,26 @@
 import { Hono } from 'hono'
 import { getDb } from '@/db/client'
 import { consumeChallenge, deleteExpiredChallengesQuery, insertChallengeIfRoom, insertChallengeQuery } from '@/db/queries/challenges'
-import { anyPasskeyQuery, findPasskey, insertPasskeyQuery, listPasskeysQuery, updatePasskeyUsageQuery } from '@/db/queries/passkeys'
-import { deleteExpiredSessionsQuery, deleteSessionQuery } from '@/db/queries/sessions'
+import {
+  anyPasskeyQuery,
+  deletePasskeyQuery,
+  findPasskey,
+  insertPasskeyQuery,
+  listPasskeysQuery,
+  passkeyListQuery,
+  updatePasskeyUsageQuery,
+} from '@/db/queries/passkeys'
+import {
+  deleteExpiredSessionsQuery,
+  deleteSessionQuery,
+  listSessionsQuery,
+  revokeOtherSessionsQuery,
+  revokeSessionQuery,
+} from '@/db/queries/sessions'
 import { getSettings, settingsQuery, upsertSettingQuery } from '@/db/queries/settings'
 import { ERROR_CODES } from '@/shared/api-error'
 import { nowIso } from '@/shared/date'
-import { loginRequestSchema, type Me } from '@/shared/schemas/auth'
+import { changePasswordRequestSchema, loginRequestSchema, type Me } from '@/shared/schemas/auth'
 import { registerPasskeyVerifySchema } from '@/shared/schemas/webauthn'
 import type { AppEnv } from '../env'
 import { bytesToBase64Url, randomToken, sha256Hex } from '../lib/crypto'
@@ -164,4 +178,59 @@ authRoutes.post('/passkeys/register/verify', async (c) => {
     now,
   })
   return c.json({ ok: true }, 201)
+})
+
+const notFoundSession = () => new AppError(404, ERROR_CODES.NOT_FOUND, 'Nie znaleziono sesji.')
+
+authRoutes.get('/sessions', async (c) => {
+  const currentId = c.get('session').id
+  const rows = await listSessionsQuery(getDb(c.env.DB), nowIso())
+  return c.json({ items: rows.map((r) => ({ ...r, current: r.id === currentId })) })
+})
+
+/** Wylogowuje wszystkie sesje poza bieżącą. */
+authRoutes.post('/sessions/revoke-others', async (c) => {
+  const revoked = await revokeOtherSessionsQuery(getDb(c.env.DB), c.get('session').id)
+  return c.json({ revoked: revoked.length })
+})
+
+authRoutes.delete('/sessions/:id{[0-9a-f]{64}}', async (c) => {
+  const id = c.req.param('id')
+  if (id === c.get('session').id) {
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Bieżącą sesję zakończysz przyciskiem „Wyloguj”.')
+  }
+  const [deleted] = await revokeSessionQuery(getDb(c.env.DB), id)
+  if (!deleted) throw notFoundSession()
+  return c.body(null, 204)
+})
+
+authRoutes.get('/passkeys', async (c) => {
+  return c.json({ items: await passkeyListQuery(getDb(c.env.DB)) })
+})
+
+/** Usunięcie passkeya nie blokuje logowania — hasło zawsze istnieje. */
+authRoutes.delete('/passkeys/:credentialId{[A-Za-z0-9_-]{1,512}}', async (c) => {
+  const [deleted] = await deletePasskeyQuery(getDb(c.env.DB), c.req.param('credentialId'))
+  if (!deleted) throw new AppError(404, ERROR_CODES.NOT_FOUND, 'Nie znaleziono klucza dostępu.')
+  return c.body(null, 204)
+})
+
+/** Zmiana hasła: ten sam throttle co logowanie, po zmianie inne sesje są unieważniane. */
+authRoutes.post('/password', async (c) => {
+  const db = getDb(c.env.DB)
+  const input = await parseJson(c, changePasswordRequestSchema)
+  // Atomowa rezerwacja próby przed PBKDF2 (jak przy logowaniu).
+  await reserveAttempt(db, 'login', Date.now())
+  const stored = (await getSettings(db, ['password_hash']))['password_hash']
+  const result = stored ? await verifyPassword(input.currentPassword, stored) : { valid: false, needsRehash: false }
+  if (!stored || !result.valid) {
+    throw new AppError(401, ERROR_CODES.INVALID_CREDENTIALS, 'Obecne hasło jest nieprawidłowe.', 'currentPassword')
+  }
+  const hash = await hashPassword(input.newPassword)
+  await db.batch([
+    upsertSettingQuery(db, 'password_hash', hash, nowIso()),
+    revokeOtherSessionsQuery(db, c.get('session').id),
+    resetThrottleQuery(db, 'login'),
+  ])
+  return c.json({ ok: true })
 })

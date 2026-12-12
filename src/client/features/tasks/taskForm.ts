@@ -17,6 +17,8 @@ export interface TaskFormValues {
   monthDay: number
   /** Id celu jako tekst; '' = bez celu. */
   goalId: string
+  /** Id projektu jako tekst; '' = bez projektu. */
+  projectId: string
 }
 
 export type TaskFormErrors = Partial<Record<string, string>>
@@ -35,6 +37,7 @@ export function emptyTaskFormValues(overrides: Partial<TaskFormValues> = {}): Ta
     weekdays: [0, 1, 2, 3, 4],
     monthDay: 1,
     goalId: '',
+    projectId: '',
     ...overrides,
   }
 }
@@ -56,6 +59,7 @@ export function valuesFromTask(task: TaskDetailDto): TaskFormValues {
     weekdays: rule?.type === 'weekdays' ? [...rule.days] : base.weekdays,
     monthDay: rule?.type === 'monthly' ? rule.monthDay : base.monthDay,
     goalId: task.goalId === null ? '' : String(task.goalId),
+    projectId: task.projectId === null ? '' : String(task.projectId),
   }
 }
 
@@ -96,6 +100,7 @@ export function toRawInput(v: TaskFormValues): TaskInputRaw {
     tagIds: v.tagIds,
     recurrence: recurrenceRaw(v),
     goalId: v.goalId === '' ? null : Number(v.goalId),
+    projectId: v.projectId === '' ? null : Number(v.projectId),
   }
 }
 

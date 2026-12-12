@@ -127,6 +127,8 @@ export const tasks = sqliteTable(
     completedAt: text('completed_at'),
     /** Cel, do którego zadanie się wlicza (postęp celu ze źródła „zadania”). */
     goalId: integer('goal_id').references((): AnySQLiteColumn => goals.id, { onDelete: 'set null' }),
+    /** Projekt, do którego zadanie należy (postęp projektu = zrobione / wszystkie zadania główne). */
+    projectId: integer('project_id').references((): AnySQLiteColumn => projects.id, { onDelete: 'set null' }),
     sort: integer('sort').notNull(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -134,6 +136,7 @@ export const tasks = sqliteTable(
   (t) => [
     index('tasks_status_date_idx').on(t.status, t.date),
     index('tasks_goal_idx').on(t.goalId),
+    index('tasks_project_idx').on(t.projectId),
     index('tasks_status_completed_idx').on(t.status, t.completedAt),
     index('tasks_parent_idx').on(t.parentId),
     check('tasks_priority_check', sql`${t.priority} IN ('normal','high')`),
@@ -272,3 +275,40 @@ export const weeklyReviews = sqliteTable('weekly_reviews', {
 })
 
 export type WeeklyReviewRow = InferSelectModel<typeof weeklyReviews>
+
+export const projects = sqliteTable(
+  'projects',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    description: text('description'),
+    /** Termin projektu (YYYY-MM-DD, Europe/Warsaw). */
+    dueDate: text('due_date'),
+    status: text('status', { enum: ['active', 'done', 'archived'] }).notNull().default('active'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('projects_status_idx').on(t.status),
+    check('projects_status_check', sql`${t.status} IN ('active','done','archived')`),
+  ],
+)
+
+export const milestones = sqliteTable(
+  'milestones',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    dueDate: text('due_date'),
+    /** Znacznik ISO (UTC) odhaczenia; NULL = niezrobiony. */
+    doneAt: text('done_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('milestones_project_idx').on(t.projectId)],
+)
+
+export type ProjectRow = InferSelectModel<typeof projects>
+export type MilestoneRow = InferSelectModel<typeof milestones>

@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await loginWithPassword(page)
 })
 
-test('dolna nawigacja ma 5 linków, każdy otwiera ekran z nagłówkiem i pustym stanem', async ({ page }, testInfo) => {
+test('dolna nawigacja ma 5 linków, każdy otwiera ekran z nagłówkiem', async ({ page }, testInfo) => {
   const nav = page.getByRole('navigation', { name: 'Nawigacja główna' })
   await expect(nav.getByRole('link')).toHaveCount(5)
 
@@ -31,13 +31,8 @@ test('dolna nawigacja ma 5 linków, każdy otwiera ekran z nagłówkiem i pustym
     await expect(page.getByRole('heading', { name: item.heading, level: 1 })).toBeVisible()
     await expect(nav.getByRole('link', { name: item.link })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
-    if (item.path === '/today' || item.path === '/habits' || item.path === '/tasks' || item.path === '/calendar') {
-      // Zawartość zależy od danych (nawyki) — sprawdzamy tylko nagłówek ekranu.
-    } else if (item.path === '/more') {
-      await expect(page.getByRole('navigation', { name: 'Więcej' }).getByRole('link')).toHaveCount(6)
-    } else {
-      await expect(page.getByRole('heading', { name: 'Dostępne wkrótce' })).toBeVisible()
-    }
+    // Zawartość zależy od danych — sprawdzamy nagłówek ekranu (a w „Więcej” listę podstron).
+    if (item.path === '/more') await expect(page.getByRole('navigation', { name: 'Więcej' }).getByRole('link')).toHaveCount(6)
     if (testInfo.project.name === 'mobile') await shot(page, testInfo, item.shot)
   }
 })
@@ -64,7 +59,7 @@ test('Więcej prowadzi do 6 podstron, a „Więcej” pozostaje aktywne', async 
     await expect(page.getByRole('heading', { name: item.link, level: 1 })).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Więcej' })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
-    if (!['/settings', '/goals', '/journal', '/stats', '/review'].includes(item.path)) await expect(page.getByRole('heading', { name: 'Dostępne wkrótce' })).toBeVisible()
+    await expect(page.getByText('Dostępne wkrótce')).toHaveCount(0)
     if (testInfo.project.name === 'mobile') await shot(page, testInfo, item.shot)
     await nav.getByRole('link', { name: 'Więcej' }).click()
     await expect(page).toHaveURL(/\/more$/)

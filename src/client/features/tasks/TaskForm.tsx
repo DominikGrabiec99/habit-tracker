@@ -7,6 +7,8 @@ import { FormField } from '@/client/components/molecules/FormField'
 import { SelectField } from '@/client/components/molecules/SelectField'
 import { formatPeriodTitle } from '@/client/features/goals/format'
 import type { GoalOption } from '@/shared/schemas/goals'
+import { PROJECT_STATUS_LABELS } from '@/shared/projects'
+import type { ProjectDto } from '@/shared/schemas/projects'
 import type { TagDto, TaskInput } from '@/shared/schemas/tasks'
 import { TASK_NOTES_MAX } from '@/shared/tasks'
 import { RecurrenceField } from './RecurrenceField'
@@ -18,6 +20,8 @@ export interface TaskFormProps {
   tags: TagDto[]
   /** Otwarte cele do podpięcia (pole „Cel”). */
   goals: GoalOption[]
+  /** Projekty do przypisania (pole „Projekt”). */
+  projects: Pick<ProjectDto, 'id' | 'name' | 'status'>[]
   pending: boolean
   serverErrors: TaskFormErrors
   submitLabel: string
@@ -28,7 +32,7 @@ export interface TaskFormProps {
   actionsSlot?: ReactNode
 }
 
-export function TaskForm({ initialValues, tags, goals, pending, serverErrors, submitLabel, onSubmit, subtasksSlot, actionsSlot }: TaskFormProps) {
+export function TaskForm({ initialValues, tags, goals, projects, pending, serverErrors, submitLabel, onSubmit, subtasksSlot, actionsSlot }: TaskFormProps) {
   const [values, setValues] = useState<TaskFormValues>(initialValues ?? emptyTaskFormValues())
   const [clientErrors, setClientErrors] = useState<TaskFormErrors>({})
   const errors: TaskFormErrors = { ...serverErrors, ...clientErrors }
@@ -130,6 +134,17 @@ export function TaskForm({ initialValues, tags, goals, pending, serverErrors, su
           {goals.map((g) => (
             <option key={g.id} value={g.id}>
               {g.title} ({formatPeriodTitle(g.period, g.periodStart)})
+            </option>
+          ))}
+        </SelectField>
+      ) : null}
+
+      {projects.length > 0 || values.projectId !== '' ? (
+        <SelectField label="Projekt" value={values.projectId} onChange={(e) => patch({ projectId: e.target.value })} error={errors['projectId']}>
+          <option value="">Bez projektu</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.status === 'active' ? p.name : `${p.name} (${PROJECT_STATUS_LABELS[p.status].toLowerCase()})`}
             </option>
           ))}
         </SelectField>

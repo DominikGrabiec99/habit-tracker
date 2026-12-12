@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { queryKeys } from '@/client/lib/queryKeys'
 import { saveErrorMessage } from '@/client/lib/messages'
+import { projectProgress } from '@/shared/projects'
+import type { ProjectDetailResponse } from '@/shared/schemas/projects'
 import type { TodayResponse } from '@/shared/schemas/today'
 import type {
   MoveScope,
@@ -52,6 +54,20 @@ export function patchDonePages(
   return { ...data, pages: data.pages.map((p) => ({ ...p, items: mapTask(p.items, id, fn) })) }
 }
 
+/** Zadanie w szczegółach projektu: zmienia wiersz i licznik postępu projektu (zrobione / wszystkie). */
+export function patchProjectDetail(data: ProjectDetailResponse, id: number, fn: (task: TaskDto) => TaskDto): ProjectDetailResponse {
+  const before = data.tasks.find((t) => t.id === id)
+  if (!before) return data
+  const after = fn(before)
+  const delta = (after.status === 'done' ? 1 : 0) - (before.status === 'done' ? 1 : 0)
+  const tasksDone = Math.min(data.project.tasksTotal, Math.max(0, data.project.tasksDone + delta))
+  return {
+    ...data,
+    tasks: mapTask(data.tasks, id, fn),
+    project: { ...data.project, tasksDone, progress: projectProgress(tasksDone, data.project.tasksTotal) },
+  }
+}
+
 export function patchDetail(data: TaskDetailResponse, fn: (task: TaskDto) => TaskDto): TaskDetailResponse {
   return { task: { ...data.task, ...fn(data.task) } }
 }
@@ -77,6 +93,8 @@ export function invalidateTaskData(qc: QueryClient) {
     // Postęp celów ze źródłem „zadania”.
     qc.invalidateQueries({ queryKey: queryKeys.goals }),
     qc.invalidateQueries({ queryKey: queryKeys.calendar }),
+    // Postęp projektów (zrobione / wszystkie zadania projektu).
+    qc.invalidateQueries({ queryKey: queryKeys.projects }),
   ])
 }
 
@@ -88,6 +106,7 @@ function patchEverywhere(qc: QueryClient, id: number, fn: (task: TaskDto) => Tas
   qc.setQueryData<TasksListResponse>(queryKeys.tasksOpen, (d) => (d ? patchOpenList(d, id, fn) : d))
   qc.setQueriesData<DonePages>({ queryKey: queryKeys.tasksDoneAll }, (d) => (d ? patchDonePages(d, id, fn) : d))
   qc.setQueryData<TaskDetailResponse>(queryKeys.taskDetail(id), (d) => (d ? patchDetail(d, fn) : d))
+  qc.setQueriesData<ProjectDetailResponse>({ queryKey: queryKeys.projectDetailAll }, (d) => (d ? patchProjectDetail(d, id, fn) : d))
 }
 
 function readStatus(qc: QueryClient, id: number): TaskStatus | undefined {
@@ -100,6 +119,10 @@ function readStatus(qc: QueryClient, id: number): TaskStatus | undefined {
   if (open) return open.status
   for (const [, data] of qc.getQueriesData<DonePages>({ queryKey: queryKeys.tasksDoneAll })) {
     const found = data?.pages.flatMap((p) => p.items).find((t) => t.id === id)
+    if (found) return found.status
+  }
+  for (const [, data] of qc.getQueriesData<ProjectDetailResponse>({ queryKey: queryKeys.projectDetailAll })) {
+    const found = data?.tasks.find((t) => t.id === id)
     if (found) return found.status
   }
   return qc.getQueryData<TaskDetailResponse>(queryKeys.taskDetail(id))?.task.status
@@ -206,6 +229,7 @@ export function useTaskStatusMutation(id: number, options: { undoToast?: boolean
     onMutate: async ({ status }) => {
       await qc.cancelQueries({ queryKey: queryKeys.tasks })
       await qc.cancelQueries({ queryKey: queryKeys.today })
+      await qc.cancelQueries({ queryKey: queryKeys.projectDetailAll })
       const previous = readStatus(qc, id)
       patchEverywhere(qc, id, (t) => withStatus(t, status, new Date().toISOString()), status)
       return { previous }

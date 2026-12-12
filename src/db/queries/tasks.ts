@@ -32,7 +32,7 @@ export function rowRecurrence(row: RecurrenceColumns): RecurrenceInput | null {
 
 export type TaskListRow = Pick<
   TaskRow,
-  'id' | 'title' | 'date' | 'startTime' | 'durationMin' | 'priority' | 'status' | 'completedAt' | 'goalId' | 'sort'
+  'id' | 'title' | 'date' | 'startTime' | 'durationMin' | 'priority' | 'status' | 'completedAt' | 'goalId' | 'projectId' | 'sort'
 > &
   RecurrenceColumns & {
     subtaskTotal: number
@@ -53,6 +53,7 @@ export function taskListFields() {
     status: tasks.status,
     completedAt: tasks.completedAt,
     goalId: tasks.goalId,
+    projectId: tasks.projectId,
     recurrenceType: tasks.recurrenceType,
     recurrenceDays: tasks.recurrenceDays,
     recurrenceMonthDay: tasks.recurrenceMonthDay,
@@ -83,6 +84,7 @@ export function toTaskDto(row: TaskListRow): TaskDto {
     subtaskCount: { total: Number(row.subtaskTotal), done: Number(row.subtaskDone) },
     hasNotes: Number(row.hasNotes) === 1,
     goalId: row.goalId,
+    projectId: row.projectId,
     sort: row.sort,
   }
 }
@@ -232,6 +234,7 @@ function inputColumns(input: TaskInput) {
     ...recurrenceColumns(input.recurrence),
     // goalId: undefined = bez zmiany (drizzle pomija undefined w UPDATE).
     goalId: input.goalId,
+    projectId: input.projectId,
   }
 }
 
