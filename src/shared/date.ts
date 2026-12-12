@@ -88,3 +88,20 @@ export function diffDays(from: string, to: string): number {
 export function capitalizeFirst(text: string): string {
   return text.charAt(0).toLocaleUpperCase('pl-PL') + text.slice(1)
 }
+
+/** ISO UTC początku doby `day` (00:00 Europe/Warsaw) — uwzględnia zmianę czasu. */
+export function warsawDayStartUtc(day: string): string {
+  const midnightUtc = dayToUtcMs(day)
+  for (const offsetHours of [1, 2, 0, 3]) {
+    const start = midnightUtc - offsetHours * 3_600_000
+    if (dayFormatter.format(new Date(start)) === day && dayFormatter.format(new Date(start - 1)) !== day) {
+      return new Date(start).toISOString()
+    }
+  }
+  return new Date(midnightUtc - 3_600_000).toISOString()
+}
+
+/** Liczba dni w miesiącu (`month` 1–12). */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}

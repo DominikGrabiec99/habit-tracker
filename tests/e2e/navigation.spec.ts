@@ -2,13 +2,14 @@ import { expect, loginWithPassword, shot, test } from './fixtures'
 
 const MAIN = [
   { link: 'Dziś', path: '/today', heading: 'Dziś', shot: 'today' },
+  { link: 'Zadania', path: '/tasks', heading: 'Zadania', shot: 'tasks' },
   { link: 'Kalendarz', path: '/calendar', heading: 'Kalendarz', shot: 'calendar' },
   { link: 'Nawyki', path: '/habits', heading: 'Nawyki', shot: 'habits' },
-  { link: 'Cele', path: '/goals', heading: 'Cele', shot: 'goals' },
   { link: 'Więcej', path: '/more', heading: 'Więcej', shot: 'more' },
 ] as const
 
 const MORE = [
+  { link: 'Cele', path: '/goals', shot: 'goals' },
   { link: 'Przegląd tygodnia', path: '/review', shot: 'review' },
   { link: 'Statystyki', path: '/stats', shot: 'stats' },
   { link: 'Dziennik', path: '/journal', shot: 'journal' },
@@ -30,10 +31,10 @@ test('dolna nawigacja ma 5 linków, każdy otwiera ekran z nagłówkiem i pustym
     await expect(page.getByRole('heading', { name: item.heading, level: 1 })).toBeVisible()
     await expect(nav.getByRole('link', { name: item.link })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
-    if (item.path === '/today' || item.path === '/habits') {
+    if (item.path === '/today' || item.path === '/habits' || item.path === '/tasks') {
       // Zawartość zależy od danych (nawyki) — sprawdzamy tylko nagłówek ekranu.
     } else if (item.path === '/more') {
-      await expect(page.getByRole('navigation', { name: 'Więcej' }).getByRole('link')).toHaveCount(5)
+      await expect(page.getByRole('navigation', { name: 'Więcej' }).getByRole('link')).toHaveCount(6)
     } else {
       await expect(page.getByRole('heading', { name: 'Dostępne wkrótce' })).toBeVisible()
     }
@@ -51,11 +52,11 @@ test('cele dotyku linków nawigacji mają co najmniej 44 px wysokości', async (
   }
 })
 
-test('Więcej prowadzi do 5 podstron, a „Więcej” pozostaje aktywne', async ({ page }, testInfo) => {
+test('Więcej prowadzi do 6 podstron, a „Więcej” pozostaje aktywne', async ({ page }, testInfo) => {
   const nav = page.getByRole('navigation', { name: 'Nawigacja główna' })
   const more = page.getByRole('navigation', { name: 'Więcej' })
   await nav.getByRole('link', { name: 'Więcej' }).click()
-  await expect(more.getByRole('link')).toHaveCount(5)
+  await expect(more.getByRole('link')).toHaveCount(6)
 
   for (const item of MORE) {
     await more.getByRole('link', { name: item.link }).click()
@@ -79,7 +80,7 @@ test('„Wróć do Więcej” na podstronie wraca do listy', async ({ page }) =>
 test('pozycje listy Więcej mają co najmniej 44 px wysokości', async ({ page }) => {
   await page.goto('/more')
   const links = page.getByRole('navigation', { name: 'Więcej' }).getByRole('link')
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const box = await links.nth(i).boundingBox()
     expect(box!.height).toBeGreaterThanOrEqual(44)
   }

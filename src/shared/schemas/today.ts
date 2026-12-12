@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { scheduleSchema } from './habits'
+import { tagDtoSchema, taskDtoSchema } from './tasks'
 
 export const todayHabitSchema = z.object({
   id: z.number().int(),
@@ -22,5 +23,8 @@ export type TodayHabit = z.infer<typeof todayHabitSchema>
 export const todayResponseSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   habits: z.object({ items: z.array(todayHabitSchema) }),
+  tasks: z
+    .object({ items: z.array(taskDtoSchema), overdue: z.array(taskDtoSchema), tags: z.array(tagDtoSchema) })
+    .default({ items: [], overdue: [], tags: [] }),
 })
-export type TodayResponse = z.infer<typeof todayResponseSchema>
+export type TodayResponse = z.output<typeof todayResponseSchema>

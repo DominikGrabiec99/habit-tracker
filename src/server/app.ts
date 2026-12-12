@@ -8,6 +8,8 @@ import { sessionMiddleware } from './middleware/session'
 import { authRoutes } from './routes/auth'
 import { habitRoutes } from './routes/habits'
 import { setupRoutes } from './routes/setup'
+import { tagRoutes } from './routes/tags'
+import { taskRoutes } from './routes/tasks'
 import { todayRoutes } from './routes/today'
 
 export const app = new Hono<AppEnv>().basePath('/api')
@@ -33,3 +35,5 @@ app.route('/setup', setupRoutes)
 app.route('/auth', authRoutes)
 app.route('/habits', habitRoutes)
 app.route('/today', todayRoutes)
+app.route('/tasks', taskRoutes)
+app.route('/tags', tagRoutes)

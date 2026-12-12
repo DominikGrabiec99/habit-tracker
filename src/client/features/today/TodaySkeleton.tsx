@@ -9,6 +9,12 @@ export function TodaySkeleton() {
           <Skeleton key={i} className="h-[104px] rounded-card" />
         ))}
       </div>
+      <Skeleton className="mt-2 h-6 w-24" />
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 3 }, (_, i) => (
+          <Skeleton key={i} className="h-14 w-full rounded-card" />
+        ))}
+      </div>
     </div>
   )
 }

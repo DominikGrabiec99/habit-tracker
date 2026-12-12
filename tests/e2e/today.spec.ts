@@ -1,5 +1,5 @@
 import { clearActiveHabits, expectTouchTarget, MSG_OFFLINE, MSG_SAVE_FAILED, seedHabit, seedLog, warsawToday } from './habit-helpers'
-import { expect, loginWithPassword, shot, test } from './fixtures'
+import { expect, loginWithPassword, shot, test, testName } from './fixtures'
 import type { Page } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
@@ -17,8 +17,8 @@ function dayProgress(page: Page) {
 }
 
 test('nawyk tak/nie: tap odhacza (seria, pasek dnia), ponowny tap cofa', async ({ page }, testInfo) => {
-  const a = `Bieg ${testInfo.project.name}`
-  const b = `Joga ${testInfo.project.name}`
+  const a = testName(testInfo, 'Bieg')
+  const b = testName(testInfo, 'Joga')
   await seedHabit(page, { name: a })
   await seedHabit(page, { name: b })
   await page.goto('/today')
@@ -46,7 +46,7 @@ test('nawyk tak/nie: tap odhacza (seria, pasek dnia), ponowny tap cofa', async (
 })
 
 test('nawyk ilościowy: 2× „+250 ml” → „0,5 / 2 l”; ustawienie 2000 w arkuszu ⋯ wypełnia kartę', async ({ page }, testInfo) => {
-  const name = `Woda ${testInfo.project.name}`
+  const name = testName(testInfo, 'Woda')
   await seedHabit(page, { name, type: 'quantity' })
   await page.goto('/today')
   await expect(page.getByText('0 / 2 l')).toBeVisible()
@@ -75,7 +75,7 @@ test('nawyk ilościowy: 2× „+250 ml” → „0,5 / 2 l”; ustawienie 2000 w
 })
 
 test('arkusz ⋯: walidacja wartości, Stepper zmienia wartość o krok, „Wyczyść dzisiejszy wpis”', async ({ page }, testInfo) => {
-  const name = `Woda ${testInfo.project.name}`
+  const name = testName(testInfo, 'Woda')
   await seedHabit(page, { name, type: 'quantity' })
   await page.goto('/today')
   await page.getByRole('button', { name: `Więcej opcji: ${name}` }).click()
@@ -97,9 +97,9 @@ test('arkusz ⋯: walidacja wartości, Stepper zmienia wartość o krok, „Wycz
 })
 
 test('„Oznacz jako dzień wolny” zmniejsza mianownik paska, „Pomiń dziś” oznacza kartę', async ({ page }, testInfo) => {
-  const a = `Medytacja ${testInfo.project.name}`
-  const b = `Czytanie ${testInfo.project.name}`
-  const c = `Spacer ${testInfo.project.name}`
+  const a = testName(testInfo, 'Medytacja')
+  const b = testName(testInfo, 'Czytanie')
+  const c = testName(testInfo, 'Spacer')
   for (const n of [a, b, c]) await seedHabit(page, { name: n })
   await page.goto('/today')
   await expect(dayProgress(page).getByText('0 z 3')).toBeVisible()
@@ -125,7 +125,7 @@ test('„Oznacz jako dzień wolny” zmniejsza mianownik paska, „Pomiń dziś�
 })
 
 test('rollback: błąd 500 zapisu cofa optymistyczne odhaczenie i pokazuje toast', async ({ page }, testInfo) => {
-  const name = `Rollback ${testInfo.project.name}`
+  const name = testName(testInfo, 'Rollback')
   await seedHabit(page, { name })
   await page.goto('/today')
   await expect(boolCard(page, name)).toHaveAttribute('aria-pressed', 'false')
@@ -150,7 +150,7 @@ test('rollback: błąd 500 zapisu cofa optymistyczne odhaczenie i pokazuje toast
 })
 
 test('rollback: brak sieci (route.abort) → „Brak połączenia — nie zapisano zmian.”', async ({ page }, testInfo) => {
-  const name = `Offline ${testInfo.project.name}`
+  const name = testName(testInfo, 'Offline')
   await seedHabit(page, { name, type: 'quantity' })
   await page.goto('/today')
   await expect(page.getByText('0 / 2 l')).toBeVisible()
@@ -169,14 +169,14 @@ test('stan pusty: brak nawyków w ogóle → „Nie masz jeszcze nawyków” i d
 
   await page.getByRole('button', { name: 'Dodaj pierwszy nawyk' }).click()
   const dialog = page.getByRole('dialog', { name: 'Nowy nawyk' })
-  await dialog.getByLabel('Nazwa').fill(`Pierwszy ${testInfo.project.name}`)
+  await dialog.getByLabel('Nazwa').fill(testName(testInfo, 'Pierwszy'))
   await dialog.getByRole('button', { name: 'Dodaj nawyk' }).click()
   await expect(page.getByText('Dodano nawyk')).toBeVisible()
-  await expect(boolCard(page, `Pierwszy ${testInfo.project.name}`)).toBeVisible()
+  await expect(boolCard(page, testName(testInfo, 'Pierwszy'))).toBeVisible()
 })
 
 test('stan pusty (mock): nawyki są, ale nic nie jest dziś należne → „Na dziś nie masz nawyków”', async ({ page }, testInfo) => {
-  await seedHabit(page, { name: `Wolny ${testInfo.project.name}` })
+  await seedHabit(page, { name: testName(testInfo, 'Wolny') })
   await page.route('**/api/today', (route) => route.fulfill({ json: { date: warsawToday(), habits: { items: [] } } }))
   await page.goto('/today')
   await expect(page.getByText('Na dziś nie masz nawyków')).toBeVisible()
@@ -185,7 +185,7 @@ test('stan pusty (mock): nawyki są, ale nic nie jest dziś należne → „Na d
 })
 
 test('stan błędu: 500 z API → „Spróbuj ponownie” przywraca ekran Dziś', async ({ page }, testInfo) => {
-  const name = `Błąd ${testInfo.project.name}`
+  const name = testName(testInfo, 'Błąd')
   await seedHabit(page, { name })
   let fail = true
   await page.route('**/api/today', (route) => {
@@ -202,7 +202,7 @@ test('stan błędu: 500 z API → „Spróbuj ponownie” przywraca ekran Dziś'
 })
 
 test('stan błędu: brak sieci przy wczytaniu Dziś pokazuje błąd z „Spróbuj ponownie”', async ({ page }, testInfo) => {
-  const name = `Sieć ${testInfo.project.name}`
+  const name = testName(testInfo, 'Sieć')
   await seedHabit(page, { name })
   let offline = true
   await page.route('**/api/today', (route) => (offline ? route.abort('connectionfailed') : route.continue()))
@@ -215,8 +215,8 @@ test('stan błędu: brak sieci przy wczytaniu Dziś pokazuje błąd z „Spróbu
 })
 
 test('cele dotyku: ⋯ na kartach, przyciski Stepper w arkuszu, przycisk „+250 ml”', async ({ page }, testInfo) => {
-  const a = `Bool ${testInfo.project.name}`
-  const q = `Ilość ${testInfo.project.name}`
+  const a = testName(testInfo, 'Bool')
+  const q = testName(testInfo, 'Ilość')
   await seedHabit(page, { name: a })
   await seedHabit(page, { name: q, type: 'quantity' })
   await page.goto('/today')
@@ -233,7 +233,7 @@ test('cele dotyku: ⋯ na kartach, przyciski Stepper w arkuszu, przycisk „+250
 })
 
 test('wczorajsza seria jest widoczna na karcie i dzisiejsze odhaczenie ją wydłuża', async ({ page }, testInfo) => {
-  const name = `Seria ${testInfo.project.name}`
+  const name = testName(testInfo, 'Seria')
   const id = await seedHabit(page, { name })
   await seedLog(page, id, warsawToday(-1), { status: 'done' })
   await page.goto('/today')

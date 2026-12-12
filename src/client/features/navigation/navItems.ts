@@ -1,7 +1,7 @@
-import { Calendar, CircleCheck, Ellipsis, Repeat, Target, type LucideIcon } from 'lucide-react'
+import { Calendar, CircleCheck, Ellipsis, ListTodo, Repeat, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
-  to: '/today' | '/calendar' | '/habits' | '/goals' | '/more'
+  to: '/today' | '/tasks' | '/calendar' | '/habits' | '/more'
   label: string
   icon: LucideIcon
   /** Dodatkowe prefiksy ścieżek, przy których pozycja jest aktywna. */
@@ -10,18 +10,19 @@ export interface NavItem {
 
 export const navItems: NavItem[] = [
   { to: '/today', label: 'Dziś', icon: CircleCheck },
+  { to: '/tasks', label: 'Zadania', icon: ListTodo },
   { to: '/calendar', label: 'Kalendarz', icon: Calendar },
   { to: '/habits', label: 'Nawyki', icon: Repeat },
-  { to: '/goals', label: 'Cele', icon: Target },
-  { to: '/more', label: 'Więcej', icon: Ellipsis, alsoActiveFor: ['/review', '/stats', '/journal', '/projects', '/settings'] },
+  { to: '/more', label: 'Więcej', icon: Ellipsis, alsoActiveFor: ['/goals', '/review', '/stats', '/journal', '/projects', '/settings'] },
 ]
 
 export interface MoreLink {
-  to: '/review' | '/stats' | '/journal' | '/projects' | '/settings'
+  to: '/goals' | '/review' | '/stats' | '/journal' | '/projects' | '/settings'
   label: string
 }
 
 export const moreLinks: MoreLink[] = [
+  { to: '/goals', label: 'Cele' },
   { to: '/review', label: 'Przegląd tygodnia' },
   { to: '/stats', label: 'Statystyki' },
   { to: '/journal', label: 'Dziennik' },

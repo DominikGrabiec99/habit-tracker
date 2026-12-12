@@ -1,0 +1,259 @@
+import { useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { toast } from 'sonner'
+import { queryKeys } from '@/client/lib/queryKeys'
+import { saveErrorMessage } from '@/client/lib/messages'
+import type { TodayResponse } from '@/shared/schemas/today'
+import type {
+  MoveScope,
+  TagInput,
+  TaskDetailDto,
+  TaskDto,
+  TaskInputRaw,
+  TasksDoneResponse,
+  TasksListResponse,
+} from '@/shared/schemas/tasks'
+import { tagsApi, tasksApi } from './api'
+import { formatTasks } from './format'
+
+export type TaskStatus = TaskDto['status']
+export interface TaskDetailResponse {
+  task: TaskDetailDto
+}
+
+// --- Czyste funkcje łatania cache (testowane osobno) ------------------------------------------
+
+export function withStatus(task: TaskDto, status: TaskStatus, now: string): TaskDto {
+  return { ...task, status, completedAt: status === 'done' ? (task.completedAt ?? now) : null }
+}
+
+export function mapTask(items: TaskDto[], id: number, fn: (task: TaskDto) => TaskDto): TaskDto[] {
+  return items.map((t) => (t.id === id ? fn(t) : t))
+}
+
+export function patchToday(data: TodayResponse, id: number, fn: (task: TaskDto) => TaskDto): TodayResponse {
+  return { ...data, tasks: { ...data.tasks, items: mapTask(data.tasks.items, id, fn), overdue: mapTask(data.tasks.overdue, id, fn) } }
+}
+
+export function patchOpenList(data: TasksListResponse, id: number, fn: (task: TaskDto) => TaskDto): TasksListResponse {
+  return { ...data, items: mapTask(data.items, id, fn) }
+}
+
+export function patchDonePages(
+  data: InfiniteData<TasksDoneResponse, string | null>,
+  id: number,
+  fn: (task: TaskDto) => TaskDto,
+): InfiniteData<TasksDoneResponse, string | null> {
+  return { ...data, pages: data.pages.map((p) => ({ ...p, items: mapTask(p.items, id, fn) })) }
+}
+
+export function patchDetail(data: TaskDetailResponse, fn: (task: TaskDto) => TaskDto): TaskDetailResponse {
+  return { task: { ...data.task, ...fn(data.task) } }
+}
+
+/** Zmienia status podzadania w szczególe rodzica i przelicza licznik `subtaskCount.done`. */
+export function setSubtaskStatus(detail: TaskDetailDto, subtaskId: number, status: TaskStatus): TaskDetailDto {
+  const subtasks = detail.subtasks.map((s) => (s.id === subtaskId ? { ...s, status } : s))
+  return { ...detail, subtasks, subtaskCount: { total: subtasks.length, done: subtasks.filter((s) => s.status === 'done').length } }
+}
+
+export function adjustSubtaskDone(task: TaskDto, delta: number): TaskDto {
+  const done = Math.min(task.subtaskCount.total, Math.max(0, task.subtaskCount.done + delta))
+  return { ...task, subtaskCount: { ...task.subtaskCount, done } }
+}
+
+// --- Cache ----------------------------------------------------------------------------------
+
+function invalidateTaskData(qc: QueryClient) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: queryKeys.tasks }),
+    qc.invalidateQueries({ queryKey: queryKeys.tags }),
+    qc.invalidateQueries({ queryKey: queryKeys.today }),
+  ])
+}
+
+type DonePages = InfiniteData<TasksDoneResponse, string | null>
+
+/** Łata zadanie we wszystkich zbuforowanych widokach (Dziś, lista, zrobione, szczegół). */
+function patchEverywhere(qc: QueryClient, id: number, fn: (task: TaskDto) => TaskDto) {
+  qc.setQueryData<TodayResponse>(queryKeys.today, (d) => (d ? patchToday(d, id, fn) : d))
+  qc.setQueryData<TasksListResponse>(queryKeys.tasksOpen, (d) => (d ? patchOpenList(d, id, fn) : d))
+  qc.setQueriesData<DonePages>({ queryKey: queryKeys.tasksDoneAll }, (d) => (d ? patchDonePages(d, id, fn) : d))
+  qc.setQueryData<TaskDetailResponse>(queryKeys.taskDetail(id), (d) => (d ? patchDetail(d, fn) : d))
+}
+
+function readStatus(qc: QueryClient, id: number): TaskStatus | undefined {
+  const today = qc.getQueryData<TodayResponse>(queryKeys.today)
+  const fromToday = [...(today?.tasks.items ?? []), ...(today?.tasks.overdue ?? [])].find((t) => t.id === id)
+  if (fromToday) return fromToday.status
+  const open = qc.getQueryData<TasksListResponse>(queryKeys.tasksOpen)?.items.find((t) => t.id === id)
+  if (open) return open.status
+  for (const [, data] of qc.getQueriesData<DonePages>({ queryKey: queryKeys.tasksDoneAll })) {
+    const found = data?.pages.flatMap((p) => p.items).find((t) => t.id === id)
+    if (found) return found.status
+  }
+  return qc.getQueryData<TaskDetailResponse>(queryKeys.taskDetail(id))?.task.status
+}
+
+// --- Mutacje ---------------------------------------------------------------------------------
+
+export function useCreateTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: TaskInputRaw) => tasksApi.create(input),
+    onSuccess: async () => {
+      await invalidateTaskData(qc)
+      toast.success('Dodano zadanie')
+    },
+  })
+}
+
+export function useUpdateTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: TaskInputRaw }) => tasksApi.update(id, input),
+    onSuccess: async (_data, { id }) => {
+      // Szczegół w cache jest już nieaktualny — następne otwarcie pobierze świeży.
+      void qc.invalidateQueries({ queryKey: queryKeys.taskDetail(id), refetchType: 'none' })
+      await invalidateTaskData(qc)
+      toast.success('Zapisano zmiany')
+    },
+  })
+}
+
+export function useDeleteTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => tasksApi.remove(id),
+    onSuccess: async (_data, id) => {
+      qc.removeQueries({ queryKey: queryKeys.taskDetail(id) })
+      await invalidateTaskData(qc)
+      toast.success('Usunięto zadanie')
+    },
+  })
+}
+
+export function useMoveTaskToTomorrow() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => tasksApi.moveToTomorrow(id),
+    onSuccess: async (_data, id) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.taskDetail(id), refetchType: 'none' })
+      await invalidateTaskData(qc)
+      toast.success('Przeniesiono na jutro')
+    },
+  })
+}
+
+export function useMoveManyToTomorrow() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (scope: MoveScope) => tasksApi.moveManyToTomorrow(scope),
+    onSuccess: async ({ moved }) => {
+      await invalidateTaskData(qc)
+      toast.success(`Przeniesiono ${formatTasks(moved)} na jutro`)
+    },
+  })
+}
+
+export function useAddSubtask(taskId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (title: string) => tasksApi.addSubtask(taskId, title),
+    onSuccess: () => invalidateTaskData(qc),
+  })
+}
+
+export function useDeleteSubtask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => tasksApi.remove(id),
+    onSuccess: () => invalidateTaskData(qc),
+    onError: (error) => toast.error(saveErrorMessage(error)),
+  })
+}
+
+export function useCreateTag() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: TagInput) => tagsApi.create(input),
+    onSuccess: () => invalidateTaskData(qc),
+  })
+}
+
+/**
+ * Odhaczanie zadania z optimistic update: status zmienia się od razu we wszystkich widokach,
+ * żądania jednego zadania idą po kolei (scope), a błąd wycofuje zmianę (o ile nikt jej w międzyczasie nie zmienił).
+ * Po ostatniej mutacji odświeżamy dane (serwer mógł utworzyć następne wystąpienie serii).
+ */
+export function useTaskStatusMutation(id: number, options: { undoToast?: boolean } = {}) {
+  const qc = useQueryClient()
+  const mutateRef = useRef<(vars: { status: TaskStatus }) => void>(() => undefined)
+  const mutation = useMutation({
+    mutationKey: ['taskStatus'],
+    scope: { id: `task-${id}` },
+    mutationFn: ({ status }: { status: TaskStatus }) => tasksApi.setStatus(id, status),
+    onMutate: async ({ status }) => {
+      await qc.cancelQueries({ queryKey: queryKeys.tasks })
+      await qc.cancelQueries({ queryKey: queryKeys.today })
+      const previous = readStatus(qc, id)
+      patchEverywhere(qc, id, (t) => withStatus(t, status, new Date().toISOString()))
+      return { previous }
+    },
+    onError: (error, { status }, context) => {
+      if (context?.previous && readStatus(qc, id) === status) {
+        const previous = context.previous
+        patchEverywhere(qc, id, (t) => withStatus(t, previous, new Date().toISOString()))
+      }
+      toast.error(saveErrorMessage(error))
+    },
+    onSuccess: (_data, { status }) => {
+      if (options.undoToast && status === 'done') {
+        toast('Zrobione', {
+          action: {
+            label: 'Cofnij',
+            onClick: () => mutateRef.current({ status: 'todo' }),
+          },
+        })
+      }
+    },
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['taskStatus'] }) === 1) void invalidateTaskData(qc)
+    },
+  })
+  // „Cofnij” w toaście wywołuje tę samą mutację (optimistic update, scope, wycofanie błędu).
+  const { mutate } = mutation
+  useEffect(() => {
+    mutateRef.current = mutate
+  }, [mutate])
+  return mutation
+}
+
+/** Odhaczanie podzadania (optimistic na szczególe rodzica i liczniku w listach). */
+export function useSubtaskStatusMutation(parentId: number, id: number) {
+  const qc = useQueryClient()
+  const apply = (status: TaskStatus, delta: number) => {
+    qc.setQueryData<TaskDetailResponse>(queryKeys.taskDetail(parentId), (d) => (d ? { task: setSubtaskStatus(d.task, id, status) } : d))
+    patchEverywhere(qc, parentId, (t) => adjustSubtaskDone(t, delta))
+  }
+  return useMutation({
+    mutationKey: ['taskStatus'],
+    scope: { id: `task-${id}` },
+    mutationFn: ({ status }: { status: TaskStatus }) => tasksApi.setStatus(id, status),
+    onMutate: async ({ status }) => {
+      await qc.cancelQueries({ queryKey: queryKeys.tasks })
+      const previous = qc.getQueryData<TaskDetailResponse>(queryKeys.taskDetail(parentId))?.task.subtasks.find((s) => s.id === id)?.status
+      if (previous === status) return { previous }
+      apply(status, status === 'done' ? 1 : -1)
+      return { previous }
+    },
+    onError: (error, { status }, context) => {
+      const current = qc.getQueryData<TaskDetailResponse>(queryKeys.taskDetail(parentId))?.task.subtasks.find((s) => s.id === id)?.status
+      if (context?.previous && context.previous !== status && current === status) apply(context.previous, status === 'done' ? -1 : 1)
+      toast.error(saveErrorMessage(error))
+    },
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['taskStatus'] }) === 1) void invalidateTaskData(qc)
+    },
+  })
+}

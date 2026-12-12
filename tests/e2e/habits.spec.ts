@@ -1,5 +1,5 @@
 import { clearActiveHabits, expectTouchTarget, seedHabit, seedLog, warsawToday } from './habit-helpers'
-import { expect, loginWithPassword, shot, test } from './fixtures'
+import { expect, loginWithPassword, shot, test, testName } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
   await loginWithPassword(page)
@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('dodanie nawyku tak/nie: walidacja pustej nazwy przy polu, potem toast i wiersz na liście', async ({ page }, testInfo) => {
-  const name = `Czytanie ${testInfo.project.name}`
+  const name = testName(testInfo, 'Czytanie')
   await page.getByRole('button', { name: 'Nowy nawyk' }).click()
   const dialog = page.getByRole('dialog', { name: 'Nowy nawyk' })
   await expect(dialog).toBeVisible()
@@ -29,7 +29,7 @@ test('dodanie nawyku tak/nie: walidacja pustej nazwy przy polu, potem toast i wi
 })
 
 test('dodanie nawyku ilościowego (ml, cel 2000, krok 250)', async ({ page }, testInfo) => {
-  const name = `Woda ${testInfo.project.name}`
+  const name = testName(testInfo, 'Woda')
   await page.getByRole('button', { name: 'Nowy nawyk' }).click()
   const dialog = page.getByRole('dialog', { name: 'Nowy nawyk' })
   await dialog.getByLabel('Nazwa').fill(name)
@@ -51,7 +51,7 @@ test('dodanie nawyku ilościowego (ml, cel 2000, krok 250)', async ({ page }, te
 })
 
 test('dodanie nawyku „3× w tygodniu”', async ({ page }, testInfo) => {
-  const name = `Siłownia ${testInfo.project.name}`
+  const name = testName(testInfo, 'Siłownia')
   await page.getByRole('button', { name: 'Nowy nawyk' }).click()
   const dialog = page.getByRole('dialog', { name: 'Nowy nawyk' })
   await dialog.getByLabel('Nazwa').fill(name)
@@ -67,7 +67,7 @@ test('dodanie nawyku „3× w tygodniu”', async ({ page }, testInfo) => {
 test('wybrane dni: walidacja braku dni przy polu', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Nowy nawyk' }).click()
   const dialog = page.getByRole('dialog', { name: 'Nowy nawyk' })
-  await dialog.getByLabel('Nazwa').fill(`Dni ${testInfo.project.name}`)
+  await dialog.getByLabel('Nazwa').fill(testName(testInfo, 'Dni'))
   await dialog.getByRole('radio', { name: 'Wybrane dni' }).click()
   const toolbar = dialog.getByRole('toolbar', { name: 'Dni tygodnia' })
   for (const day of ['Pn', 'Wt', 'Śr', 'Cz', 'Pt']) await toolbar.getByRole('button', { name: day }).click()
@@ -79,7 +79,7 @@ test('wybrane dni: walidacja braku dni przy polu', async ({ page }, testInfo) =>
 })
 
 test('edycja: typ jest zablokowany, zapis zmienia nazwę', async ({ page }, testInfo) => {
-  const name = `Edycja ${testInfo.project.name}`
+  const name = testName(testInfo, 'Edycja')
   await seedHabit(page, { name, type: 'quantity' })
   await page.reload()
   await page.getByRole('button', { name: `Edytuj nawyk ${name}` }).click()
@@ -96,7 +96,7 @@ test('edycja: typ jest zablokowany, zapis zmienia nazwę', async ({ page }, test
 })
 
 test('archiwizacja przez AlertDialog, „Cofnij”, sekcja Zarchiwizowane i „Przywróć”', async ({ page }, testInfo) => {
-  const name = `Archiwum ${testInfo.project.name}`
+  const name = testName(testInfo, 'Archiwum')
   await seedHabit(page, { name })
   await page.goto('/today')
   await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
@@ -132,7 +132,7 @@ test('archiwizacja przez AlertDialog, „Cofnij”, sekcja Zarchiwizowane i „P
 })
 
 test('toast „Cofnij” przywraca zarchiwizowany nawyk', async ({ page }, testInfo) => {
-  const name = `Cofnij ${testInfo.project.name}`
+  const name = testName(testInfo, 'Cofnij')
   await seedHabit(page, { name })
   await page.reload()
   await page.getByRole('button', { name: `Edytuj nawyk ${name}` }).click()
@@ -144,8 +144,8 @@ test('toast „Cofnij” przywraca zarchiwizowany nawyk', async ({ page }, testI
 })
 
 test('zmiana kolejności przyciskami Przenieś w górę/dół', async ({ page }, testInfo) => {
-  const a = `Alfa ${testInfo.project.name}`
-  const b = `Beta ${testInfo.project.name}`
+  const a = testName(testInfo, 'Alfa')
+  const b = testName(testInfo, 'Beta')
   await seedHabit(page, { name: a })
   await seedHabit(page, { name: b })
   await page.reload()
@@ -168,8 +168,8 @@ test('zmiana kolejności przyciskami Przenieś w górę/dół', async ({ page },
 })
 
 test('klik wiersza zmienia ?habit= i kartę szczegółu', async ({ page }, testInfo) => {
-  const a = `Pierwszy ${testInfo.project.name}`
-  const b = `Drugi ${testInfo.project.name}`
+  const a = testName(testInfo, 'Pierwszy')
+  const b = testName(testInfo, 'Drugi')
   const idA = await seedHabit(page, { name: a })
   const idB = await seedHabit(page, { name: b })
   await page.goto('/habits')
@@ -183,7 +183,7 @@ test('klik wiersza zmienia ?habit= i kartę szczegółu', async ({ page }, testI
 })
 
 test('heatmapa: 84 komórki, podsumowanie, po odhaczeniu dziś komórka zrobiona i seria 1; kropki tygodnia', async ({ page }, testInfo) => {
-  const name = `Heatmapa ${testInfo.project.name}`
+  const name = testName(testInfo, 'Heatmapa')
   const id = await seedHabit(page, { name })
   await page.goto(`/habits?habit=${id}`)
 
@@ -210,8 +210,8 @@ test('stan pusty: brak nawyków pokazuje zachętę do dodania pierwszego', async
 })
 
 test('lista nawyków: cztery wiersze (zrzut ekranu)', async ({ page }, testInfo) => {
-  for (const n of ['Czytanie', 'Woda', 'Spacer']) await seedHabit(page, { name: `${n} ${testInfo.project.name}`, type: n === 'Woda' ? 'quantity' : 'bool' })
-  await seedHabit(page, { name: `Trening ${testInfo.project.name}`, schedule: { type: 'per_week', times: 3 } })
+  for (const n of ['Czytanie', 'Woda', 'Spacer']) await seedHabit(page, { name: testName(testInfo, n), type: n === 'Woda' ? 'quantity' : 'bool' })
+  await seedHabit(page, { name: testName(testInfo, 'Trening'), schedule: { type: 'per_week', times: 3 } })
   await page.reload()
   await expect(page.getByRole('region', { name: 'Twoje nawyki' }).getByRole('list').first().getByRole('listitem')).toHaveCount(4)
   if (testInfo.project.name === 'mobile') await shot(page, testInfo, 'habits-list')
