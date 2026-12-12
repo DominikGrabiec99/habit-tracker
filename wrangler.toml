@@ -14,4 +14,13 @@ database_name = "habit-tracker"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "drizzle"
 
-# Sekrety (SETUP_CODE) tylko przez `wrangler secret put` / lokalnie `.dev.vars`.
+[vars]
+# Publiczny klucz VAPID (base64url) — wygeneruj `node scripts/generate-vapid.mjs` (patrz README, „Powiadomienia”).
+# Pusty = powiadomienia wyłączone. Klucz prywatny i VAPID_SUBJECT to sekrety.
+VAPID_PUBLIC_KEY = ""
+
+# Cron co 15 minut (UTC); handler `scheduled` sam przelicza czas Warszawy (DST).
+[triggers]
+crons = ["*/15 * * * *"]
+
+# Sekrety (SETUP_CODE, VAPID_PRIVATE_KEY, VAPID_SUBJECT) tylko przez `wrangler secret put` / lokalnie `.dev.vars`.

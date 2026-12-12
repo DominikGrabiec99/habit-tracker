@@ -14,6 +14,7 @@ import {
   AlertDialogTrigger,
 } from '@/client/components/organisms/AlertDialog'
 import { isApiError } from '@/client/lib/api'
+import { clearPersistedCache } from '@/client/lib/persistence'
 import { useLogoutMutation } from './hooks'
 
 export function LogoutSection() {
@@ -28,6 +29,7 @@ export function LogoutSection() {
     logout.mutate(undefined, {
       onSuccess: () => {
         qc.clear()
+        void clearPersistedCache()
         router.history.push('/login')
       },
       onError: (e) => setError(isApiError(e) ? e.message : 'Nie udało się wylogować. Spróbuj ponownie.'),

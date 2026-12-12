@@ -2,6 +2,12 @@ export interface Env {
   DB: D1Database
   /** Secret: kod jednorazowej konfiguracji konta (wrangler secret / .dev.vars). */
   SETUP_CODE?: string
+  /** Klucz VAPID (publiczny, base64url, `[vars]`). Pusty = powiadomienia wyłączone. */
+  VAPID_PUBLIC_KEY?: string
+  /** Secret: klucz prywatny VAPID (base64url `d` z JWK). */
+  VAPID_PRIVATE_KEY?: string
+  /** Secret: `mailto:` albo `https:` kontaktu do usługi push. */
+  VAPID_SUBJECT?: string
 }
 
 export interface SessionInfo {

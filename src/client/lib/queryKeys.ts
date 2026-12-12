@@ -18,6 +18,10 @@ export const queryKeys = {
   goalOptions: ['goals', 'options'] as const,
   calendar: ['calendar'] as const,
   calendarRange: (from: string, to: string) => ['calendar', from, to] as const,
+  pushState: ['push', 'state'] as const,
+  notificationSettings: ['settings', 'notifications'] as const,
+  /** Stan przeglądarki (nie z serwera) — nie jest persystowany. */
+  browserPush: ['browser', 'push'] as const,
   icsLink: ['settings', 'ics'] as const,
   journal: ['journal'] as const,
   journalList: ['journal', 'list'] as const,

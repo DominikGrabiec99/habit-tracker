@@ -1,7 +1,10 @@
 import { app } from './app'
+import { runScheduled } from './cron'
 import type { Env } from './env'
 
 export default {
   fetch: app.fetch,
-  scheduled: async (_controller: ScheduledController, _env: Env, _ctx: ExecutionContext): Promise<void> => {},
+  scheduled: (controller: ScheduledController, env: Env, ctx: ExecutionContext): void => {
+    ctx.waitUntil(runScheduled(env, new Date(controller.scheduledTime)))
+  },
 } satisfies ExportedHandler<Env>

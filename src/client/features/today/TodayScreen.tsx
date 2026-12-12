@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/client/components/atoms/Button'
 import { EmptyState } from '@/client/components/organisms/EmptyState'
@@ -37,8 +37,17 @@ export function TodayScreen() {
   const [openTaskId, setOpenTaskId] = useState<number | null>(null)
   const [planOpen, setPlanOpen] = useState(false)
   const [summaryOpen, setSummaryOpen] = useState(false)
+  const wantsSummary = useSearch({ strict: false, select: (s) => s['summary'] === 1 })
+  const navigate = useNavigate()
 
   const data = query.data
+
+  // Wejście z powiadomienia (?summary=1): podsumowanie otwiera się, gdy dane są gotowe; zamknięcie czyści adres.
+  const summaryShown = summaryOpen || (wantsSummary && data !== undefined)
+  const onSummaryOpenChange = (open: boolean) => {
+    setSummaryOpen(open)
+    if (!open && wantsSummary) void navigate({ to: '/today', search: {}, replace: true })
+  }
   const date = data?.date ?? currentDay
   const moreHabit: TodayHabit | null = data?.habits.items.find((h) => h.id === moreHabitId) ?? null
 
@@ -100,7 +109,7 @@ export function TodayScreen() {
       <HabitFormSheet open={formOpen} onOpenChange={setFormOpen} />
       <AddTaskFlow open={addTaskOpen} onOpenChange={setAddTaskOpen} />
       {data ? <PlanSheet open={planOpen} onOpenChange={setPlanOpen} today={data} /> : null}
-      {data ? <DaySummarySheet open={summaryOpen} onOpenChange={setSummaryOpen} today={data} /> : null}
+      {data ? <DaySummarySheet open={summaryShown} onOpenChange={onSummaryOpenChange} today={data} /> : null}
       <TaskSheet open={openTaskId !== null} onOpenChange={(o) => !o && setOpenTaskId(null)} taskId={openTaskId ?? undefined} />
     </>
   )

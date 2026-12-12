@@ -1,2 +1,11 @@
-# Skopiuj do .dev.vars (plik jest w .gitignore). Wartość testowa — tylko lokalnie.
+# Skopiuj do `.dev.vars` (plik jest w .gitignore). Lokalnie czytane przez `wrangler dev` / `vite dev`.
+# Na produkcji: `wrangler secret put <NAZWA>`.
+
+# Kod jednorazowej konfiguracji konta (ekran „Konfiguracja”).
 SETUP_CODE=local-setup-code-change-me
+
+# Web Push (patrz README, „Powiadomienia”). Parę kluczy wygeneruje `node scripts/generate-vapid.mjs`.
+# Klucz publiczny (VAPID_PUBLIC_KEY) jest w wrangler.toml [vars]; lokalnie można go nadpisać tutaj.
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:twoj@adres.pl
+# VAPID_PUBLIC_KEY=
