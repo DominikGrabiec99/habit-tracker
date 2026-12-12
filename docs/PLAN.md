@@ -104,6 +104,9 @@ Cele i plan dnia (etap 4):
 | `/api/tasks`, `POST /api/tasks/move-to-tomorrow` | CRUD zadań, przenoszenie |
 | `/api/goals` (`?period&start`, `/options`, `/:id`, `PATCH /:id/progress`, `PATCH /:id/status`) | Cele: lista okresu z celami nadrzędnymi, CRUD, ręczny postęp, status |
 | `/api/plan/:date` | Top 3 na dziś / jutro |
+| `GET /api/calendar?from&to` | Kalendarz: zadania główne z datą w zakresie (≤ 42 dni, todo i done) + tagi, a dla zakresu ≤ 7 dni nawyki należne; jeden `db.batch()` |
+| `PATCH /api/tasks/:id/schedule` | Zmiana terminu (data + godzina; bez godziny czyści czas trwania) — przeciąganie w kalendarzu |
+| `GET/POST /api/settings/ics` | Link subskrypcji .ics: odczyt / utworzenie lub wymiana tokenu (z sesją) |
 | `/api/journal` (kursor), `/api/journal/:date` | Dziennik: lista, odczyt i zapis wpisu |
 | `/api/reviews` | Przeglądy tygodnia (etap 7) |
 | `/api/projects`, `/api/projects/:id/milestones` | Projekty |
@@ -114,6 +117,13 @@ Cele i plan dnia (etap 4):
 | Cron co 15 min | Przypomnienia nawyków |
 | Cron 07:30 / 21:00 (Warszawa) | „Zaplanuj dzień” / „Zrób podsumowanie” |
 | Cron niedziela 19:00 | „Przegląd tygodnia” |
+
+Kalendarz (etap 5):
+- **Dane**: `GET /api/calendar` zwraca zadania główne z datą w zakresie (`tasks(status, date)` z `status IN` i `+parent_id`, limit 600 + `truncated`), wszystkie tagi i — tylko gdy zakres ≤ 7 dni — nawyki o harmonogramie dziennym / wybranych dni (bez „X razy w tygodniu”, bo nie mają dnia; bez archiwalnych; maska dni + `start_date`, bez serii). Brak migracji: istniejące indeksy wystarczają.
+- **Stan widoku** w adresie: `/calendar?view=day|week|month&date=YYYY-MM-DD` (domyślnie tydzień i dziś; nawigacja `replace`, tap w dzień w miesiącu/tygodniu `push`). Miesiąc = siatka 6 × 7 od poniedziałku, tydzień pn–nd.
+- **Siatka godzin** 06:00–23:00 (56 px/h), blok = `start_time` + `duration_min` (domyślnie 30 min; minimalna wysokość 25 min; nakładające się dzielą szerokość kolumny — klastry z kolumnami zachłannie). Zadania bez godziny w wierszu „Bez godziny:”. Kolor bloku = pierwszy tag (jasne tło + ciemny tekst, kontrast ≥ 4.5:1 w teście), zrobione szare i przekreślone. Zadania sprzed 06:00 są przycięte do góry siatki (bez osobnego wiersza).
+- **Przeciąganie**: pointer events, własna implementacja (bez bibliotek); mysz po 5 px, dotyk po przytrzymaniu 300 ms (wcześniejszy ruch = przewijanie); krok 15 min; Escape anuluje. Zapis przez `PATCH /tasks/:id/schedule` z optimistic update (wszystkie zbuforowane zakresy kalendarza), rollbackiem i toastem. Alternatywa bez przeciągania: pola daty i godziny w TaskSheet. Tap w puste miejsce → szybkie dodanie z datą i godziną zaokrągloną w dół do 30 min; przycisk „+” w nagłówku dodaje zadanie na dziś (lub dzień widoku).
+- **Subskrypcja .ics** (`GET /api/calendar.ics?token=…`, publiczna): token = 32 losowe bajty base64url w `settings.ics_token`, porównanie przez SHA-256 + stały czas; brak / zły token / brak linku → 404. Zawartość: zadania główne z datą od dziś − 30 do dziś + 180 dni (todo i done; zrobione z prefiksem „✓”), limit 1000 zdarzeń. Zadania z godziną: `DTSTART/DTEND;TZID=Europe/Warsaw` (czas lokalny + `VTIMEZONE` z regułami DST; domyślnie 30 min), bez godziny: całodniowe `VALUE=DATE`. `UID` = `task-<id>@habit-tracker`. Escapowanie `\ ; ,` i nowych linii, zawijanie linii do 75 oktetów UTF-8 (bez dzielenia znaków). **Zadania powtarzane: tylko istniejące wystąpienia (bez RRULE)** — zawsze jest jedno otwarte, następne pojawi się po odhaczeniu. Klient kalendarza odświeża subskrypcję sam, z opóźnieniem. Wymiana linku w Ustawieniach (AlertDialog) unieważnia stary; token nie jest ograniczany throttlingiem (256 bitów entropii).
 
 ---
 
@@ -154,9 +164,10 @@ Konfiguracja (raz), Logowanie, Dziś (z kartą „Top 3 na dziś” i celami dni
 - [x] Dziennik (`/journal`): lista dni z paginacją, edycja wpisu z ostatnich 7 dni
 
 ### Etap 5 — Kalendarz
-- [ ] Widoki dzień / tydzień / miesiąc, bloki czasu
-- [ ] Przeciąganie zadań między dniami i godzinami
-- [ ] Endpoint `.ics` z tokenem
+- [x] Widoki dzień / tydzień / miesiąc, bloki czasu
+- [x] Przeciąganie zadań między dniami i godzinami
+- [x] Endpoint `.ics` z tokenem
+- [x] Ustawienia: sekcja „Kalendarz w telefonie” (utwórz / kopiuj / wygeneruj nowy link, instrukcje iPhone i Google) — link .ics zrobiony tu, nie w etapie 8
 
 ### Etap 6 — PWA i powiadomienia
 - [ ] Manifest, ikony, service worker, tryb offline (odczyt)
@@ -169,7 +180,7 @@ Konfiguracja (raz), Logowanie, Dziś (z kartą „Top 3 na dziś” i celami dni
 
 ### Etap 8 — Projekty i dopracowanie
 - [ ] Projekty i kamienie milowe
-- [ ] Ustawienia: urządzenia, zmiana hasła, link .ics, motyw ciemny, eksport JSON
+- [ ] Ustawienia: urządzenia, zmiana hasła, motyw ciemny, eksport JSON
 - [ ] Stany puste, testy e2e kluczowych ścieżek, przegląd dostępności
 - [ ] Wszystkie nieblokujące sugestie z review etapów 1–4 (lista niżej)
 

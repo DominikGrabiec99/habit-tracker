@@ -69,13 +69,14 @@ export function adjustSubtaskDone(task: TaskDto, delta: number): TaskDto {
 
 // --- Cache ----------------------------------------------------------------------------------
 
-function invalidateTaskData(qc: QueryClient) {
+export function invalidateTaskData(qc: QueryClient) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: queryKeys.tasks }),
     qc.invalidateQueries({ queryKey: queryKeys.tags }),
     qc.invalidateQueries({ queryKey: queryKeys.today }),
     // Postęp celów ze źródłem „zadania”.
     qc.invalidateQueries({ queryKey: queryKeys.goals }),
+    qc.invalidateQueries({ queryKey: queryKeys.calendar }),
   ])
 }
 
