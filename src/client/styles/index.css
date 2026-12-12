@@ -1,5 +1,4 @@
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/space-grotesk';
+@import './fonts.css';
 @import 'tw-animate-css';
 @import './tokens.css';
 

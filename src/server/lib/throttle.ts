@@ -5,6 +5,9 @@ import { AppError } from '../middleware/errors'
 
 export type { ThrottleKey }
 
+/** Klucz limitu zmiany hasła — osobny od logowania, żeby zmiana hasła nie zerowała licznika prób logowania. */
+export const passwordKey = (ip: string): ThrottleKey => `password:${ip}`
+
 /** Klucz limitu logowania dla danego adresu klienta. */
 export const loginKey = (ip: string): ThrottleKey => `login:${ip}`
 export { resetThrottleQuery } from '@/db/queries/throttle'

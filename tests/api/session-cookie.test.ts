@@ -89,7 +89,7 @@ describe('session cookie attributes', () => {
         headers: { origin: 'http://localhost', 'content-type': 'application/json' },
         body: JSON.stringify({ method: 'password', password: TEST_PASSWORD }),
       },
-      testEnv(),
+      testEnv({ PUBLIC_ORIGIN: 'http://localhost' }),
     )
     expect(res.status).toBe(200)
     expect(res.headers.get('set-cookie') ?? '').toMatch(/^__Host-ht_session=.*;\s*Secure/i)

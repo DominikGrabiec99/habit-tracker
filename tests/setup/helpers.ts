@@ -19,7 +19,7 @@ export interface CallOptions {
 }
 
 export function call(path: string, opts: CallOptions = {}): Promise<Response> {
-  const headers: Record<string, string> = { origin: ORIGIN, ...opts.headers }
+  const headers: Record<string, string> = { origin: ORIGIN, 'cf-connecting-ip': '203.0.113.7', ...opts.headers }
   const method = opts.method ?? (opts.body !== undefined ? 'POST' : 'GET')
   if (opts.body !== undefined) headers['content-type'] = 'application/json'
   if (opts.cookie) headers['cookie'] = opts.cookie

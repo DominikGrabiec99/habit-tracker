@@ -284,7 +284,19 @@ Decyzje (etap 8, część B — szczegóły przy pozycjach listy wyżej):
 - **Throttle**: logowanie i zmiana hasła per IP (`login:<ip>`), `setup` globalny.
 - **Pomiary CPU / planów**: lista celów (EXPLAIN, ~2 ms przy 800 celach) i statystyki roczne (7,9 → 2,3 ms) — patrz pozycje.
 
-### Etap 9 — Sprzątanie i wydajność
+### Etap 9a — Poprawki z review etapu 8 i drobne sprzątanie (zrobione)
+
+- [x] Usunięto nieużywane zależności (`zustand`, `workbox-window`, `workbox-build`) i pliki (`molecules/Tabs`, `organisms/Dialog`).
+- [x] Fonty tylko w podzbiorach `latin` + `latin-ext` (mniejszy precache SW).
+- [x] Eksport JSON: pomiar CPU — zmierzone: 3 lata × 30 nawyków = 32 850 wpisów, 3,3 MB, ok. 98 ms czasu ściany lokalnie (ryzyko dla 10 ms CPU) → eksport porcjami `?part=core` / `?part=habitLogs&after=`, plik składa klient (`GET /api/export?part=core|habitLogs`).
+- [x] Throttle IPv6: klucz per prefiks /64 zamiast pełnego adresu.
+- [x] Na produkcji (`PUBLIC_ORIGIN` na https) odrzucać żądania auth bez `CF-Connecting-IP` zamiast wspólnego klucza `local`.
+- [x] Eksport JSON: paginacja/strumieniowanie przy dużej historii (łącznie z pomiarem CPU wyżej).
+- [x] Sprzątanie wygasłych wpisów tabeli `throttle` w cronie `daily`.
+- [x] Osobny klucz throttle `password:<ip>` dla zmiany hasła (bez zerowania licznika logowania).
+- [x] `GET /api/projects/:id`: `LIMIT limit+1` w SQL zamiast obcinania zadań w JS.
+
+### Etap 9b (po odnowieniu limitu) — Sprzątanie i wydajność
 
 Na podstawie audytu kodu z 12.12.2026 (na prośbę właściciela: bez powtórzeń w kodzie, lepsza wydajność).
 
@@ -298,24 +310,14 @@ Na podstawie audytu kodu z 12.12.2026 (na prośbę właściciela: bez powtórze�
 - [ ] E2E: `tests/e2e/helpers/{date,locators,seed}.ts` z importem dat z `src/shared/date` (zamiast lokalnych `weekStart`, `addWeeks`, `dayProgress`).
 
 **Martwy kod**
-- [ ] Usunąć nieużywane zależności (`zustand`, `workbox-window`, ew. `workbox-build`) i pliki (`molecules/Tabs`, `organisms/Dialog`, jeśli dalej nieużywane) oraz nieużywane eksporty.
+- [ ] Nieużywane eksporty (razem z knip).
 - [ ] Dodać `knip` (skrypt `npm run knip`) i wyczyścić zgłoszenia.
 
 **Wydajność**
-- [ ] Fonty tylko w podzbiorach `latin` + `latin-ext` (mniejszy precache SW).
 - [ ] Loadery tras z `queryClient.prefetchQuery` (today, tasks, habits, goals, calendar, stats, projects).
 - [ ] Persystencja cache: whitelista zapytań (`shouldDehydrateQuery`) albo krótszy `gcTime` dla stats/calendar/detali.
 - [ ] `invalidateTaskData`: bez `tags` przy zmianie statusu.
 - [ ] Mutacje celów i nawyków: odczyty walidujące w jednym `db.batch()`, update + odczyt razem.
-- [ ] Eksport JSON: pomiar CPU przy dużej historii; w razie potrzeby eksport porcjami.
-
-**Sugestie z review etapu 8 (PR #11), zaakceptowane przez właściciela 12.12.2026**
-- [ ] Throttle IPv6: klucz per prefiks /64 zamiast pełnego adresu.
-- [ ] Na produkcji (`PUBLIC_ORIGIN` na https) odrzucać żądania auth bez `CF-Connecting-IP` zamiast wspólnego klucza `local`.
-- [ ] Eksport JSON: paginacja/strumieniowanie przy dużej historii (łącznie z pomiarem CPU wyżej).
-- [ ] Sprzątanie wygasłych wpisów tabeli `throttle` w cronie `daily`.
-- [ ] Osobny klucz throttle `password:<ip>` dla zmiany hasła (bez zerowania licznika logowania).
-- [ ] `GET /api/projects/:id`: `LIMIT limit+1` w SQL zamiast obcinania zadań w JS.
 
 Pominięte świadomie (duży koszt, mały zysk): `zod/mini` na kliencie, React Compiler.
 

@@ -74,12 +74,36 @@ describe('throttle per IP and during a lock', () => {
     expect((await loginFrom('203.0.113.2', TEST_PASSWORD)).status).toBe(200)
   })
 
-  it('a successful login removes stale throttle rows of other IPs', async () => {
+  it('treats IPv6 addresses of one /64 as one client', async () => {
     await setupAccount()
-    await loginFrom('203.0.113.9')
-    await env.DB.prepare("UPDATE throttle SET window_start = window_start - 2000000 WHERE key = 'login:203.0.113.9'").run()
-    expect((await loginFrom('203.0.113.2', TEST_PASSWORD)).status).toBe(200)
-    expect(await env.DB.prepare("SELECT key FROM throttle WHERE key = 'login:203.0.113.9'").first()).toBeNull()
+    for (let i = 0; i < 5; i++) await loginFrom(`2001:db8:1:2::${i + 1}`)
+    expect((await loginFrom('2001:DB8:1:2:ffff::9', TEST_PASSWORD)).status).toBe(429)
+    expect((await loginFrom('2001:db8:1:3::1', TEST_PASSWORD)).status).toBe(200)
+    expect(await env.DB.prepare("SELECT key FROM throttle WHERE key = 'login:2001:0db8:0001:0002::/64'").first()).not.toBeNull()
+  })
+
+  it('rejects auth requests without CF-Connecting-IP in production (https), allows them locally', async () => {
+    await setupAccount()
+    const body = { method: 'password', password: TEST_PASSWORD }
+    const prod = await call('/api/auth/login', { body, headers: { 'cf-connecting-ip': '' } })
+    expect(prod.status).toBe(400)
+    expect(((await prod.json()) as { error: { message: string } }).error.message).toMatch(/adres/)
+    const local = await call('/api/auth/login', { body, headers: { 'cf-connecting-ip': '' }, env: { PUBLIC_ORIGIN: '' } })
+    expect(local.status).toBe(200)
+  })
+
+  it('changing the password uses its own counter and does not reset the login counter', async () => {
+    const cookie = await setupAccount()
+    for (let i = 0; i < 3; i++) await loginFrom('203.0.113.7')
+    const change = await call('/api/auth/password', {
+      cookie,
+      body: { currentPassword: TEST_PASSWORD, newPassword: 'nowe-haslo-12345' },
+      headers: { 'cf-connecting-ip': '203.0.113.7' },
+    })
+    expect(change.status).toBe(200)
+    const login = await env.DB.prepare("SELECT failures FROM throttle WHERE key = 'login:203.0.113.7'").first<{ failures: number }>()
+    expect(login?.failures).toBe(3)
+    expect(await env.DB.prepare("SELECT key FROM throttle WHERE key = 'password:203.0.113.7'").first()).toBeNull()
   })
 })
 

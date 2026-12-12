@@ -28,7 +28,7 @@ import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../lib/
 import { hashPassword, verifyPassword } from '../lib/password'
 import { buildSession } from '../lib/session'
 import { clientIp } from '../lib/clientIp'
-import { loginKey, reserveAttempt, resetThrottleQuery, staleThrottleQuery } from '../lib/throttle'
+import { loginKey, passwordKey, reserveAttempt, resetThrottleQuery } from '../lib/throttle'
 import {
   authenticationOptions,
   CHALLENGE_TTL_MS,
@@ -89,7 +89,7 @@ authRoutes.post('/login', async (c) => {
 
     const session = await buildSession(db, input.deviceName ?? null, now)
     const rehash = result.needsRehash ? [upsertSettingQuery(db, 'password_hash', await hashPassword(input.password), now)] : []
-    await db.batch([session.query, deleteExpiredSessionsQuery(db, now), resetThrottleQuery(db, loginKey(clientIp(c))), staleThrottleQuery(db, nowMs), ...rehash])
+    await db.batch([session.query, deleteExpiredSessionsQuery(db, now), resetThrottleQuery(db, loginKey(clientIp(c))), ...rehash])
     setSessionCookie(c, session.token)
     return c.json({ ok: true })
   }
@@ -217,12 +217,13 @@ authRoutes.delete('/passkeys/:credentialId{[A-Za-z0-9_-]{1,512}}', async (c) => 
   return c.body(null, 204)
 })
 
-/** Zmiana hasła: ten sam throttle co logowanie, po zmianie inne sesje są unieważniane. */
+/** Zmiana hasła: osobny licznik `password:<ip>` (nie zeruje licznika logowania), po zmianie inne sesje są unieważniane. */
 authRoutes.post('/password', async (c) => {
   const db = getDb(c.env.DB)
   const input = await parseJson(c, changePasswordRequestSchema)
   // Atomowa rezerwacja próby przed PBKDF2 (jak przy logowaniu).
-  await reserveAttempt(db, loginKey(clientIp(c)), Date.now())
+  const key = passwordKey(clientIp(c))
+  await reserveAttempt(db, key, Date.now())
   const stored = (await getSettings(db, ['password_hash']))['password_hash']
   const result = stored ? await verifyPassword(input.currentPassword, stored) : { valid: false, needsRehash: false }
   if (!stored || !result.valid) {
@@ -232,7 +233,7 @@ authRoutes.post('/password', async (c) => {
   await db.batch([
     upsertSettingQuery(db, 'password_hash', hash, nowIso()),
     revokeOtherSessionsQuery(db, c.get('session').id),
-    resetThrottleQuery(db, loginKey(clientIp(c))),
+    resetThrottleQuery(db, key),
   ])
   return c.json({ ok: true })
 })

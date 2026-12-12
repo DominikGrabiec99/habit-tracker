@@ -12,6 +12,7 @@ import { addDays, nowIso, startOfWeek, weekdayIndex } from '@/shared/date'
 import { isHabitDueToday } from '@/shared/habits'
 import { NOTIFICATION_SETTINGS_KEY, parseNotificationSettings, pluralTasks, type PushPayload } from '@/shared/notifications'
 import type { Env } from '../env'
+import { staleThrottleQuery } from '../lib/throttle'
 import { createSender, vapidFromEnv } from '../push/send'
 import { inWindow, windowFor } from './window'
 
@@ -31,10 +32,12 @@ export interface CronSummary {
  */
 export async function runScheduled(env: Env, now: Date = new Date()): Promise<CronSummary> {
   const summary: CronSummary = { notifications: 0 }
-  const vapid = vapidFromEnv(env)
-  if (!vapid) return summary
   const db = getDb(env.DB)
   const win = windowFor(now)
+  // Pierwsze okno doby: sprzątanie wygasłych wpisów throttle (niezależnie od konfiguracji push).
+  if (win.fromMinutes === 0) await staleThrottleQuery(db, now.getTime())
+  const vapid = vapidFromEnv(env)
+  if (!vapid) return summary
   const [subs, settingRows] = await db.batch([listSubscriptionsQuery(db), settingsQuery(db, [NOTIFICATION_SETTINGS_KEY])])
   // Pierwsze okno doby: sprzątanie dziennika sprzed tygodnia.
   if (win.fromMinutes === 0) await prunePushLogQuery(db, addDays(win.day, -7))
