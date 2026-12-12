@@ -105,3 +105,15 @@ export function warsawDayStartUtc(day: string): string {
 export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate()
 }
+
+const timeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: APP_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** Godzina „HH:MM” w strefie Europe/Warsaw dla podanej chwili. */
+export function nowTimeInWarsaw(now: Date = new Date()): string {
+  return timeFormatter.format(now)
+}

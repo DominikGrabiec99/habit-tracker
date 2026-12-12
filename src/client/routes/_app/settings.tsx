@@ -5,6 +5,7 @@ import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 import { LogoutSection } from '@/client/features/auth/LogoutSection'
 import { PasskeyStep } from '@/client/features/auth/PasskeyStep'
 import { meQueryOptions } from '@/client/features/auth/queries'
+import { IcsSection } from '@/client/features/settings/IcsSection'
 
 export const Route = createFileRoute('/_app/settings')({
   component: SettingsPage,
@@ -23,6 +24,7 @@ function SettingsPage() {
             <PasskeyStep mode="settings" hasPasskey={me.data?.hasPasskey} onDone={() => void router.invalidate()} />
           </section>
         </Card>
+        <IcsSection />
         <LogoutSection />
       </div>
     </>

@@ -1,0 +1,111 @@
+import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { ErrorState } from '@/client/components/organisms/ErrorState'
+import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
+import { isApiError } from '@/client/lib/api'
+import { useOnline } from '@/client/lib/useOnline'
+import { useCurrentDay } from '@/client/features/today/useCurrentDay'
+import { AddTaskFlow } from '@/client/features/tasks/AddTaskFlow'
+import { TaskSheet } from '@/client/features/tasks/TaskSheet'
+import type { TaskDto } from '@/shared/schemas/tasks'
+import { CalendarHeader } from './CalendarHeader'
+import { CalendarSkeleton } from './CalendarSkeleton'
+import { DayHabits } from './DayHabits'
+import { useRescheduleTask } from './hooks'
+import { rangeFor, shiftDate, weekDays, type CalendarView } from './layout'
+import { MonthGrid } from './MonthGrid'
+import { calendarQueryOptions } from './queries'
+import { TimeGrid } from './TimeGrid'
+import { UntimedRow } from './UntimedRow'
+
+export interface CalendarScreenProps {
+  view: CalendarView
+  /** Dzień z adresu; brak = dzisiaj. */
+  date: string | undefined
+  onChange: (next: { view?: CalendarView; date?: string | undefined }, options?: { push?: boolean }) => void
+}
+
+interface AddState {
+  initial: { date: string; startTime: string | null }
+}
+
+const EMPTY_NOTE: Record<CalendarView, string> = {
+  day: 'Brak zadań tego dnia. Dotknij siatki, aby dodać zadanie.',
+  week: 'Brak zadań w tym tygodniu. Dotknij siatki, aby dodać zadanie.',
+  month: 'Brak zadań w tym miesiącu.',
+}
+
+export function CalendarScreen({ view, date, onChange }: CalendarScreenProps) {
+  const currentDay = useCurrentDay()
+  const online = useOnline()
+  const day = date ?? currentDay
+  const range = useMemo(() => rangeFor(view, day), [view, day])
+  const query = useQuery(calendarQueryOptions(range.from, range.to))
+  const reschedule = useRescheduleTask()
+  const [add, setAdd] = useState<AddState | null>(null)
+  const [openId, setOpenId] = useState<number | null>(null)
+
+  const data = query.data
+  const today = data?.today ?? currentDay
+  const days = useMemo(() => (view === 'week' ? weekDays(day) : [day]), [view, day])
+  const items = useMemo(() => data?.items ?? [], [data])
+  const timed = useMemo(() => items.filter((t) => t.startTime !== null), [items])
+  const untimed = useMemo(() => items.filter((t) => t.startTime === null), [items])
+
+  const offline = !online || query.fetchStatus === 'paused' || (query.isError && isApiError(query.error) && query.error.isNetwork)
+  const addDay = today >= range.from && today <= range.to ? today : day
+
+  const openTask = (task: TaskDto) => setOpenId(task.id)
+  const goDay = (target: string) => onChange({ view: 'day', date: target }, { push: true })
+
+  let body
+  if (!data && offline) {
+    body = <ErrorState message="Brak połączenia z internetem." onRetry={() => void query.refetch()} retrying={query.isFetching} />
+  } else if (query.isPending) {
+    body = <CalendarSkeleton />
+  } else if (!data) {
+    body = <ErrorState message="Nie udało się wczytać kalendarza." onRetry={() => void query.refetch()} retrying={query.isFetching} />
+  } else {
+    body = (
+      <div className="flex flex-col gap-3">
+        {offline ? <OfflineNotice /> : null}
+        {items.length === 0 ? <p className="text-[15px] text-muted-foreground">{EMPTY_NOTE[view]}</p> : null}
+        {view === 'month' ? (
+          <MonthGrid date={day} today={today} tasks={items} onSelectDay={goDay} />
+        ) : (
+          <>
+            <UntimedRow tasks={untimed} tags={data.tags} showDay={view === 'week'} onOpenTask={openTask} />
+            <TimeGrid
+              key={view}
+              days={days}
+              tasks={timed}
+              tags={data.tags}
+              onOpenTask={openTask}
+              onEmptyClick={(d, startTime) => setAdd({ initial: { date: d, startTime } })}
+              onMoveTask={(task, d, startTime) => reschedule.mutate({ id: task.id, schedule: { date: d, startTime } })}
+              onSelectDay={view === 'week' ? goDay : undefined}
+            />
+            {view === 'day' ? <DayHabits habits={data.habits} day={day} /> : null}
+          </>
+        )}
+        {data.truncated ? <p className="text-sm text-muted-foreground">Pokazano pierwsze zadania z tego zakresu.</p> : null}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <CalendarHeader
+        view={view}
+        date={day}
+        onShift={(delta) => onChange({ date: shiftDate(view, day, delta) })}
+        onToday={() => onChange({ date: undefined })}
+        onViewChange={(next) => onChange({ view: next })}
+        onAdd={() => setAdd({ initial: { date: addDay, startTime: null } })}
+      />
+      {body}
+      <AddTaskFlow open={add !== null} onOpenChange={(o) => !o && setAdd(null)} initial={add?.initial} />
+      <TaskSheet open={openId !== null} onOpenChange={(o) => !o && setOpenId(null)} taskId={openId ?? undefined} />
+    </>
+  )
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, addDaysIso, capitalizeFirst, dayNumber, diffDays, formatDayLongPl, isValidDay, startOfWeek, todayInWarsaw, warsawDayStartUtc, daysInMonth, weekdayIndex } from './date'
+import { addDays, addDaysIso, capitalizeFirst, dayNumber, diffDays, formatDayLongPl, isValidDay, startOfWeek, todayInWarsaw, warsawDayStartUtc, daysInMonth, weekdayIndex, nowTimeInWarsaw } from './date'
 
 describe('date', () => {
   it('todayInWarsaw uses Europe/Warsaw (winter, UTC+1)', () => {
@@ -85,5 +85,12 @@ describe('date', () => {
     expect(daysInMonth(2026, 2)).toBe(28)
     expect(daysInMonth(2028, 2)).toBe(29)
     expect(daysInMonth(2026, 12)).toBe(31)
+  })
+})
+
+describe('nowTimeInWarsaw', () => {
+  it('returns HH:MM in Europe/Warsaw (winter and summer time)', () => {
+    expect(nowTimeInWarsaw(new Date('2026-12-11T08:05:00Z'))).toBe('09:05')
+    expect(nowTimeInWarsaw(new Date('2026-07-01T22:30:00Z'))).toBe('00:30')
   })
 })

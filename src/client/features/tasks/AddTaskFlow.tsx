@@ -3,13 +3,23 @@ import { QuickAddSheet, type TaskDraft } from './QuickAddSheet'
 import { TaskSheet } from './TaskSheet'
 
 /** Szybkie dodawanie z możliwością przejścia do pełnego formularza („Więcej opcji”). */
-export function AddTaskFlow({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function AddTaskFlow({
+  open,
+  onOpenChange,
+  initial,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Wstępnie ustawiony termin (data i opcjonalnie godzina), np. z kliknięcia w siatkę kalendarza. */
+  initial?: { date: string; startTime: string | null } | undefined
+}) {
   const [full, setFull] = useState<TaskDraft | null>(null)
   return (
     <>
       <QuickAddSheet
         open={open}
         onOpenChange={onOpenChange}
+        initial={initial}
         onMoreOptions={(draft) => {
           setFull(draft)
           onOpenChange(false)
@@ -18,7 +28,7 @@ export function AddTaskFlow({ open, onOpenChange }: { open: boolean; onOpenChang
       <TaskSheet
         open={full !== null}
         onOpenChange={(next) => !next && setFull(null)}
-        draft={full ? { title: full.title, date: full.date ?? '', priority: full.priority } : undefined}
+        draft={full ? { title: full.title, date: full.date ?? '', startTime: full.startTime ?? '', priority: full.priority } : undefined}
       />
     </>
   )

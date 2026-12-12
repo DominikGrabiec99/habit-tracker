@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { isApiError } from '@/client/lib/api'
 import { addDays, todayInWarsaw } from '@/client/lib/date'
 import { taskInputSchema } from '@/shared/schemas/tasks'
+import { formatTaskMeta } from './format'
 import { useCreateTask } from './hooks'
 
 type When = 'today' | 'tomorrow' | 'none'
@@ -15,6 +16,7 @@ type When = 'today' | 'tomorrow' | 'none'
 export interface TaskDraft {
   title: string
   date: string | null
+  startTime: string | null
   priority: 'normal' | 'high'
 }
 
@@ -23,13 +25,15 @@ export interface QuickAddSheetProps {
   onOpenChange: (open: boolean) => void
   /** Przejście do pełnego formularza z wpisanym tytułem. */
   onMoreOptions: (draft: TaskDraft) => void
+  /** Stały termin (np. z kalendarza): zastępuje wybór Dziś / Jutro / Bez daty. */
+  initial?: { date: string; startTime: string | null } | undefined
 }
 
-export function QuickAddSheet({ open, onOpenChange, onMoreOptions }: QuickAddSheetProps) {
+export function QuickAddSheet({ open, onOpenChange, onMoreOptions, initial }: QuickAddSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent aria-describedby={undefined}>
-        {open ? <QuickAddBody onOpenChange={onOpenChange} onMoreOptions={onMoreOptions} /> : null}
+        {open ? <QuickAddBody onOpenChange={onOpenChange} onMoreOptions={onMoreOptions} initial={initial} /> : null}
       </SheetContent>
     </Sheet>
   )
@@ -40,7 +44,7 @@ function dateFor(when: When): string | null {
   return when === 'today' ? today : when === 'tomorrow' ? addDays(today, 1) : null
 }
 
-function QuickAddBody({ onOpenChange, onMoreOptions }: Pick<QuickAddSheetProps, 'onOpenChange' | 'onMoreOptions'>) {
+function QuickAddBody({ onOpenChange, onMoreOptions, initial }: Pick<QuickAddSheetProps, 'onOpenChange' | 'onMoreOptions' | 'initial'>) {
   const create = useCreateTask()
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState<When>('today')
@@ -56,7 +60,12 @@ function QuickAddBody({ onOpenChange, onMoreOptions }: Pick<QuickAddSheetProps, 
     : null
   const shownError = error ?? serverError
 
-  const draft = (): TaskDraft => ({ title, date: dateFor(when), priority: urgent ? 'high' : 'normal' })
+  const draft = (): TaskDraft => ({
+    title,
+    date: initial ? initial.date : dateFor(when),
+    startTime: initial ? initial.startTime : null,
+    priority: urgent ? 'high' : 'normal',
+  })
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -100,11 +109,18 @@ function QuickAddBody({ onOpenChange, onMoreOptions }: Pick<QuickAddSheetProps, 
             </p>
           ) : null}
         </div>
-        <ToggleGroup type="single" value={when} aria-label="Termin" onValueChange={(v) => v && setWhen(v as When)}>
-          <ToggleGroupItem value="today">Dziś</ToggleGroupItem>
-          <ToggleGroupItem value="tomorrow">Jutro</ToggleGroupItem>
-          <ToggleGroupItem value="none">Bez daty</ToggleGroupItem>
-        </ToggleGroup>
+        {initial ? (
+          <p className="text-[15px]">
+            <span className="text-muted-foreground">Termin: </span>
+            <span className="font-semibold">{formatTaskMeta(initial.date, initial.startTime)}</span>
+          </p>
+        ) : (
+          <ToggleGroup type="single" value={when} aria-label="Termin" onValueChange={(v) => v && setWhen(v as When)}>
+            <ToggleGroupItem value="today">Dziś</ToggleGroupItem>
+            <ToggleGroupItem value="tomorrow">Jutro</ToggleGroupItem>
+            <ToggleGroupItem value="none">Bez daty</ToggleGroupItem>
+          </ToggleGroup>
+        )}
         <div className="flex items-center gap-3">
           <Checkbox id="quick-task-urgent" checked={urgent} onCheckedChange={(c) => setUrgent(c === true)} />
           <Label htmlFor="quick-task-urgent">Pilne</Label>

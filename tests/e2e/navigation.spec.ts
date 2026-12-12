@@ -3,7 +3,7 @@ import { expect, loginWithPassword, shot, test } from './fixtures'
 const MAIN = [
   { link: 'Dziś', path: '/today', heading: 'Dziś', shot: 'today' },
   { link: 'Zadania', path: '/tasks', heading: 'Zadania', shot: 'tasks' },
-  { link: 'Kalendarz', path: '/calendar', heading: 'Kalendarz', shot: 'calendar' },
+  { link: 'Kalendarz', path: '/calendar', heading: /^\d{1,2}.*\p{L}/u, shot: 'calendar' },
   { link: 'Nawyki', path: '/habits', heading: 'Nawyki', shot: 'habits' },
   { link: 'Więcej', path: '/more', heading: 'Więcej', shot: 'more' },
 ] as const
@@ -31,7 +31,7 @@ test('dolna nawigacja ma 5 linków, każdy otwiera ekran z nagłówkiem i pustym
     await expect(page.getByRole('heading', { name: item.heading, level: 1 })).toBeVisible()
     await expect(nav.getByRole('link', { name: item.link })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
-    if (item.path === '/today' || item.path === '/habits' || item.path === '/tasks') {
+    if (item.path === '/today' || item.path === '/habits' || item.path === '/tasks' || item.path === '/calendar') {
       // Zawartość zależy od danych (nawyki) — sprawdzamy tylko nagłówek ekranu.
     } else if (item.path === '/more') {
       await expect(page.getByRole('navigation', { name: 'Więcej' }).getByRole('link')).toHaveCount(6)

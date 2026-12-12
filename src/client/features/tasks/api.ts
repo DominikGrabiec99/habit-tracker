@@ -1,4 +1,5 @@
 import { apiFetch } from '@/client/lib/api'
+import type { ScheduleInput } from '@/shared/schemas/calendar'
 import {
   moveResponseSchema,
   subtaskResponseSchema,
@@ -29,6 +30,8 @@ export const tasksApi = {
   rename: (id: number, title: string) => apiFetch(`/api/tasks/${id}`, { method: 'PATCH', body: { title }, schema: taskResponseSchema }),
   setStatus: (id: number, status: 'todo' | 'done') =>
     apiFetch(`/api/tasks/${id}/status`, { method: 'PATCH', body: { status }, schema: taskStatusResponseSchema }),
+  schedule: (id: number, body: ScheduleInput) =>
+    apiFetch(`/api/tasks/${id}/schedule`, { method: 'PATCH', body, schema: taskResponseSchema }),
   addSubtask: (id: number, title: string) =>
     apiFetch(`/api/tasks/${id}/subtasks`, { method: 'POST', body: { title }, schema: subtaskResponseSchema }),
   remove: (id: number) => apiFetch(`/api/tasks/${id}`, { method: 'DELETE' }),

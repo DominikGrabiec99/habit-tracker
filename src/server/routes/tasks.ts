@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { getDb } from '@/db/client'
 import { findGoal } from '@/db/queries/goals'
+import { scheduleTaskQuery } from '@/db/queries/calendar'
 import { allTagsQuery } from '@/db/queries/tags'
 import {
   completeRecurringStatements,
@@ -31,6 +32,7 @@ import {
   updateTitleQuery,
 } from '@/db/queries/tasks'
 import { ERROR_CODES } from '@/shared/api-error'
+import { scheduleInputSchema } from '@/shared/schemas/calendar'
 import { addDays, nowIso, todayInWarsaw } from '@/shared/date'
 import {
   doneQuerySchema,
@@ -188,6 +190,20 @@ taskRoutes.patch('/:id{[0-9]+}/status', async (c) => {
   const spawned = successors[0]
   if (!task) throw notFoundTask()
   return c.json({ task: toTaskDto(task), spawned: spawned ? toTaskDto(spawned) : null })
+})
+
+/** Zmiana terminu (przeciąganie w kalendarzu): data + godzina, czas trwania zostaje (czyszczony bez godziny). */
+taskRoutes.patch('/:id{[0-9]+}/schedule', async (c) => {
+  const db = getDb(c.env.DB)
+  const id = idParam(c)
+  const { date, startTime } = await parseJson(c, scheduleInputSchema)
+  const existing = await findTask(db, id)
+  if (!existing) throw notFoundTask()
+  if (existing.parentId !== null) throw invalid('Podzadanie nie ma terminu.')
+  const [, rows] = await db.batch([scheduleTaskQuery(db, id, date, startTime, nowIso()), taskByIdQuery(db, id)])
+  const row = rows[0]
+  if (!row) throw notFoundTask()
+  return c.json({ task: toTaskDto(row) })
 })
 
 taskRoutes.post('/:id{[0-9]+}/subtasks', async (c) => {
