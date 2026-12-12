@@ -36,7 +36,7 @@ describe('GET /api/today', () => {
   })
 
   it('returns the date and an empty list without habits', async () => {
-    expect(await today()).toEqual({ date: '2026-12-11', habits: { items: [] }, tasks: { items: [], overdue: [], tags: [] } })
+    expect(await today()).toEqual({ date: '2026-12-11', plan: { items: [] }, goals: { items: [] }, journal: null, habits: { items: [] }, tasks: { items: [], overdue: [], tags: [] } })
   })
 
   it('lists due habits sorted by sort with today log and streak before today', async () => {

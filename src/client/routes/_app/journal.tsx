@@ -1,8 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ComingSoon } from '@/client/features/navigation/ComingSoon'
+import { JournalScreen } from '@/client/features/journal/JournalScreen'
 
 export const Route = createFileRoute('/_app/journal')({
-  component: () => (
-    <ComingSoon title="Dziennik" description="Notatki dnia, nastrój i energia pojawią się w kolejnych etapach." backToMore />
-  ),
+  component: JournalScreen,
 })

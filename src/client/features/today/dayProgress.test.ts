@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { TodayHabit } from '@/shared/schemas/today'
-import { computeDayProgress } from './dayProgress'
+import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
+import { computeDayProgress, habitProgress, planProgress } from './dayProgress'
 
 function item(status: 'done' | 'partial' | 'skipped' | 'freeze' | null): TodayHabit {
   return {
@@ -42,10 +42,24 @@ describe('computeDayProgress', () => {
       tagIds: [],
       subtaskCount: { total: 3, done: 3 },
       hasNotes: false,
+      goalId: null,
       sort: id,
     })
     const tasks = { items: [t(1, 'done'), t(2, 'todo')], overdue: [t(3, 'done')] }
     expect(computeDayProgress({ habits: { items: [item('done'), item(null)] }, tasks })).toEqual({ done: 3, total: 5 })
     expect(computeDayProgress({ habits: { items: [] }, tasks: { items: [], overdue: [] } })).toEqual({ done: 0, total: 0 })
+  })
+})
+
+describe('goals and plan in the day progress', () => {
+  const goal = (done: boolean) => ({ done }) as TodayResponse['goals']['items'][number]
+
+  it('counts day goals as one item each', () => {
+    expect(computeDayProgress({ habits: { items: [item('done')] }, goals: { items: [goal(true), goal(false)] } })).toEqual({ done: 2, total: 3 })
+  })
+  it('habitProgress ignores tasks and goals; planProgress counts done Top 3 rows', () => {
+    expect(habitProgress({ items: [item('done'), item(null), item('freeze')] })).toEqual({ done: 1, total: 2 })
+    expect(planProgress({ items: [{ position: 1, kind: 'task', id: 1, title: 'a', done: true }, { position: 2, kind: 'goal', id: 2, title: 'b', done: false }] })).toEqual({ done: 1, total: 2 })
+    expect(planProgress({ items: [] })).toEqual({ done: 0, total: 0 })
   })
 })

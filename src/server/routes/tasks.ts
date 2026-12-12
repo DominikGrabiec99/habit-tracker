@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { getDb } from '@/db/client'
+import { findGoal } from '@/db/queries/goals'
 import { allTagsQuery } from '@/db/queries/tags'
 import {
   completeRecurringStatements,
@@ -93,9 +94,14 @@ taskRoutes.post('/move-to-tomorrow', async (c) => {
   return c.json({ moved: moved.length, date })
 })
 
+async function assertGoal(db: ReturnType<typeof getDb>, goalId: number | null | undefined): Promise<void> {
+  if (goalId && !(await findGoal(db, goalId))) throw invalid('Wybrany cel nie istnieje.', 'goalId')
+}
+
 taskRoutes.post('/', async (c) => {
   const input = await parseJson(c, taskInputSchema)
   const db = getDb(c.env.DB)
+  await assertGoal(db, input.goalId)
   const [created] = await insertTaskQuery(db, input, nowIso())
   if (!created) throw new Error('insert failed')
   const [, rows] = await db.batch([insertTaskTagsQuery(db, created.id, input.tagIds), taskByIdQuery(db, created.id)])
@@ -120,6 +126,7 @@ taskRoutes.put('/:id{[0-9]+}', async (c) => {
   const existing = await findTask(db, id)
   if (!existing) throw notFoundTask()
   if (existing.parentId !== null) throw invalid('Podzadanie ma tylko tytuł.')
+  await assertGoal(db, input.goalId)
   const tagQueries = setTagsQueries(db, id, input.tagIds)
   const results = await db.batch([updateTaskQuery(db, id, input, nowIso()), tagQueries[0], tagQueries[1], taskByIdQuery(db, id)])
   const row = results[3][0]

@@ -6,7 +6,10 @@ import type { AppEnv } from './env'
 import { AppError, notFound, onError, requireJson } from './middleware/errors'
 import { sessionMiddleware } from './middleware/session'
 import { authRoutes } from './routes/auth'
+import { goalRoutes } from './routes/goals'
 import { habitRoutes } from './routes/habits'
+import { journalRoutes } from './routes/journal'
+import { planRoutes } from './routes/plan'
 import { setupRoutes } from './routes/setup'
 import { tagRoutes } from './routes/tags'
 import { taskRoutes } from './routes/tasks'
@@ -37,3 +40,6 @@ app.route('/habits', habitRoutes)
 app.route('/today', todayRoutes)
 app.route('/tasks', taskRoutes)
 app.route('/tags', tagRoutes)
+app.route('/goals', goalRoutes)
+app.route('/plan', planRoutes)
+app.route('/journal', journalRoutes)

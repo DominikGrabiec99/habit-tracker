@@ -11,6 +11,8 @@ function invalidateHabitData(qc: QueryClient) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: queryKeys.habits }),
     qc.invalidateQueries({ queryKey: queryKeys.today }),
+    // Postęp celów ze źródłem „nawyk”.
+    qc.invalidateQueries({ queryKey: queryKeys.goals }),
   ])
 }
 

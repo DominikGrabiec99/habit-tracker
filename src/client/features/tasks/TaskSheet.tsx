@@ -9,6 +9,7 @@ import { isApiError } from '@/client/lib/api'
 import type { TaskInput } from '@/shared/schemas/tasks'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
 import { useCreateTask, useDeleteTask, useMoveTaskToTomorrow, useUpdateTask } from './hooks'
+import { goalOptionsQueryOptions } from '@/client/features/goals/queries'
 import { taskDetailQueryOptions, tagsQueryOptions } from './queries'
 import { SubtaskList } from './SubtaskList'
 import { emptyTaskFormValues, valuesFromTask, type TaskFormErrors, type TaskFormValues } from './taskForm'
@@ -43,6 +44,7 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
   const editing = taskId !== undefined
   const detail = useQuery({ ...taskDetailQueryOptions(taskId ?? 0), enabled: editing })
   const tags = useQuery(tagsQueryOptions)
+  const goalOptions = useQuery(goalOptionsQueryOptions)
   const create = useCreateTask()
   const update = useUpdateTask()
   const remove = useDeleteTask()
@@ -94,6 +96,7 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
         key={taskId ?? 'new'}
         initialValues={initialValues}
         tags={tags.data?.tags ?? []}
+        goals={goalOptions.data?.items ?? []}
         pending={create.isPending || update.isPending}
         serverErrors={serverErrors}
         submitLabel={editing ? 'Zapisz zmiany' : 'Dodaj zadanie'}

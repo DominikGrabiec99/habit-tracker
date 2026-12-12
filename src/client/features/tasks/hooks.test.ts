@@ -17,6 +17,7 @@ function task(id: number, status: 'todo' | 'done' = 'todo'): TaskDto {
     tagIds: [],
     subtaskCount: { total: 2, done: 1 },
     hasNotes: false,
+    goalId: null,
     sort: id,
   }
 }
@@ -32,11 +33,25 @@ describe('withStatus', () => {
 
 describe('cache patches', () => {
   it('patchToday changes only the matching task in items and overdue', () => {
-    const data: TodayResponse = { date: '2026-12-11', habits: { items: [] }, tasks: { items: [task(1), task(2)], overdue: [task(3)], tags: [] } }
+    const data: TodayResponse = { date: '2026-12-11', habits: { items: [] }, tasks: { items: [task(1), task(2)], overdue: [task(3)], tags: [] }, plan: { items: [] }, goals: { items: [] }, journal: null }
     const next = patchToday(data, 3, (t) => withStatus(t, 'done', NOW))
     expect(next.tasks.overdue[0]?.status).toBe('done')
     expect(next.tasks.items.map((t) => t.status)).toEqual(['todo', 'todo'])
     expect(data.tasks.overdue[0]?.status).toBe('todo')
+  })
+
+  it('patchToday with a status also flips the Top 3 row of that task', () => {
+    const data: TodayResponse = {
+      date: '2026-12-11',
+      habits: { items: [] },
+      tasks: { items: [task(1)], overdue: [] },
+      plan: { items: [{ position: 1, kind: 'task', id: 1, title: 't1', done: false }, { position: 2, kind: 'goal', id: 1, title: 'g', done: false }] },
+      goals: { items: [] },
+      journal: null,
+    } as unknown as TodayResponse
+    const next = patchToday(data, 1, (t) => withStatus(t, 'done', NOW), 'done')
+    expect(next.plan.items.map((i) => i.done)).toEqual([true, false])
+    expect(patchToday(data, 1, (t) => t).plan).toBe(data.plan)
   })
 
   it('patchOpenList and patchDonePages patch by id', () => {

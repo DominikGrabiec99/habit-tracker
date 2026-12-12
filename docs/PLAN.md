@@ -48,11 +48,11 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 | --- | --- | --- |
 | habits | id, name, icon, color, category?, type (bool / quantity), target, unit, step, schedule_type (daily / weekdays / per_week), schedule_days (maska bitowa: bit0 = pn ... bit6 = nd, daily = 127, per_week = NULL), per_week (1–6), reminder_time ('HH:MM', Warszawa), sort, start_date, created_at, updated_at, archived_at | Archiwizacja zamiast usuwania. `start_date` = dzień utworzenia (obniżany przez wpis z przeszłości); nie wlicza się do % dni sprzed niego |
 | habit_logs | habit_id, date, value, status (done / partial / skipped / freeze), updated_at | PK (habit_id, date). `partial` = nawyk ilościowy z 0 < value < target; status liczony przy zapisie (bez przeliczania wstecz po zmianie celu); wartość 0 bez statusu skipped/freeze usuwa wiersz |
-| tasks | id, title, notes, date, start_time, duration_min, priority (normal / high), status (todo / done), parent_id, recurrence_type (daily / weekly / weekdays / monthly), recurrence_days (maska bitowa), recurrence_month_day, next_task_id, completed_at, sort, created_at, updated_at (goal_id i project_id dojdą w późniejszych etapach jako ALTER ADD COLUMN) | parent_id = podzadania (jeden poziom, kaskadowe usuwanie) |
+| tasks | id, title, notes, date, start_time, duration_min, priority (normal / high), status (todo / done), parent_id, recurrence_type (daily / weekly / weekdays / monthly), recurrence_days (maska bitowa), recurrence_month_day, next_task_id, completed_at, goal_id (etap 4, ALTER ADD COLUMN, FK → goals ON DELETE SET NULL), sort, created_at, updated_at (project_id dojdzie w późniejszym etapie jako ALTER ADD COLUMN) | parent_id = podzadania (jeden poziom, kaskadowe usuwanie) |
 | tags, task_tags | id, name, color, created_at; task_id, tag_id | Nazwa tagu unikalna bez względu na wielkość liter (indeks po `lower(name)`), kolory jak u nawyków |
-| goals | id, title, period (month / week / day), period_start, parent_id, target_value, current_source, unit, status | Hierarchia przez parent_id |
-| daily_plan_items | date, position (1–3), task_id lub goal_id | Top 3 |
-| journal | date, note, mood, energy, evening_summary | Jeden wiersz na dzień |
+| goals | id, title, period (month / week / day), period_start, parent_id (→ goals, SET NULL), target_value, unit, current_value, source (manual / habit / tasks), habit_id (→ habits, SET NULL), status (todo / done), created_at, updated_at | Hierarchia przez parent_id; postęp liczony w SQL (patrz „Cele i plan dnia”) |
+| daily_plan_items | date, position (1–3), task_id lub goal_id | Top 3; PK (date, position), CHECK: dokładnie jedno z task_id / goal_id, kasowane kaskadowo z zadaniem / celem |
+| journal | date (PK), note, mood (1–5), energy (1–5), updated_at | Jeden wiersz na dzień; wpis bez notatki, nastroju i energii jest usuwany |
 | weekly_reviews | week_start, went_well, to_improve, created_at | |
 | projects, milestones | id, name, description, due_date, status; id, project_id, title, due_date, done_at | |
 | sessions | id (hash tokenu), device_name, created_at, last_seen_at, expires_at | |
@@ -62,7 +62,7 @@ Daty jako `YYYY-MM-DD` w Europe/Warsaw, znaczniki czasu ISO w UTC.
 | settings | key, value, updated_at | hash hasła, webauthn_user_id, token .ics, godziny powiadomień |
 | throttle | key (login/setup), failures, window_start, locked_until (ms) | atomowy licznik nieudanych prób logowania hasłem i kodu konfiguracji (5 błędów w 15 min → blokada 15 min) |
 
-Indeksy: `habits(archived_at, sort)`, `habit_logs(date)`, `tasks(status, date)`, `tasks(status, completed_at)`, `tasks(parent_id)`, `task_tags(tag_id)`, `goals(period, period_start)`, `sessions(expires_at)`, `auth_challenges(expires_at)`.
+Indeksy: `habits(archived_at, sort)`, `habit_logs(date)`, `tasks(status, date)`, `tasks(status, completed_at)`, `tasks(parent_id)`, `task_tags(tag_id)`, `goals(period, period_start)`, `goals(parent_id)`, `goals(status, period_start)`, `tasks(goal_id)`, `sessions(expires_at)`, `auth_challenges(expires_at)`.
 
 Kategorie nawyków: opcjonalne pole `category` (tekst do 30 znaków, podpowiedzi z istniejących kategorii przez `<datalist>`) — decyzja zamknięta w §7.
 
@@ -75,6 +75,16 @@ Zadania (etap 3):
 - **Pasek dnia** = nawyki (bez „dnia wolnego”) + zadania z `items` i `overdue`.
 - Limity: tytuł 200, notatki 2000, tag 20 znaków, ≤ 50 tagów, ≤ 10 tagów na zadanie, ≤ 30 podzadań; lista otwartych do 500 (`truncated`), zaległe na Dziś do 100, zrobione stronicowane kursorem po 30.
 - „Przenieś na jutro” przesuwa tylko otwarte zadania główne (pojedynczo albo zbiorczo: tylko zaległe / dziś + zaległe), godzina zostaje.
+
+Cele i plan dnia (etap 4):
+- **Okresy**: `month` (`period_start` = 1. dzień miesiąca), `week` (poniedziałek), `day`. Tydzień należy do miesiąca, w którym wypada jego poniedziałek. `parent_id` wskazuje cel z okresu bezpośrednio wyżej (dzień → tydzień → miesiąc), obejmujący okres celu; okresu i daty startu nie da się zmienić po utworzeniu.
+- **Źródło postępu** (`source`): `manual` — wartość `current_value` zmieniana Stepperem (krok 1; 10 przy celu ≥ 100; 100 przy ≥ 1000); `habit` — liczba wpisów `done` nawyku w [początek, koniec okresu] (zakres po PK `habit_logs`), wymaga `target_value`; `tasks` — zadania z `tasks.goal_id` (pole „Cel” w formularzu zadania): zrobione / `target_value`, a bez celu liczbowego zrobione / wszystkie podpięte (0 przy braku zadań). Następnik powtarzanego zadania nie dziedziczy celu.
+- **Postęp 0–100 liczony w SQL** (zagnieżdżone podzapytania do głębokości 2 = miesiąc → tydzień → dzień): cel mierzalny (`target_value` albo źródło „zadania”) = min(1, wartość / mianownik); cel bez własnego źródła = średnia postępów celów podrzędnych (0 bez nich); status `done` = 100% (ręczne „zrobione”, np. checkbox prostego celu). W DTO `done` = status `done` albo cel mierzalny na 100%. Cel mierzalny nie ma checkboxa (postęp zmienia Stepper / źródło), prosty ma checkbox.
+- **Top 3**: `PUT /api/plan/:date` zastępuje całość (dziś lub jutro, ≤ 3 pozycje, bez duplikatów); zadania główne dowolnego dnia, cele tylko dnia tej daty. Wybór w UI: otwarte zadania na dziś i zaległe oraz proste cele dnia. Odhaczenie w Top 3 zmienia zadanie albo cel (optimistic, te same mutacje co na listach). Kasowanie zadania/celu usuwa pozycję z planu.
+- **Pasek dnia** = nawyki + zadania + cele dnia (każdy cel dnia to jedna pozycja; Top 3 to tylko widok i nie liczy się drugi raz).
+- **Dziennik**: wpisy dziś − 7 … dziś edytowalne (`PUT /api/journal/:date`), starsze tylko do odczytu; lista stronicowana kursorem (data, 30 na stronę).
+- **Podsumowanie dnia** to Sheet na ekranie Dziś (przycisk „Podsumuj dzień”): kafle „wszystko / Top 3 / nawyki”, niezrobione zadania z „Jutro” i „Wszystko na jutro” (to samo przenoszenie co w etapie 3), nastrój i energia 1–5 (radiogroup), notatka, „Zapisz i zamknij dzień” (zapis wpisu dziennika za dziś).
+- `GET /api/today` zwraca dodatkowo `plan.items`, `goals.items` (cele dnia z postępem) i `journal` (wpis za dziś lub `null`); klient używa `.default`, więc stare odpowiedzi nie łamią kontraktu.
 
 ---
 
@@ -92,7 +102,10 @@ Zadania (etap 3):
 | `GET /api/today` | Ekran Dziś jednym żądaniem (`db.batch()`) |
 | `/api/habits`, `/api/habits/:id/logs` | CRUD nawyków, odhaczanie |
 | `/api/tasks`, `POST /api/tasks/move-to-tomorrow` | CRUD zadań, przenoszenie |
-| `/api/goals`, `/api/plan/:date`, `/api/journal/:date`, `/api/reviews` | Cele, Top 3, dziennik, przeglądy |
+| `/api/goals` (`?period&start`, `/options`, `/:id`, `PATCH /:id/progress`, `PATCH /:id/status`) | Cele: lista okresu z celami nadrzędnymi, CRUD, ręczny postęp, status |
+| `/api/plan/:date` | Top 3 na dziś / jutro |
+| `/api/journal` (kursor), `/api/journal/:date` | Dziennik: lista, odczyt i zapis wpisu |
+| `/api/reviews` | Przeglądy tygodnia (etap 7) |
 | `/api/projects`, `/api/projects/:id/milestones` | Projekty |
 | `GET /api/stats?range=` | Agregaty liczone w SQL |
 | `GET /api/calendar.ics?token=…` | Subskrypcja kalendarza (bez sesji) |
@@ -106,7 +119,7 @@ Zadania (etap 3):
 
 ## 5. Ekrany (zgodnie z makietami)
 
-Konfiguracja (raz), Logowanie, Dziś, Zadania, Podsumowanie dnia, Kalendarz, Nawyki, Cele, Statystyki + Więcej (Cele, Przegląd tygodnia, Statystyki, Dziennik, Projekty, Ustawienia). Dolna nawigacja: Dziś, Zadania, Kalendarz, Nawyki, Więcej.
+Konfiguracja (raz), Logowanie, Dziś (z kartą „Top 3 na dziś” i celami dnia), Zadania, Podsumowanie dnia (Sheet na Dziś), Kalendarz, Nawyki, Cele, Statystyki + Więcej (Cele, Przegląd tygodnia, Statystyki, Dziennik, Projekty, Ustawienia). Dolna nawigacja: Dziś, Zadania, Kalendarz, Nawyki, Więcej.
 
 **Zmiana względem makiet (etap 3, zatwierdzona przez właściciela):** ekran Zadania (`/tasks`) dostał własną zakładkę w dolnej nawigacji (druga pozycja), a „Cele” przeniesiono do listy „Więcej” jako pierwszą pozycję (trasa `/goals` bez zmian, „Więcej” jest aktywne także na `/goals`). Powód: zadania są używane codziennie (skrzynka, planowanie na jutro), cele tygodniowo/miesięcznie, a cele dnia i tak pojawią się na ekranie Dziś w etapie 4. Ekran Zadania (sekcje Zaległe / Dziś / Jutro / Później / Bez daty, filtr tagów, zwinięte „Zrobione”) nie występuje w makietach — do zatwierdzenia przez właściciela. Na Dziś sekcja „Zadania” (link „Wszystkie” → `/tasks`).
 
@@ -135,9 +148,10 @@ Konfiguracja (raz), Logowanie, Dziś, Zadania, Podsumowanie dnia, Kalendarz, Naw
 - [x] Sekcja Zadania na ekranie Dziś + szybkie dodawanie
 
 ### Etap 4 — Cele, plan dnia, dziennik
-- [ ] Cele miesiąc → tydzień → dzień, postęp automatyczny (z zadań i nawyków)
-- [ ] Top 3 na dziś
-- [ ] Podsumowanie dnia: niezrobione → jutro, nastrój, energia, notatka
+- [x] Cele miesiąc → tydzień → dzień, postęp automatyczny (z zadań i nawyków)
+- [x] Top 3 na dziś
+- [x] Podsumowanie dnia: niezrobione → jutro, nastrój, energia, notatka
+- [x] Dziennik (`/journal`): lista dni z paginacją, edycja wpisu z ostatnich 7 dni
 
 ### Etap 5 — Kalendarz
 - [ ] Widoki dzień / tydzień / miesiąc, bloki czasu

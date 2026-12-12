@@ -2,7 +2,13 @@ import { Progress as ProgressPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 import { cn } from '@/client/lib/utils'
 
-export function Progress({ className, value, max = 100, ...props }: ComponentProps<typeof ProgressPrimitive.Root>) {
+export function Progress({
+  className,
+  indicatorClassName,
+  value,
+  max = 100,
+  ...props
+}: ComponentProps<typeof ProgressPrimitive.Root> & { indicatorClassName?: string }) {
   const percent = Math.min(100, Math.max(0, ((value ?? 0) / max) * 100))
   return (
     <ProgressPrimitive.Root
@@ -12,7 +18,7 @@ export function Progress({ className, value, max = 100, ...props }: ComponentPro
       {...props}
     >
       <ProgressPrimitive.Indicator
-        className="h-full w-full flex-1 rounded-full bg-primary transition-transform"
+        className={cn('h-full w-full flex-1 rounded-full bg-primary transition-transform', indicatorClassName)}
         style={{ transform: `translateX(-${100 - percent}%)` }}
       />
     </ProgressPrimitive.Root>

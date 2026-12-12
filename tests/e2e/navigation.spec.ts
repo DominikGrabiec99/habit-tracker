@@ -64,7 +64,7 @@ test('Więcej prowadzi do 6 podstron, a „Więcej” pozostaje aktywne', async 
     await expect(page.getByRole('heading', { name: item.link, level: 1 })).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Więcej' })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
-    if (item.path !== '/settings') await expect(page.getByRole('heading', { name: 'Dostępne wkrótce' })).toBeVisible()
+    if (!['/settings', '/goals', '/journal'].includes(item.path)) await expect(page.getByRole('heading', { name: 'Dostępne wkrótce' })).toBeVisible()
     if (testInfo.project.name === 'mobile') await shot(page, testInfo, item.shot)
     await nav.getByRole('link', { name: 'Więcej' }).click()
     await expect(page).toHaveURL(/\/more$/)

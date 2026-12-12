@@ -1,5 +1,8 @@
 import { Hono } from 'hono'
 import { getDb } from '@/db/client'
+import { dayGoalsQuery, toGoalDto } from '@/db/queries/goals'
+import { journalEntryQuery } from '@/db/queries/journal'
+import { planItemsQuery, toPlanItems } from '@/db/queries/plan'
 import { activeLogsInRangeQuery } from '@/db/queries/habitLogs'
 import { activeHabitsQuery, rowSchedule } from '@/db/queries/habits'
 import { allTagsQuery } from '@/db/queries/tags'
@@ -14,7 +17,7 @@ export const todayRoutes = new Hono<AppEnv>()
 todayRoutes.get('/', async (c) => {
   const db = getDb(c.env.DB)
   const today = todayInWarsaw()
-  const [habits, logs, streakRows, todayTasks, overdueTodo, overdueDone, tags] = await db.batch([
+  const [habits, logs, streakRows, todayTasks, overdueTodo, overdueDone, tags, dayGoals, planRows, journalRows] = await db.batch([
     activeHabitsQuery(db),
     activeLogsInRangeQuery(db, startOfWeek(today), today),
     dailyStreaksQuery(db, { habitId: null, from: streakWindowFrom(today), today, windowed: true }),
@@ -22,6 +25,9 @@ todayRoutes.get('/', async (c) => {
     overdueTodoQuery(db, today),
     overdueDoneQuery(db, today, warsawDayStartUtc(today)),
     allTagsQuery(db),
+    dayGoalsQuery(db, today),
+    planItemsQuery(db, today),
+    journalEntryQuery(db, today),
   ])
   const streaks = parseStreakRows(streakRows)
   const dow = weekdayIndex(today)
@@ -60,6 +66,9 @@ todayRoutes.get('/', async (c) => {
     date: today,
     habits: { items },
     tasks: { items: todayTasks.map(toTaskDto), overdue, tags },
+    plan: { items: toPlanItems(planRows) },
+    goals: { items: dayGoals.slice(0, 50).map(toGoalDto) },
+    journal: journalRows[0] ?? null,
   }
   return c.json(body)
 })
