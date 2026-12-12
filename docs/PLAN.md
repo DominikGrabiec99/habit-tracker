@@ -187,8 +187,19 @@ Decyzje:
 Kroki dla właściciela przed wdrożeniem — README, sekcja „Powiadomienia”.
 
 ### Etap 7 — Statystyki i przegląd tygodnia
-- [ ] `/api/stats` (agregaty w SQL), wykresy
-- [ ] Ekran Przegląd tygodnia
+- [x] `/api/stats` (agregaty w SQL), wykresy
+- [x] Ekran Przegląd tygodnia
+
+Decyzje (etap 7):
+- **`GET /api/stats?range=week|month|year&date=`**: jeden `db.batch()` (10 zapytań, po indeksach `habit_logs(date)`, PK, `tasks(status, date|completed_at)`). Okres: tydzień pn–nd, miesiąc i rok kalendarzowy (Warszawa); okres bieżący obcięty do dziś, przyszły daje puste dane (nie błąd). SQL sumuje wpisy `done`/`freeze` per dzień (maska dni należnych w SQL), a mianowniki (dni należne − `freeze`, od `start_date`) to arytmetyka maski w JS jak w etapie 2 (`src/server/lib/stats.ts`, czysta funkcja `buildStats`). Dziś bez wpisu nie wlicza się do mianownika.
+- **Nawyki „X razy w tygodniu”** liczone w „slotach”: tydzień należy do okresu, w którym wypada jego poniedziałek; sloty = cel − `freeze`, zaliczone = min(done, sloty); tydzień w toku lub tydzień `start_date` liczy tylko zaliczone (nie karze za niedokończony tydzień). Nie mają dnia, więc nie wchodzą do wykresu dni tygodnia ani serii dziennej (tylko do % ogólnego i serii rocznej tygodniowej).
+- **Seria w czasie**: dziennie dla tygodnia i miesiąca, tygodniowo (klucz = poniedziałek) dla roku. **Delta** = pp względem pełnego poprzedniego okresu (porównanie okresu w toku z pełnym poprzednim).
+- **Zadania**: zrobione = zadania główne z `completed_at` w dobie warszawskiej okresu (granice przez `warsawDayStartUtc`); „na czas” = dzień wykonania (offset +1/+2 h wybierany w SQL oknami DST z `warsawDstWindow`) ≤ termin, „po terminie” = późniejszy; zadania bez terminu liczą się tylko w sumie. `open` = niezrobione z terminem w okresie (dla przeglądu tygodnia).
+- **Najdłuższe serie**: top 3 z `dailyStreaksQuery`/`weeklyStreaksQuery` w oknie 365 dni (ogranicza odczyty wierszy); serie tygodniowe porównywane jako tygodnie × 7 dni.
+- **Nastrój a realizacja**: dla dni z nastrojem 1–5 średnia dziennej realizacji (nawyki dzienne i wybranych dni).
+- **Wykresy**: własne SVG (`organisms/BarChart`, `LineChart`), bez biblioteki; `role="img"` + `aria-label` z danymi + `<table class="sr-only">`. Tytuł-wniosek generuje `weekdayConclusion` (≥ 3 dni z danymi; „weekend” gdy sb i nd są ≥ 5 pp poniżej średniej pn–pt). Słupki poniżej średniej: kolor `warning` #B54708 + kreskowanie zamiast #E0864A z makiety (kontrast ~2,6:1 < 3:1 na białym) — odstępstwo od makiety zaakceptowane przez właściciela 12.12.2026.
+- **Przegląd tygodnia**: migracja `0006_reviews` (`weekly_reviews`). `GET /api/reviews` (ostatnie 4 tygodnie), `GET/PUT /api/reviews/:weekStart` — poniedziałek, nie przyszły tydzień; zapis tylko dla 4 ostatnich tygodni; pusty przegląd usuwa wiersz. Liczby tygodnia z `/api/stats?range=week`, cele z `/api/goals`; „Cele na przyszły tydzień” używa `POST /api/goals` (`useCreateGoal`).
+- Skill `dataviz` nie istniał w środowisku — zasady (kontrast ≥ 3:1, kolor nie jedynym nośnikiem, oś od zera, tytuł-wniosek, tabela danych) zastosowano z ogólnej wiedzy.
 
 ### Etap 8 — Projekty i dopracowanie
 - [ ] Projekty i kamienie milowe
@@ -206,7 +217,7 @@ Lista omówiona i zatwierdzona przez właściciela. Każdą pozycję z checkboxe
 - [ ] Test limitu body (`bodyLimit`) dla żądania bez `Content-Length` (chunked) — oczekiwane 413.
 - [ ] Karta „Krok 2: Face ID” w Konfiguracji: złagodzić tekst albo ukryć, gdy `!isPasskeySupported()`.
 - [ ] `rpID` i origin WebAuthn przypięte do zmiennej w `wrangler.toml` (`vars`), z fallbackiem na URL tylko lokalnie.
-- [ ] Prefiks `__Host-` dla ciasteczka sesji na produkcji — **do decyzji właściciela przed etapem 8** (jednorazowo wyloguje wszystkie urządzenia).
+- [ ] Prefiks `__Host-` dla ciasteczka sesji na produkcji — **zatwierdzone 12.12.2026** (jednorazowo wyloguje wszystkie urządzenia; lokalnie `localhost` jest traktowany jako bezpieczny).
 - [ ] `.npmrc` z `legacy-peer-deps=true`: sprawdzić, czy nowsze npm/wersje pakietów pozwalają go usunąć.
 - [ ] Wspólny `Close` i `Overlay` dla Dialog i Sheet (wyciągnąć zdublowany kod).
 - [ ] Przycisk zamknięcia toasta (sonner) min. 44 px albo bez `closeButton`.
@@ -233,16 +244,34 @@ Lista omówiona i zatwierdzona przez właściciela. Każdą pozycję z checkboxe
 - [ ] E2E: stan offline i „Spróbuj ponownie” na ekranie Cele.
 - [ ] Test potwierdzający, że cel nie może mieć cyklu w `parentId` (zamiast jawnego sprawdzenia w kodzie).
 
+**Etap 5 — kalendarz (PR #8)**
+- [ ] Zmienna `PUBLIC_ORIGIN` (`vars` w `wrangler.toml`) do budowania linku `.ics` zamiast origin z żądania.
+- [ ] Przeniesienie zadania powtarzalnego zmienia tylko to wystąpienie — test i opis w dokumentacji.
+- [ ] Zmiana harmonogramu (`PATCH`) jednym `UPDATE…RETURNING`.
+- [ ] Przycinanie długich notatek w `.ics`.
+
+**Etap 6 — PWA, offline, push (PR #9)**
+- [ ] `removeClient` od razu po blokujących zapisach.
+- [ ] `APP_VERSION` z hasha commita.
+- [ ] Więcej przypadków obejścia allowlisty endpointów push w testach.
+
+**Etap 7 — statystyki i przegląd (PR #10)**
+- [ ] Statystyki roczne: zmierzyć CPU pętli mianownika (730 dni × nawyki); w razie potrzeby liczyć tygodniami.
+- [ ] Usunąć martwy warunek zakresu przy `perDayLogsQuery` w `routes/stats.ts`.
+- [ ] Komentarz przy `LIMIT 100` w `statsHabitsQuery`.
+- [ ] Komentarz przy `maxLength={REVIEW_TEXT_MAX + 200}` w `ReviewForm`.
+- [ ] `COALESCE(schedule_days, 127)` w wyrażeniach `schedule_days >> x`.
+- [ ] Najdłuższa seria zostaje liczona w oknie 365 dni — w UI dopisać „w ostatnim roku”.
+
 **Odrzucone po omówieniu z właścicielem (12.12.2026)**
 - `streaks.ts`: CTE `sk` przez jeden `LEFT JOIN` zamiast trzech `IN (SELECT …)`. — **odrzucone:** znikomy zysk przy 50 nawykach, ryzyko błędu w działającym SQL serii.
 - `capped` („120+”): fałszywie dodatnie, gdy seria zaczyna się dokładnie na początku okna — ocenić i ewentualnie poprawić. — **odrzucone:** dotyczy tylko serii równej dokładnie 120 dni i tylko listy.
 - Odczyt po atomowym zapisie powtarzania (`taskByIdQuery` + `successorOfQuery`) dołączyć do tego samego batcha. — **odrzucone:** oszczędza jedno zapytanie kosztem przepisania działającego kodu na surowy SQL.
 - `NEXT_SORT` czyta wszystkie otwarte zadania przy każdym dodaniu — ocenić koszt (limit 500) albo zastąpić tańszym rozwiązaniem. — **odrzucone:** przy limicie 500 otwartych zadań koszt pomijalny.
 - `PUT /goals/:id`: jawne sprawdzenie cyklu `parentId` (dziś wykluczone przez okresy, ale bez testu). — **odrzucone:** cykl wykluczają reguły okresów; zamiast tego wystarczy test potwierdzający.
+- `PUT /api/reviews`: opisać, że pusty przegląd usuwa wiersz. — **odrzucone:** zachowanie oczywiste i pokryte testem.
 
-Nowe sugestie z review etapów 5–7 dopisujemy tutaj dopiero po omówieniu z właścicielem.
-
-**Przed etapem 8 (po zakończeniu etapu 7):** zebrać wszystkie nieblokujące sugestie z review etapów 5–7 i przygotować dla właściciela tabelę do omówienia, w tym samym formacie co dla etapów 1–4: numer, sugestia, rekomendacja (✅ zrobić / ❌ odrzucić / 🤔 do decyzji właściciela) i krótki powód. Po omówieniu zatwierdzone pozycje dopisać jako checkboxy, a odrzucone do sekcji „Odrzucone” z datą i powodem. Wtedy też rozstrzygnąć otwartą decyzję o prefiksie `__Host-`.
+Sugestie z etapów 1–7 omówione z właścicielem 12.12.2026; decyzja o `__Host-` podjęta.
 
 ---
 

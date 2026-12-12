@@ -12,8 +12,10 @@ import { habitRoutes } from './routes/habits'
 import { journalRoutes } from './routes/journal'
 import { planRoutes } from './routes/plan'
 import { pushRoutes } from './routes/push'
+import { reviewRoutes } from './routes/reviews'
 import { settingsRoutes } from './routes/settings'
 import { setupRoutes } from './routes/setup'
+import { statsRoutes } from './routes/stats'
 import { tagRoutes } from './routes/tags'
 import { taskRoutes } from './routes/tasks'
 import { todayRoutes } from './routes/today'
@@ -46,6 +48,8 @@ app.route('/tags', tagRoutes)
 app.route('/goals', goalRoutes)
 app.route('/plan', planRoutes)
 app.route('/journal', journalRoutes)
+app.route('/stats', statsRoutes)
+app.route('/reviews', reviewRoutes)
 app.route('/calendar', calendarRoutes)
 app.get('/calendar.ics', icsFeedHandler)
 app.route('/settings', settingsRoutes)
