@@ -72,7 +72,9 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
   // Formularz montujemy dopiero po świeżym pobraniu — cache z poprzedniego otwarcia mógłby cofnąć zmiany.
   const fresh = task !== undefined && detail.isFetchedAfterMount
   if (editing && !fresh) {
-    body = detail.isError && !notFound && !detail.isFetching ? (
+    body = detail.fetchStatus === 'paused' ? (
+      <ErrorState message="Brak połączenia z internetem." onRetry={() => void detail.refetch()} retrying={false} />
+    ) : detail.isError && !notFound && !detail.isFetching ? (
       <ErrorState
         message={isApiError(detail.error) && detail.error.isNetwork ? 'Brak połączenia z internetem.' : 'Nie udało się wczytać zadania.'}
         onRetry={() => void detail.refetch()}
@@ -146,6 +148,7 @@ function TaskSheetBody({ taskId, draft, onOpenChange }: Pick<TaskSheetProps, 'ta
         <SheetTitle>{editing ? 'Edytuj zadanie' : 'Nowe zadanie'}</SheetTitle>
         <SheetDescription className="sr-only">Formularz zadania: tytuł, notatki, termin, priorytet, tagi, powtarzanie i podzadania.</SheetDescription>
       </SheetHeader>
+      {editing && !fresh && task ? <p className="truncate text-sm text-muted-foreground">{task.title}</p> : null}
       {body}
     </>
   )

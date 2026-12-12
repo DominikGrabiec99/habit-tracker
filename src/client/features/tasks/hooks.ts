@@ -113,8 +113,8 @@ export function useUpdateTask() {
   return useMutation({
     mutationFn: ({ id, input }: { id: number; input: TaskInputRaw }) => tasksApi.update(id, input),
     onSuccess: async (_data, { id }) => {
-      // Szczegół w cache jest już nieaktualny — następne otwarcie musi pobrać świeży.
-      qc.removeQueries({ queryKey: queryKeys.taskDetail(id) })
+      // Szczegół w cache jest już nieaktualny — następne otwarcie pobierze świeży.
+      void qc.invalidateQueries({ queryKey: queryKeys.taskDetail(id), refetchType: 'none' })
       await invalidateTaskData(qc)
       toast.success('Zapisano zmiany')
     },
@@ -138,7 +138,7 @@ export function useMoveTaskToTomorrow() {
   return useMutation({
     mutationFn: (id: number) => tasksApi.moveToTomorrow(id),
     onSuccess: async (_data, id) => {
-      qc.removeQueries({ queryKey: queryKeys.taskDetail(id) })
+      void qc.invalidateQueries({ queryKey: queryKeys.taskDetail(id), refetchType: 'none' })
       await invalidateTaskData(qc)
       toast.success('Przeniesiono na jutro')
     },

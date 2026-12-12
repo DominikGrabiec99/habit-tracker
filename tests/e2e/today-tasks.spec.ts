@@ -270,6 +270,31 @@ test('TaskSheet: ponowne otwarcie po zapisie pokazuje nowe wartości, a kolejny 
   await expect(third.getByLabel('Godzina')).toHaveValue('11:15')
 })
 
+test('TaskSheet offline: komunikat o braku połączenia z „Spróbuj ponownie”, po powrocie sieci pojawia się formularz', async ({ page, context }, testInfo) => {
+  const title = testName(testInfo, 'Zadanie offline')
+  await seedTask(page, { title, date: warsawToday() })
+  await page.goto('/today')
+  const trigger = page.getByRole('button', { name: title })
+  await expect(trigger).toBeVisible()
+
+  await context.setOffline(true)
+  await trigger.click()
+  const sheet = page.getByRole('dialog', { name: 'Edytuj zadanie' })
+  await expect(sheet.getByText('Brak połączenia z internetem.')).toBeVisible()
+  await expect(sheet.getByLabel('Tytuł')).toHaveCount(0)
+
+  // ponowienie bez sieci nic nie zmienia
+  const retry = sheet.getByRole('button', { name: 'Spróbuj ponownie' })
+  await expect(retry).toBeVisible()
+  await retry.click()
+  await expect(sheet.getByText('Brak połączenia z internetem.')).toBeVisible()
+
+  // po powrocie sieci zapytanie wznawia się samo; ponowienie (jeśli przycisk jeszcze jest) też działa
+  await context.setOffline(false)
+  if (await retry.isVisible()) await retry.click({ timeout: 1000 }).catch(() => undefined)
+  await expect(sheet.getByLabel('Tytuł')).toHaveValue(title)
+})
+
 test('TaskSheet: wyczyszczenie daty blokuje godzinę i powtarzanie (nie da się zapisać godziny bez daty)', async ({ page }, testInfo) => {
   const title = testName(testInfo, 'Zadanie z godziną')
   await seedTask(page, { title, date: warsawToday(), startTime: '10:00' })
