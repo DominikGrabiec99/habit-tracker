@@ -5,7 +5,7 @@ import { Textarea } from '@/client/components/atoms/Textarea'
 import { isApiError } from '@/client/lib/api'
 import { REVIEW_TEXT_MAX, type Review } from '@/shared/schemas/reviews'
 import { useSaveReview } from './hooks'
-import { validateReview, valuesFromReview, type ReviewErrors, type ReviewValues } from './reviewForm'
+import { validateReview, valuesFromReview, type ReviewErrors, type ReviewValues } from './reviewFormModel'
 
 const FIELDS = [
   { key: 'wentWell', id: 'review-went-well', label: 'Co poszło dobrze', placeholder: 'Np. trzy spacery, skończony projekt…' },

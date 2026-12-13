@@ -1,5 +1,5 @@
 import { Progress } from '@/client/components/atoms/Progress'
-import type { DayProgress as DayProgressData } from './dayProgress'
+import type { DayProgress as DayProgressData } from './dayProgressModel'
 
 export function DayProgress({ progress }: { progress: DayProgressData }) {
   if (progress.total === 0) return null

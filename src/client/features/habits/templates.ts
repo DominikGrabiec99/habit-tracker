@@ -1,5 +1,5 @@
 import type { HabitColorKey, HabitIconKey } from '@/shared/habits'
-import type { HabitFormValues } from './habitForm'
+import type { HabitFormValues } from './habitFormModel'
 
 export const NUTRITION_CATEGORY = 'Żywienie'
 

@@ -2,7 +2,7 @@ import { Label } from '@/client/components/atoms/Label'
 import { ToggleGroup, ToggleGroupItem } from '@/client/components/atoms/ToggleGroup'
 import { DAY_TOGGLE_PL } from '@/client/features/habits/format'
 import { cn } from '@/client/lib/utils'
-import { suggestRecurrence, type RecurrenceKind, type TaskFormValues } from './taskForm'
+import { suggestRecurrence, type RecurrenceKind, type TaskFormValues } from './taskFormModel'
 
 const OPTIONS: { value: RecurrenceKind; label: string }[] = [
   { value: 'none', label: 'Nie' },

@@ -1,5 +1,5 @@
 import { cn } from '@/client/lib/utils'
-import type { Heatmap as HeatmapData, HeatCellKind } from './heatmap'
+import type { Heatmap as HeatmapData, HeatCellKind } from './heatmapModel'
 
 const CELL_CLASS: Record<HeatCellKind, string> = {
   full: 'bg-primary',

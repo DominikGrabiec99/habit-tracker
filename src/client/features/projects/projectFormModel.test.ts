@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyProjectFormValues, validateProjectForm } from './projectForm'
+import { emptyProjectFormValues, validateProjectForm } from './projectFormModel'
 
 describe('validateProjectForm', () => {
   it('requires a name', () => {

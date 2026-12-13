@@ -7,7 +7,7 @@ import { isApiError } from '@/client/lib/api'
 import type { HabitDto } from '@/shared/schemas/habits'
 import { ArchiveHabitDialog } from './ArchiveHabitDialog'
 import { HabitForm } from './HabitForm'
-import { valuesFromHabit, type HabitFormErrors } from './habitForm'
+import { valuesFromHabit, type HabitFormErrors } from './habitFormModel'
 import { useArchiveHabit, useCreateHabit, useUpdateHabit } from './hooks'
 import { habitsListQueryOptions } from './queries'
 

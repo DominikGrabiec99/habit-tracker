@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildHeatmap } from './heatmap'
+import { buildHeatmap } from './heatmapModel'
 
 const input = { from: '2026-09-21', today: '2026-12-11', startDate: '2026-01-01', schedule: { type: 'daily' } as const }
 

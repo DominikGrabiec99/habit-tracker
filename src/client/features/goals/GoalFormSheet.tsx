@@ -9,7 +9,7 @@ import { isApiError } from '@/client/lib/api'
 import type { GoalDto, GoalInput, GoalPeriod } from '@/shared/schemas/goals'
 import { DeleteGoalDialog } from './DeleteGoalDialog'
 import { GoalForm } from './GoalForm'
-import { emptyGoalFormValues, valuesFromGoal, type GoalFormErrors } from './goalForm'
+import { emptyGoalFormValues, valuesFromGoal, type GoalFormErrors } from './goalFormModel'
 import { useCreateGoal, useDeleteGoal, useUpdateGoal } from './hooks'
 import { goalDetailQueryOptions, goalsQueryOptions } from './queries'
 

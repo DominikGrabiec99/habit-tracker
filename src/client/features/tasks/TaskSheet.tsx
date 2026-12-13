@@ -13,7 +13,7 @@ import { goalOptionsQueryOptions } from '@/client/features/goals/queries'
 import { projectsListQueryOptions } from '@/client/features/projects/queries'
 import { taskDetailQueryOptions, tagsQueryOptions } from './queries'
 import { SubtaskList } from './SubtaskList'
-import { emptyTaskFormValues, valuesFromTask, type TaskFormErrors, type TaskFormValues } from './taskForm'
+import { emptyTaskFormValues, valuesFromTask, type TaskFormErrors, type TaskFormValues } from './taskFormModel'
 import { TaskForm } from './TaskForm'
 
 export interface TaskSheetProps {

@@ -9,7 +9,7 @@ import { isApiError } from '@/client/lib/api'
 import { capitalizeFirst, formatDayLongPl } from '@/client/lib/date'
 import type { TaskDto } from '@/shared/schemas/tasks'
 import type { TodayResponse } from '@/shared/schemas/today'
-import { computeDayProgress, habitProgress, planProgress, type DayProgress } from './dayProgress'
+import { computeDayProgress, habitProgress, planProgress, type DayProgress } from './dayProgressModel'
 
 export interface DaySummarySheetProps {
   open: boolean

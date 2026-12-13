@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFormValues, validateHabitForm, valuesFromHabit } from './habitForm'
+import { emptyFormValues, validateHabitForm, valuesFromHabit } from './habitFormModel'
 
 describe('validateHabitForm', () => {
   it('requires a name', () => {

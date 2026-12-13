@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildWeekDots, describeWeekDots } from './weekDots'
+import { buildWeekDots, describeWeekDots } from './weekDotsModel'
 
 const base = { weekStart: '2026-12-07', today: '2026-12-10', startDate: '2026-12-01', schedule: { type: 'daily' } as const }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateReview, valuesFromReview } from './reviewForm'
+import { validateReview, valuesFromReview } from './reviewFormModel'
 
 describe('reviewForm', () => {
   it('maps a missing review to empty values', () => {

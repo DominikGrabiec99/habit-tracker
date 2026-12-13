@@ -1,5 +1,5 @@
 import { cn } from '@/client/lib/utils'
-import { describeWeekDots, type WeekDot, type WeekDotKind } from './weekDots'
+import { describeWeekDots, type WeekDot, type WeekDotKind } from './weekDotsModel'
 
 const DOT_CLASS: Record<WeekDotKind, string> = {
   done: 'size-3.5 bg-primary',

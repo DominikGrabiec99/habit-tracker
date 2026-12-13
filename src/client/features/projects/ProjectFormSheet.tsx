@@ -14,7 +14,7 @@ import type { ProjectDto, ProjectInput } from '@/shared/schemas/projects'
 import { formErrorsFrom } from './errors'
 import { useCreateProject, useDeleteProject, useUpdateProject } from './hooks'
 import { ProjectForm } from './ProjectForm'
-import { valuesFromProject } from './projectForm'
+import { valuesFromProject } from './projectFormModel'
 
 export interface ProjectFormSheetProps {
   open: boolean

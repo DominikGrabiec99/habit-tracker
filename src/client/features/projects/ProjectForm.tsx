@@ -7,7 +7,7 @@ import { SelectField } from '@/client/components/molecules/SelectField'
 import { PROJECT_DESCRIPTION_MAX, PROJECT_NAME_MAX, PROJECT_STATUSES } from '@/shared/projects'
 import type { ProjectInput } from '@/shared/schemas/projects'
 import { PROJECT_STATUS_LABELS } from './format'
-import { emptyProjectFormValues, validateProjectForm, type ProjectFormErrors, type ProjectFormValues } from './projectForm'
+import { emptyProjectFormValues, validateProjectForm, type ProjectFormErrors, type ProjectFormValues } from './projectFormModel'
 
 export interface ProjectFormProps {
   initialValues?: ProjectFormValues
