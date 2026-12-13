@@ -1,35 +1,27 @@
 import { capitalizeFirst, formatDayLongPl } from '@/client/lib/date'
+import { formatDayMonth, formatMonthLong, formatNumber as formatNumberPl } from '@/client/lib/format'
 import { isoWeekNumber, periodEnd } from '@/shared/goals'
 import type { GoalDto, GoalPeriod } from '@/shared/schemas/goals'
-
-const monthName = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', month: 'long' })
-const dayMonth = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', day: 'numeric', month: 'long' })
-const numberPl = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2 })
-
-function utc(day: string): Date {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1))
-}
 
 /** „7–13 grudnia” albo „28 grudnia – 3 stycznia” (tydzień na przełomie miesięcy). */
 export function formatWeekRange(start: string): string {
   const end = periodEnd('week', start)
-  if (start.slice(0, 7) === end.slice(0, 7)) return `${Number(start.slice(8))}–${dayMonth.format(utc(end))}`
-  return `${dayMonth.format(utc(start))} – ${dayMonth.format(utc(end))}`
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${Number(start.slice(8))}–${formatDayMonth(end)}`
+  return `${formatDayMonth(start)} – ${formatDayMonth(end)}`
 }
 
 /** Nagłówek nawigacji okresu: „Tydzień 50 · 7–13 grudnia”, „Grudzień 2026”, „Piątek, 11 grudnia”. */
 export function formatPeriodTitle(period: GoalPeriod, start: string): string {
   if (period === 'week') return `Tydzień ${isoWeekNumber(start)} · ${formatWeekRange(start)}`
-  if (period === 'month') return `${capitalizeFirst(monthName.format(utc(start)))} ${start.slice(0, 4)}`
+  if (period === 'month') return `${capitalizeFirst(formatMonthLong(start))} ${start.slice(0, 4)}`
   return capitalizeFirst(formatDayLongPl(start))
 }
 
 /** Podpis karty celu nadrzędnego: „Cel miesiąca · grudzień”, „Cel tygodnia · 7–13 grudnia”. */
 export function formatParentEyebrow(period: GoalPeriod, start: string): string {
-  if (period === 'month') return `Cel miesiąca · ${monthName.format(utc(start))}`
+  if (period === 'month') return `Cel miesiąca · ${formatMonthLong(start)}`
   if (period === 'week') return `Cel tygodnia · ${formatWeekRange(start)}`
-  return `Cel dnia · ${dayMonth.format(utc(start))}`
+  return `Cel dnia · ${formatDayMonth(start)}`
 }
 
 export const PERIOD_LABEL: Record<GoalPeriod, string> = { month: 'Miesiąc', week: 'Tydzień', day: 'Dzień' }
@@ -41,7 +33,7 @@ export const PERIOD_NAV_LABEL: Record<GoalPeriod, { prev: string; next: string }
 }
 
 export function formatNumber(value: number): string {
-  return numberPl.format(value)
+  return formatNumberPl(value, 2)
 }
 
 /** „3 / 5 rozdz.”, „2 z 4 zadań” dla źródła „zadania” bez celu liczbowego. */

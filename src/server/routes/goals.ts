@@ -1,11 +1,12 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import { Hono, type Context } from 'hono'
 import { getDb } from '@/db/client'
 import {
   deleteGoalQuery,
-  findGoal,
+  activeHabitIdQuery,
   goalByIdQuery,
   goalOptionsQuery,
+  goalRowQuery,
   goalsInPeriodQuery,
   goalTasksQuery,
   type GoalListRow,
@@ -15,7 +16,7 @@ import {
   toGoalDto,
   updateGoalQuery,
 } from '@/db/queries/goals'
-import { goals, habits } from '@/db/schema'
+import type { GoalRow } from '@/db/schema'
 import { ERROR_CODES } from '@/shared/api-error'
 import { nowIso, todayInWarsaw } from '@/shared/date'
 import { GOALS_LIST_LIMIT, PARENT_PERIOD, parentStartFor, periodEnd, periodStartFor } from '@/shared/goals'
@@ -43,33 +44,48 @@ function idParam(c: Context): number {
   return id
 }
 
+/** Odczyty potrzebne do walidacji wejścia (cel, cel nadrzędny, nawyk) — jedno `db.batch()` zamiast kilku zapytań. */
+async function readRefs(db: Db, input: GoalInput, existingId?: number) {
+  const items: BatchItem<'sqlite'>[] = []
+  const slot = (query: BatchItem<'sqlite'>): number => items.push(query) - 1
+  const existingAt = existingId === undefined ? -1 : slot(goalRowQuery(db, existingId))
+  const parentAt = input.parentId === null ? -1 : slot(goalRowQuery(db, input.parentId))
+  const habitAt = input.source === 'habit' && input.habitId !== null ? slot(activeHabitIdQuery(db, input.habitId)) : -1
+  const results: unknown[] = items.length > 0 ? await db.batch(items as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]) : []
+  const rowsAt = <T>(index: number): T[] | undefined => (index < 0 ? undefined : (results[index] as T[]))
+  return {
+    existing: rowsAt<GoalRow>(existingAt)?.[0],
+    parent: rowsAt<GoalRow>(parentAt)?.[0],
+    habitRows: rowsAt<{ id: number }>(habitAt),
+  }
+}
+
+type GoalRefs = Awaited<ReturnType<typeof readRefs>>
+
 /** Cel nadrzędny: okres bezpośrednio wyżej, zawierający początek okresu celu. */
-async function assertParent(db: Db, input: GoalInput): Promise<void> {
+function assertParent(input: GoalInput, parent: GoalRefs['parent']): void {
   if (input.parentId === null) return
   const parentPeriod = PARENT_PERIOD[input.period]
   if (!parentPeriod) throw invalid('Cel miesięczny nie ma celu nadrzędnego.', 'parentId')
-  const parent = await findGoal(db, input.parentId)
   if (!parent) throw invalid('Cel nadrzędny nie istnieje.', 'parentId')
   if (parent.period !== parentPeriod || parent.periodStart !== parentStartFor(input.period, input.periodStart)) {
     throw invalid('Cel nadrzędny musi pochodzić z okresu wyżej i obejmować ten okres.', 'parentId')
   }
 }
 
-async function assertHabit(db: Db, input: GoalInput): Promise<void> {
-  if (input.source !== 'habit' || input.habitId === null) return
-  const rows = await db
-    .select({ id: habits.id })
-    .from(habits)
-    .where(and(eq(habits.id, input.habitId), isNull(habits.archivedAt)))
-    .limit(1)
-  if (rows.length === 0) throw invalid('Wybrany nawyk nie istnieje albo jest zarchiwizowany.', 'habitId')
+function assertHabit(habitRows: GoalRefs['habitRows']): void {
+  if (habitRows !== undefined && habitRows.length === 0) throw invalid('Wybrany nawyk nie istnieje albo jest zarchiwizowany.', 'habitId')
 }
 
-async function loadGoal(db: Db, id: number): Promise<GoalDto> {
-  const rows = await goalByIdQuery(db, id)
+/** Cel z liczonym postępem; brak wiersza = 404. */
+function goalOr404(rows: GoalListRow[]): GoalDto {
   const row = rows[0]
   if (!row) throw notFoundGoal()
   return toGoalDto(row)
+}
+
+async function loadGoal(db: Db, id: number): Promise<GoalDto> {
+  return goalOr404(await goalByIdQuery(db, id))
 }
 
 goalRoutes.get('/', async (c) => {
@@ -104,8 +120,9 @@ goalRoutes.get('/options', async (c) => c.json({ items: await goalOptionsQuery(g
 goalRoutes.post('/', async (c) => {
   const input = await parseJson(c, goalInputSchema)
   const db = getDb(c.env.DB)
-  await assertParent(db, input)
-  await assertHabit(db, input)
+  const refs = await readRefs(db, input)
+  assertParent(input, refs.parent)
+  assertHabit(refs.habitRows)
   const [created] = await insertGoalQuery(db, input, nowIso())
   if (!created) throw new Error('insert failed')
   return c.json({ goal: await loadGoal(db, created.id) }, 201)
@@ -124,35 +141,34 @@ goalRoutes.put('/:id{[0-9]+}', async (c) => {
   const db = getDb(c.env.DB)
   const id = idParam(c)
   const input = await parseJson(c, goalInputSchema)
-  const existing = await findGoal(db, id)
+  const { existing, parent, habitRows } = await readRefs(db, input, id)
   if (!existing) throw notFoundGoal()
   if (existing.period !== input.period || existing.periodStart !== input.periodStart) {
     throw invalid('Okresu celu nie można zmienić.', 'period')
   }
-  await assertParent(db, input)
-  await assertHabit(db, input)
-  await updateGoalQuery(db, id, input, nowIso())
-  return c.json({ goal: await loadGoal(db, id) })
+  assertParent(input, parent)
+  assertHabit(habitRows)
+  const [, rows] = await db.batch([updateGoalQuery(db, id, input, nowIso()), goalByIdQuery(db, id)])
+  return c.json({ goal: goalOr404(rows) })
 })
 
 goalRoutes.patch('/:id{[0-9]+}/progress', async (c) => {
   const db = getDb(c.env.DB)
   const id = idParam(c)
   const { currentValue } = await parseJson(c, goalProgressSchema)
-  const existing = await findGoal(db, id)
-  if (!existing) throw notFoundGoal()
-  if (existing.source !== 'manual') throw invalid('Postęp tego celu jest liczony automatycznie.', 'currentValue')
-  await setProgressQuery(db, id, currentValue, nowIso())
-  return c.json({ goal: await loadGoal(db, id) })
+  // UPDATE rusza tylko cele `manual`; odczyt w tym samym batchu pokazuje stan po (lub bez) zapisu.
+  const [, rows] = await db.batch([setProgressQuery(db, id, currentValue, nowIso()), goalByIdQuery(db, id)])
+  const goal = goalOr404(rows)
+  if (goal.source !== 'manual') throw invalid('Postęp tego celu jest liczony automatycznie.', 'currentValue')
+  return c.json({ goal })
 })
 
 goalRoutes.patch('/:id{[0-9]+}/status', async (c) => {
   const db = getDb(c.env.DB)
   const id = idParam(c)
   const { status } = await parseJson(c, goalStatusSchema)
-  const [updated] = await setGoalStatusQuery(db, id, status, nowIso()).returning({ id: goals.id })
-  if (!updated) throw notFoundGoal()
-  return c.json({ goal: await loadGoal(db, id) })
+  const [, rows] = await db.batch([setGoalStatusQuery(db, id, status, nowIso()), goalByIdQuery(db, id)])
+  return c.json({ goal: goalOr404(rows) })
 })
 
 goalRoutes.delete('/:id{[0-9]+}', async (c) => {

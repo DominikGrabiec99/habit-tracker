@@ -1,6 +1,6 @@
 import { evenPositions, linePath, scaleLinear } from '@/shared/stats'
 
-export interface LinePoint {
+interface LinePoint {
   label: string
   /** 0–`max`; `null` = brak danych (linia się przerywa). */
   value: number | null

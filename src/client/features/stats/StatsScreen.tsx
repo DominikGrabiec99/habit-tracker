@@ -11,8 +11,8 @@ import { useCurrentDay } from '@/client/features/today/useCurrentDay'
 import { isApiError } from '@/client/lib/api'
 import { useOnline } from '@/client/lib/useOnline'
 import { shiftStatsPeriod, statsPeriod, STATS_RANGES, type StatsRange } from '@/shared/stats'
-import { RANGE_LABEL } from './format'
-import { RangeNav } from './RangeNav'
+import { PeriodNav } from '@/client/components/molecules/PeriodNav'
+import { formatRangeTitle, RANGE_LABEL, RANGE_NAV_LABEL } from './format'
 import { statsQueryOptions } from './queries'
 import { StatTiles } from './StatTiles'
 import { MoodCard, TopStreaksCard, TrendCard, WeekdayCard } from './StatsCharts'
@@ -73,9 +73,10 @@ export function StatsScreen() {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <RangeNav
-          range={range}
-          from={period.from}
+        <PeriodNav
+          title={formatRangeTitle(range, period.from)}
+          prevLabel={RANGE_NAV_LABEL[range].prev}
+          nextLabel={RANGE_NAV_LABEL[range].next}
           nextDisabled={shiftStatsPeriod(range, period.from, 1).from > today}
           onShift={(delta) => setAnchor(shiftStatsPeriod(range, period.from, delta).from)}
           onCurrent={isCurrent ? undefined : () => setAnchor(null)}

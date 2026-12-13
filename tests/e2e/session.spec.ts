@@ -1,5 +1,6 @@
 import { E2E_PASSWORD, expect, loginWithPassword, shot, test } from './fixtures'
 
+
 test('po utracie sesji wejście na /goals przekierowuje na logowanie z redirect', async ({ page, context }) => {
   await loginWithPassword(page)
   await context.clearCookies()

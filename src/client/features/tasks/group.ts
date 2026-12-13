@@ -1,7 +1,7 @@
 import { addDays } from '@/client/lib/date'
 import type { TaskDto } from '@/shared/schemas/tasks'
 
-export type TaskSectionKey = 'overdue' | 'today' | 'tomorrow' | 'later' | 'undated'
+type TaskSectionKey = 'overdue' | 'today' | 'tomorrow' | 'later' | 'undated'
 
 export interface TaskSection {
   key: TaskSectionKey

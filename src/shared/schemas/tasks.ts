@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { daySchema, timeSchema } from './common'
 import { isValidDay } from '../date'
 import {
   MAX_TAGS_PER_TASK,
@@ -41,9 +42,7 @@ export const taskInputSchema = z
       .nullish()
       .transform((v) => (v ? v : null)),
     date: day.nullish().transform((v) => v ?? null),
-    startTime: z
-      .string()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Podaj godzinę w formacie GG:MM.')
+    startTime: timeSchema
       .nullish()
       .transform((v) => v ?? null),
     durationMin: z
@@ -98,7 +97,6 @@ export const doneQuerySchema = z.object({
   tagId: z.coerce.number().int().positive().optional(),
 })
 
-const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 export const tagDtoSchema = z.object({ id: z.number().int(), name: z.string(), color: z.string() })
 export type TagDto = z.infer<typeof tagDtoSchema>
@@ -106,7 +104,7 @@ export type TagDto = z.infer<typeof tagDtoSchema>
 export const taskDtoSchema = z.object({
   id: z.number().int(),
   title: z.string(),
-  date: dayString.nullable(),
+  date: daySchema.nullable(),
   startTime: z.string().nullable(),
   durationMin: z.number().int().nullable(),
   priority: z.enum(['normal', 'high']),
@@ -122,7 +120,7 @@ export const taskDtoSchema = z.object({
 })
 export type TaskDto = z.infer<typeof taskDtoSchema>
 
-export const subtaskDtoSchema = z.object({
+const subtaskDtoSchema = z.object({
   id: z.number().int(),
   title: z.string(),
   status: z.enum(['todo', 'done']),
@@ -130,14 +128,14 @@ export const subtaskDtoSchema = z.object({
 })
 export type SubtaskDto = z.infer<typeof subtaskDtoSchema>
 
-export const taskDetailDtoSchema = taskDtoSchema.extend({
+const taskDetailDtoSchema = taskDtoSchema.extend({
   notes: z.string().nullable(),
   subtasks: z.array(subtaskDtoSchema),
 })
 export type TaskDetailDto = z.infer<typeof taskDetailDtoSchema>
 
 export const tasksListResponseSchema = z.object({
-  today: dayString,
+  today: daySchema,
   items: z.array(taskDtoSchema),
   tags: z.array(tagDtoSchema),
   truncated: z.boolean(),
@@ -157,4 +155,4 @@ export const taskStatusResponseSchema = z.object({ task: taskDtoSchema, spawned:
 export const subtaskResponseSchema = z.object({ subtask: subtaskDtoSchema })
 export const tagsResponseSchema = z.object({ tags: z.array(tagDtoSchema) })
 export const tagResponseSchema = z.object({ tag: tagDtoSchema })
-export const moveResponseSchema = z.object({ moved: z.number().int(), date: dayString })
+export const moveResponseSchema = z.object({ moved: z.number().int(), date: daySchema })

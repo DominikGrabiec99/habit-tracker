@@ -18,7 +18,7 @@ function expandIpv6(ip: string): string[] | null {
 }
 
 /** Klucz limitu: IPv4 bez zmian, IPv6 sprowadzony do prefiksu /64 (jedna sieć klienta = jeden licznik). */
-export function throttleAddress(ip: string): string {
+function throttleAddress(ip: string): string {
   const groups = expandIpv6(ip)
   if (!groups) return ip
   return `${groups

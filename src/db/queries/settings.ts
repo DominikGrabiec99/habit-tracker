@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm'
+import { inArray } from 'drizzle-orm'
 import type { Db } from '../client'
 import { settings } from '../schema'
 
@@ -18,10 +18,6 @@ export function upsertSettingQuery(db: Db, key: string, value: string, now: stri
 /** Wstawia klucz tylko jeśli go nie ma; RETURNING jest puste, gdy już istniał. */
 export function insertSettingIfAbsentQuery(db: Db, key: string, value: string, now: string) {
   return db.insert(settings).values({ key, value, updatedAt: now }).onConflictDoNothing().returning({ key: settings.key })
-}
-
-export function deleteSettingQuery(db: Db, key: string) {
-  return db.delete(settings).where(eq(settings.key, key))
 }
 
 export function settingsQuery(db: Db, keys: string[]) {

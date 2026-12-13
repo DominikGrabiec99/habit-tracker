@@ -1,7 +1,8 @@
-import { clearActiveHabits, expectTouchTarget, seedHabit, warsawToday } from './habit-helpers'
 import { expect, loginWithPassword, shot, test, testName } from './fixtures'
-import { deleteGoals, seedGoal, weekStart } from './goal-helpers'
 import type { Page } from '@playwright/test'
+import { warsawToday, weekStart } from './helpers/date'
+import { expectTouchTarget } from './helpers/locators'
+import { clearActiveHabits, deleteGoals, seedGoal, seedHabit } from './helpers/seed'
 
 let created: number[] = []
 

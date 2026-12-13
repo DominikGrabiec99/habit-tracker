@@ -18,7 +18,7 @@ export function valuesFromProject(project: ProjectDto): ProjectFormValues {
   return { name: project.name, description: project.description ?? '', dueDate: project.dueDate ?? '', status: project.status }
 }
 
-export function toRawProjectInput(v: ProjectFormValues): ProjectInputRaw {
+function toRawProjectInput(v: ProjectFormValues): ProjectInputRaw {
   return { name: v.name, description: v.description, dueDate: v.dueDate === '' ? null : v.dueDate, status: v.status }
 }
 

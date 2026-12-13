@@ -1,8 +1,8 @@
 import { z } from 'zod'
+import { daySchema } from './common'
 import { isValidDay } from '../date'
 
-const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-export const statsRangeSchema = z.enum(['week', 'month', 'year'])
+const statsRangeSchema = z.enum(['week', 'month', 'year'])
 
 export const statsQuerySchema = z.object({
   range: statsRangeSchema.default('week'),
@@ -13,10 +13,10 @@ const rate = z.number().int().min(0).max(100).nullable()
 
 export const statsResponseSchema = z.object({
   range: statsRangeSchema,
-  from: dayString,
-  to: dayString,
-  prevFrom: dayString,
-  prevTo: dayString,
+  from: daySchema,
+  to: daySchema,
+  prevFrom: daySchema,
+  prevTo: daySchema,
   /** Brak jakichkolwiek danych w okresie (ekran pokazuje stan pusty). */
   hasData: z.boolean(),
   habits: z.object({
@@ -30,7 +30,7 @@ export const statsResponseSchema = z.object({
   weekdays: z.array(rate).length(7),
   series: z.object({
     unit: z.enum(['day', 'week']),
-    points: z.array(z.object({ date: dayString, rate })),
+    points: z.array(z.object({ date: daySchema, rate })),
   }),
   /** `open` = niezrobione zadania główne z terminem w okresie. */
   tasks: z.object({ done: z.number().int(), onTime: z.number().int(), late: z.number().int(), open: z.number().int() }),

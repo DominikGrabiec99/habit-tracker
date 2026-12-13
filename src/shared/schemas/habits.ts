@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { daySchema, timeSchema } from './common'
 import { HABIT_COLORS, HABIT_ICONS } from '../habits'
 
 const decimal = z.preprocess(
@@ -27,9 +28,7 @@ const category = z
   .max(30, 'Kategoria może mieć najwyżej 30 znaków.')
   .nullish()
   .transform((v) => (v ? v : null))
-const reminderTime = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Podaj godzinę w formacie GG:MM.')
+const reminderTime = timeSchema
   .nullish()
   .transform((v) => v ?? null)
 
@@ -70,16 +69,15 @@ export const reorderSchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length, 'Identyfikatory nie mogą się powtarzać.'),
 })
 
-const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
-export const logDtoSchema = z.object({
-  date: dayString,
+const logDtoSchema = z.object({
+  date: daySchema,
   status: z.enum(['done', 'partial', 'skipped', 'freeze']),
   value: z.number(),
 })
 export type LogDto = z.infer<typeof logDtoSchema>
 
-export const habitDtoSchema = z.object({
+const habitDtoSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   icon: z.string(),
@@ -92,12 +90,12 @@ export const habitDtoSchema = z.object({
   schedule: scheduleSchema,
   reminderTime: z.string().nullable(),
   sort: z.number().int(),
-  startDate: dayString,
+  startDate: daySchema,
   archivedAt: z.string().nullable(),
 })
 export type HabitDto = z.infer<typeof habitDtoSchema>
 
-export const habitListItemSchema = habitDtoSchema.extend({
+const habitListItemSchema = habitDtoSchema.extend({
   weekLogs: z.array(logDtoSchema),
   currentStreak: z.number().int(),
   /** Obecna seria sięga początku okna liczenia (np. 120 dni) — UI pokazuje „120+”. */
@@ -111,7 +109,7 @@ export const habitsListResponseSchema = z.object({
   archived: z.array(
     z.object({ id: z.number().int(), name: z.string(), icon: z.string(), color: z.string(), archivedAt: z.string() }),
   ),
-  week: z.object({ start: dayString, end: dayString, today: dayString }),
+  week: z.object({ start: daySchema, end: daySchema, today: daySchema }),
 })
 export type HabitsListResponse = z.infer<typeof habitsListResponseSchema>
 
@@ -123,7 +121,7 @@ export const habitDetailResponseSchema = z.object({
     longestStreak: z.number().int(),
     completionRate: z.number().nullable(),
   }),
-  heatmap: z.object({ from: dayString, to: dayString, today: dayString, logs: z.array(logDtoSchema) }),
+  heatmap: z.object({ from: daySchema, to: daySchema, today: daySchema, logs: z.array(logDtoSchema) }),
 })
 export type HabitDetailResponse = z.infer<typeof habitDetailResponseSchema>
 

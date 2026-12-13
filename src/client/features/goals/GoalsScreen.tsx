@@ -17,9 +17,9 @@ import type { GoalDto, GoalPeriod } from '@/shared/schemas/goals'
 import { GoalCard } from './GoalCard'
 import { GoalFormSheet } from './GoalFormSheet'
 import { GoalsSkeleton } from './GoalsSkeleton'
-import { PERIOD_LABEL } from './format'
+import { PeriodNav } from '@/client/components/molecules/PeriodNav'
+import { formatPeriodTitle, PERIOD_LABEL, PERIOD_NAV_LABEL } from './format'
 import { ParentGoalCard } from './ParentGoalCard'
-import { PeriodNav } from './PeriodNav'
 import { goalsQueryOptions } from './queries'
 
 const EMPTY_TEXT: Record<GoalPeriod, string> = {
@@ -105,10 +105,11 @@ export function GoalsScreen() {
           ))}
         </ToggleGroup>
         <PeriodNav
-          period={period}
-          start={start}
+          title={formatPeriodTitle(period, start)}
+          prevLabel={PERIOD_NAV_LABEL[period].prev}
+          nextLabel={PERIOD_NAV_LABEL[period].next}
           onShift={(delta) => setAnchor(shiftPeriod(period, start, delta))}
-          onToday={isCurrent ? undefined : () => setAnchor(null)}
+          onCurrent={isCurrent ? undefined : () => setAnchor(null)}
         />
         {body}
         <Button asChild variant="ghost" className="self-center">

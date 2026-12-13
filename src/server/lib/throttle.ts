@@ -13,9 +13,9 @@ export const loginKey = (ip: string): ThrottleKey => `login:${ip}`
 export { resetThrottleQuery } from '@/db/queries/throttle'
 export const staleThrottleQuery = (db: Db, nowMs: number) => deleteStaleThrottleQuery(db, nowMs, WINDOW_MS)
 
-export const MAX_FAILURES = 5
-export const WINDOW_MS = 15 * 60 * 1000
-export const LOCK_MS = 15 * 60 * 1000
+const MAX_FAILURES = 5
+const WINDOW_MS = 15 * 60 * 1000
+const LOCK_MS = 15 * 60 * 1000
 
 /**
  * Rezerwuje próbę PRZED kosztowną weryfikacją (PBKDF2 / porównanie kodu), atomowo w SQL —

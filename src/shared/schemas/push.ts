@@ -28,14 +28,12 @@ export type PushSubscribeInput = z.infer<typeof pushSubscribeSchema>
 
 export const pushUnsubscribeSchema = z.object({ endpoint: z.string().min(1).max(2048) })
 
-export const pushDeviceSchema = z.object({
+const pushDeviceSchema = z.object({
   endpoint: z.string(),
   deviceName: z.string().nullable(),
   createdAt: z.string(),
   lastSuccessAt: z.string().nullable(),
 })
-export type PushDevice = z.infer<typeof pushDeviceSchema>
-
 export const pushStateResponseSchema = z.object({
   /** Klucz VAPID (publiczny); `null` = serwer nie ma skonfigurowanych powiadomień. */
   publicKey: z.string().nullable(),

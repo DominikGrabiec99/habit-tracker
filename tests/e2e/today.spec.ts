@@ -1,20 +1,12 @@
-import { clearActiveHabits, expectTouchTarget, MSG_OFFLINE, MSG_SAVE_FAILED, seedHabit, seedLog, warsawToday } from './habit-helpers'
 import { expect, loginWithPassword, shot, test, testName } from './fixtures'
-import type { Page } from '@playwright/test'
+import { warsawToday } from './helpers/date'
+import { MSG_OFFLINE, MSG_SAVE_FAILED, boolCard, dayProgress, expectTouchTarget } from './helpers/locators'
+import { clearActiveHabits, seedHabit, seedLog } from './helpers/seed'
 
 test.beforeEach(async ({ page }) => {
   await loginWithPassword(page)
   await clearActiveHabits(page)
 })
-
-/** Główny przycisk karty tak/nie (nie „Więcej opcji: …”). */
-function boolCard(page: Page, name: string) {
-  return page.getByRole('button', { name: new RegExp(`^${name}(,|$)`) })
-}
-
-function dayProgress(page: Page) {
-  return page.getByRole('region', { name: 'Postęp dnia' })
-}
 
 test('nawyk tak/nie: tap odhacza (seria, pasek dnia), ponowny tap cofa', async ({ page }, testInfo) => {
   const a = testName(testInfo, 'Bieg')

@@ -10,7 +10,7 @@ import type { AppEnv } from '../env'
 import { AppError } from './errors'
 
 /** Dokładne ścieżki dostępne bez sesji. */
-export const PUBLIC_PATHS: ReadonlySet<string> = new Set([
+const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   '/api/setup',
   '/api/setup/status',
   '/api/auth/login',

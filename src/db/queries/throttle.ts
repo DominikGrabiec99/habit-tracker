@@ -5,7 +5,7 @@ import { throttle } from '../schema'
 /** `setup` (globalny) albo `login:<ip>` / `password:<ip>` (per IP). */
 export type ThrottleKey = 'setup' | `login:${string}` | `password:${string}`
 
-export interface ThrottleRow {
+interface ThrottleRow {
   failures: number
   lockedUntil: number
 }

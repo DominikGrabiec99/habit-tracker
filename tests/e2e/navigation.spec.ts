@@ -1,5 +1,6 @@
 import { expect, loginWithPassword, shot, test } from './fixtures'
 
+
 const MAIN = [
   { link: 'Dziś', path: '/today', heading: 'Dziś', shot: 'today' },
   { link: 'Zadania', path: '/tasks', heading: 'Zadania', shot: 'tasks' },

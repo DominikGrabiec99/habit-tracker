@@ -12,7 +12,7 @@ import { publicOrigin } from './origin'
 import { base64UrlToBytes, bytesToBase64Url, randomBytes } from './crypto'
 import type { AuthenticationResponse, RegistrationResponse } from '@/shared/schemas/webauthn'
 
-export const RP_NAME = 'Habit Tracker'
+const RP_NAME = 'Habit Tracker'
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000
 
 export interface RpInfo {
@@ -90,7 +90,7 @@ export interface StoredCredential {
   transports: string | null
 }
 
-export function toWebAuthnCredential(p: StoredCredential): WebAuthnCredential {
+function toWebAuthnCredential(p: StoredCredential): WebAuthnCredential {
   return { id: p.credentialId, publicKey: base64UrlToBytes(p.publicKey), counter: p.counter, transports: parseTransports(p.transports) }
 }
 

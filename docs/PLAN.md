@@ -301,23 +301,23 @@ Decyzje (etap 8, część B — szczegóły przy pozycjach listy wyżej):
 Na podstawie audytu kodu z 12.12.2026 (na prośbę właściciela: bez powtórzeń w kodzie, lepsza wydajność).
 
 **Duplikacja**
-- [ ] Wspólne `daySchema` / `timeSchema` w `src/shared/schemas/common.ts` (zamiast 6 i 3 kopii regexów).
+- [x] Wspólne `daySchema` / `timeSchema` w `src/shared/schemas/common.ts` (zamiast 6 i 3 kopii regexów). Pozostał jeden osobny regex kursora eksportu (`export.ts`, inny format).
 - [x] `ALL_DAYS_MASK` + helper maski harmonogramu zamiast literału `127` (`routes/habits.ts`, `routes/calendar.ts`, `heatmap.ts`, `weekDots.ts`). — zrobione w etapie 8B (`scheduleToMask`).
-- [ ] Jedno `pluralPl()` w `src/shared` (zamiast kopii w stats, tasks, notifications).
-- [ ] `client/lib/format.ts`: wspólne formattery pl-PL (`Intl.DateTimeFormat`, `formatNumber`) i jeden zestaw skrótów dni (spójne „czw”/„cz”).
-- [ ] Jeden `PeriodNav` w `components/molecules` zamiast `goals/PeriodNav` i `stats/RangeNav`.
-- [ ] Helper `optimisticMutation` w `client/lib` dla wzorca cancel → snapshot → rollback → invalidate (tasks, calendar, habits, goals, projects).
-- [ ] E2E: `tests/e2e/helpers/{date,locators,seed}.ts` z importem dat z `src/shared/date` (zamiast lokalnych `weekStart`, `addWeeks`, `dayProgress`).
+- [x] Jedno `pluralPl()` w `src/shared` (zamiast kopii w stats, tasks, notifications).
+- [x] `client/lib/format.ts`: wspólne formattery pl-PL (`Intl.DateTimeFormat`, `formatNumber`) i jeden zestaw skrótów dni (spójne „czw”/„cz”). — jeden zestaw dwuliterowy: pn wt śr cz pt sb nd (`WEEKDAY_SHORT` w `client/lib/format.ts`).
+- [x] Jeden `PeriodNav` w `components/molecules` zamiast `goals/PeriodNav` i `stats/RangeNav`.
+- [x] Helper `optimisticMutation` w `client/lib` dla wzorca cancel → snapshot → rollback → invalidate (tasks, calendar, habits, goals, projects, ustawienia). Poza helperem zostało odhaczanie podzadań (własna logika liczników rodzica).
+- [x] E2E: `tests/e2e/helpers/{date,locators,seed}.ts` z importem dat z `src/shared/date` (zamiast lokalnych `weekStart`, `addWeeks`, `dayProgress`).
 
 **Martwy kod**
-- [ ] Nieużywane eksporty (razem z knip).
-- [ ] Dodać `knip` (skrypt `npm run knip`) i wyczyścić zgłoszenia.
+- [x] Nieużywane eksporty (razem z knip).
+- [x] Dodać `knip` (skrypt `npm run knip`) i wyczyścić zgłoszenia.
 
 **Wydajność**
-- [ ] Loadery tras z `queryClient.prefetchQuery` (today, tasks, habits, goals, calendar, stats, projects).
-- [ ] Persystencja cache: whitelista zapytań (`shouldDehydrateQuery`) albo krótszy `gcTime` dla stats/calendar/detali.
-- [ ] `invalidateTaskData`: bez `tags` przy zmianie statusu.
-- [ ] Mutacje celów i nawyków: odczyty walidujące w jednym `db.batch()`, update + odczyt razem.
+- [x] Loadery tras z `queryClient.prefetchQuery` (today, tasks, habits, goals, calendar, stats, projects). Bez `await` — nie blokuje nawigacji offline.
+- [x] Persystencja cache: whitelista zapytań (`shouldDehydrateQuery`) albo krótszy `gcTime` dla stats/calendar/detali. — whitelista w `client/lib/persistWhitelist.ts` (me, today, nawyki, otwarte zadania, tagi, cele bieżących okresów, ustawienia powiadomień, lista projektów, lista dziennika, zakres kalendarza z dzisiejszym dniem).
+- [x] `invalidateTaskData`: bez `tags` przy zmianie statusu.
+- [x] Mutacje celów i nawyków: odczyty walidujące w jednym `db.batch()`, update + odczyt razem. Poza zakresem: PUT/DELETE wpisu nawyku (walidacja zależy od odczytu nawyku przed zapisem).
 
 Pominięte świadomie (duży koszt, mały zysk): `zod/mini` na kliencie, React Compiler.
 

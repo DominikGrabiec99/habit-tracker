@@ -1,15 +1,9 @@
+import { formatNumber, WEEKDAY_SHORT } from '@/client/lib/format'
 import type { Schedule } from '@/shared/schemas/habits'
 
-export const DAY_SHORT_PL = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'] as const
 export const DAY_TOGGLE_PL = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'] as const
 
-const numberFormat = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 3 })
-
-export function formatNumber(value: number): string {
-  return numberFormat.format(value)
-}
-
-/** „codziennie, 18:00”, „pon–pt”, „pon, śr, pt”, „3× w tygodniu”. */
+/** „codziennie, 18:00”, „pn–pt”, „pn, śr, pt”, „3× w tygodniu”. */
 export function formatSchedule(schedule: Schedule, reminderTime?: string | null): string {
   let base: string
   if (schedule.type === 'daily') base = 'codziennie'
@@ -17,7 +11,7 @@ export function formatSchedule(schedule: Schedule, reminderTime?: string | null)
   else {
     const days = [...schedule.days].sort((a, b) => a - b)
     const isWorkWeek = days.length === 5 && days.every((d, i) => d === i)
-    base = isWorkWeek ? 'pon–pt' : days.map((d) => DAY_SHORT_PL[d]).join(', ')
+    base = isWorkWeek ? 'pn–pt' : days.map((d) => WEEKDAY_SHORT[d]).join(', ')
   }
   return reminderTime ? `${base}, ${reminderTime}` : base
 }

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { toast } from 'sonner'
 import { isApiError } from '@/client/lib/api'
 import { queryKeys } from '@/client/lib/queryKeys'
+import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import { round3 } from '@/shared/habits'
 import type { HabitInput, HabitsListResponse } from '@/shared/schemas/habits'
 import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
@@ -73,26 +74,24 @@ export function useReorderHabits() {
   return useMutation({
     mutationKey: ['habitsOrder'],
     mutationFn: (ids: number[]) => habitsApi.reorder(ids),
-    onMutate: async (ids) => {
-      await qc.cancelQueries({ queryKey: queryKeys.habitsList })
-      const previous = qc.getQueryData<HabitsListResponse>(queryKeys.habitsList)
-      if (previous) {
+    ...optimisticMutation<number[], HabitsListResponse>({
+      queryClient: qc,
+      mutationKey: ['habitsOrder'],
+      cancel: [queryKeys.habitsList],
+      snapshot: () => qc.getQueryData<HabitsListResponse>(queryKeys.habitsList),
+      apply: (ids, previous) => {
+        if (!previous) return
         const byId = new Map(previous.active.map((h) => [h.id, h]))
         const active = ids.flatMap((id) => {
           const h = byId.get(id)
           return h ? [h] : []
         })
         qc.setQueryData<HabitsListResponse>(queryKeys.habitsList, { ...previous, active })
-      }
-      return { previous }
-    },
-    onError: (error, _ids, context) => {
-      if (context?.previous) qc.setQueryData(queryKeys.habitsList, context.previous)
-      toast.error(isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zmienić kolejności.')
-    },
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: ['habitsOrder'] }) === 1) void qc.invalidateQueries({ queryKey: queryKeys.habitsList })
-    },
+      },
+      rollback: (_ids, previous) => qc.setQueryData(queryKeys.habitsList, previous),
+      errorMessage: (error) => (isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zmienić kolejności.'),
+      invalidate: () => qc.invalidateQueries({ queryKey: queryKeys.habitsList }),
+    }),
   })
 }
 
@@ -181,25 +180,24 @@ export function useHabitLogMutation(habitId: number) {
       if (habit?.type === 'quantity') return habitsApi.putLog(habitId, date, { value: log.value })
       return habitsApi.putLog(habitId, date, { status: 'done' })
     },
-    onMutate: async ({ action }) => {
-      await qc.cancelQueries({ queryKey: queryKeys.today })
-      const habit = qc.getQueryData<TodayResponse>(queryKeys.today)?.habits.items.find((h) => h.id === habitId)
-      if (!habit) return { previous: undefined, applied: undefined }
-      const applied = applyLogAction(habit, habit.log, action)
-      updateTodayLog(qc, habitId, applied)
-      return { previous: habit.log, applied }
-    },
-    onError: (error, _variables, context) => {
-      if (context && context.applied !== undefined && context.previous !== undefined) {
+    ...optimisticMutation<LogVariables, { previous: TodayLog; applied: TodayLog }>({
+      queryClient: qc,
+      mutationKey: ['habitLog'],
+      cancel: [queryKeys.today],
+      snapshot: ({ action }) => {
+        const habit = qc.getQueryData<TodayResponse>(queryKeys.today)?.habits.items.find((h) => h.id === habitId)
+        return habit ? { previous: habit.log, applied: applyLogAction(habit, habit.log, action) } : undefined
+      },
+      apply: (_vars, snapshot) => {
+        if (snapshot) updateTodayLog(qc, habitId, snapshot.applied)
+      },
+      isApplied: (_vars, snapshot) => {
         const current = readTodayLog(qc, habitId)
-        if (current !== undefined && sameLog(current, context.applied)) updateTodayLog(qc, habitId, context.previous)
-      }
-      toast.error(
-        isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zapisać, spróbuj ponownie.',
-      )
-    },
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: ['habitLog'] }) === 1) void invalidateHabitData(qc)
-    },
+        return current !== undefined && sameLog(current, snapshot.applied)
+      },
+      rollback: (_vars, snapshot) => updateTodayLog(qc, habitId, snapshot.previous),
+      errorMessage: (error) => (isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zapisać, spróbuj ponownie.'),
+      invalidate: () => invalidateHabitData(qc),
+    }),
   })
 }

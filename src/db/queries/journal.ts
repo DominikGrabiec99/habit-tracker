@@ -1,6 +1,6 @@
 import { desc, eq, lt } from 'drizzle-orm'
 import { JOURNAL_PAGE_SIZE } from '@/shared/goals'
-import type { JournalEntry, JournalInput } from '@/shared/schemas/journal'
+import type { JournalInput } from '@/shared/schemas/journal'
 import type { Db } from '../client'
 import { journal } from '../schema'
 
@@ -32,4 +32,4 @@ export function isEmptyEntry(input: JournalInput): boolean {
   return input.note === null && input.mood === null && input.energy === null
 }
 
-export type { JournalEntry }
+

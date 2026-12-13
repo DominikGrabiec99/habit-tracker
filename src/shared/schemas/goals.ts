@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { daySchema } from './common'
 import { isValidDay } from '../date'
 import {
   GOAL_TARGET_MAX,
@@ -9,9 +10,8 @@ import {
   type GoalSource,
 } from '../goals'
 
-const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-export const goalPeriodSchema = z.enum(['month', 'week', 'day'])
-export const goalSourceSchema = z.enum(['manual', 'habit', 'tasks'])
+const goalPeriodSchema = z.enum(['month', 'week', 'day'])
+const goalSourceSchema = z.enum(['manual', 'habit', 'tasks'])
 
 const nullableNumber = (message: string) =>
   z
@@ -89,8 +89,8 @@ export const goalDtoSchema = z.object({
   id: z.number().int(),
   title: z.string(),
   period: goalPeriodSchema,
-  periodStart: dayString,
-  periodEnd: dayString,
+  periodStart: daySchema,
+  periodEnd: daySchema,
   parentId: z.number().int().nullable(),
   parentTitle: z.string().nullable(),
   targetValue: z.number().nullable(),
@@ -114,24 +114,23 @@ export type GoalDto = z.infer<typeof goalDtoSchema>
 
 export const goalsResponseSchema = z.object({
   period: goalPeriodSchema,
-  start: dayString,
-  end: dayString,
+  start: daySchema,
+  end: daySchema,
   items: z.array(goalDtoSchema),
   parents: z.array(goalDtoSchema),
   truncated: z.boolean().default(false),
 })
 export type GoalsResponse = z.infer<typeof goalsResponseSchema>
 
-export const goalTaskDtoSchema = z.object({ id: z.number().int(), title: z.string(), status: z.enum(['todo', 'done']), date: dayString.nullable() })
+const goalTaskDtoSchema = z.object({ id: z.number().int(), title: z.string(), status: z.enum(['todo', 'done']), date: daySchema.nullable() })
 export const goalDetailResponseSchema = z.object({ goal: goalDtoSchema, tasks: z.array(goalTaskDtoSchema) })
-export type GoalDetailResponse = z.infer<typeof goalDetailResponseSchema>
 export const goalResponseSchema = z.object({ goal: goalDtoSchema })
 
-export const goalOptionSchema = z.object({
+const goalOptionSchema = z.object({
   id: z.number().int(),
   title: z.string(),
   period: goalPeriodSchema,
-  periodStart: dayString,
+  periodStart: daySchema,
 })
 export type GoalOption = z.infer<typeof goalOptionSchema>
 export const goalOptionsResponseSchema = z.object({ items: z.array(goalOptionSchema) })

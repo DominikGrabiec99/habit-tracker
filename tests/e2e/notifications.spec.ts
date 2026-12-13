@@ -1,6 +1,7 @@
 import type { Page, Request } from '@playwright/test'
 import { expect, loginWithPassword, shot, test } from './fixtures'
 
+
 const DEFAULTS = {
   morning: { enabled: true, time: '07:30' },
   evening: { enabled: true, time: '21:00' },

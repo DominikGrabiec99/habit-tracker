@@ -18,7 +18,7 @@ export class AppError extends Error {
   }
 }
 
-export function errorBody(code: ErrorCode, message: string, field?: string): ErrorResponse {
+function errorBody(code: ErrorCode, message: string, field?: string): ErrorResponse {
   return { error: field ? { code, message, field } : { code, message } }
 }
 

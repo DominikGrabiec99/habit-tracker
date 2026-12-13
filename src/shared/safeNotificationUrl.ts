@@ -1,4 +1,4 @@
-export const DEFAULT_NOTIFICATION_URL = '/today'
+const DEFAULT_NOTIFICATION_URL = '/today'
 
 /**
  * Zwraca bezpieczny adres (ścieżka + query + hash) dla kliknięcia w powiadomienie.

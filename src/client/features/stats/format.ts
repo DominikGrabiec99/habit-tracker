@@ -1,21 +1,11 @@
-import { WEEKDAY_SHORT, type StatsRange } from '@/shared/stats'
+import { pluralPl } from '@/shared/plural'
+import { formatMonthShort, formatNumber, WEEKDAY_SHORT } from '@/client/lib/format'
+import type { StatsRange } from '@/shared/stats'
 import { formatPeriodTitle } from '@/client/features/goals/format'
 import type { StatsResponse } from '@/shared/schemas/stats'
 
-const numberPl = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
-const monthShort = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', month: 'short' })
-
-/** Polska odmiana: 1 → one, 2–4 (poza 12–14) → few, reszta → many. */
-export function plural(n: number, one: string, few: string, many: string): string {
-  const abs = Math.abs(n)
-  if (abs === 1) return one
-  const lastTwo = abs % 100
-  const last = abs % 10
-  return last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14) ? few : many
-}
-
 export function formatDecimal(value: number): string {
-  return numberPl.format(value)
+  return formatNumber(value, 1, 1)
 }
 
 export function formatRangeTitle(range: StatsRange, from: string): string {
@@ -41,8 +31,8 @@ export function formatDelta(delta: number | null, range: StatsRange): string | n
 
 export function formatStreak(streak: StatsResponse['streaks'][number]): string {
   return streak.unit === 'days'
-    ? `${streak.length} ${plural(streak.length, 'dzień', 'dni', 'dni')}`
-    : `${streak.length} ${plural(streak.length, 'tydzień', 'tygodnie', 'tygodni')}`
+    ? `${streak.length} ${pluralPl(streak.length, 'dzień', 'dni', 'dni')}`
+    : `${streak.length} ${pluralPl(streak.length, 'tydzień', 'tygodnie', 'tygodni')}`
 }
 
 /** Podpisy punktów wykresu w czasie + indeksy podpisów osi X. */
@@ -66,8 +56,7 @@ export function seriesLabels(range: StatsRange, points: StatsResponse['series'][
       const month = p.date.slice(0, 7)
       // podpis przy pierwszym tygodniu (z poniedziałkiem) w danym miesiącu roku zakresu
       if (month !== lastMonth && p.date.slice(0, 4) === year) {
-        const [y, m] = month.split('-').map(Number)
-        ticks.push({ index: i, label: monthShort.format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, 1))).replace('.', '') })
+        ticks.push({ index: i, label: formatMonthShort(`${month}-01`) })
       }
       lastMonth = month
     })

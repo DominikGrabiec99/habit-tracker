@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { clampStart, offsetToMinutes } from './layout'
 
-export const LONG_PRESS_MS = 300
+const LONG_PRESS_MS = 300
 const MOUSE_THRESHOLD_PX = 5
 const TOUCH_CANCEL_PX = 10
 const EDGE_PX = 36

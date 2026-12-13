@@ -27,7 +27,7 @@ export function randomToken(length = 32): string {
   return bytesToBase64Url(randomBytes(length))
 }
 
-export async function sha256Bytes(value: string): Promise<Uint8Array> {
+async function sha256Bytes(value: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)))
 }
 

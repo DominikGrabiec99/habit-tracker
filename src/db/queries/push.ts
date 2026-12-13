@@ -4,7 +4,7 @@ import { habits, pushLog, pushSubscriptions, tasks } from '../schema'
 
 export const MAX_SUBSCRIPTIONS = 20
 /** Po tylu kolejnych porażkach (5xx/sieć) subskrypcja jest usuwana. */
-export const MAX_FAILURES = 10
+const MAX_FAILURES = 10
 
 export function listSubscriptionsQuery(db: Db) {
   return db.select().from(pushSubscriptions).orderBy(asc(pushSubscriptions.createdAt)).limit(MAX_SUBSCRIPTIONS)

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/client/main.tsx",
+    "src/client/routes/**/*.{ts,tsx}",
+    "src/**/*.test.{ts,tsx}",
+    "tests/**/*.ts",
+    "scripts/**/*.{ts,mjs}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "tests/**/*.ts",
+    "scripts/**/*.{ts,mjs}"
+  ],
+  "ignore": [
+    "src/client/routeTree.gen.ts"
+  ],
+  "ignoreDependencies": [
+    "@fontsource-variable/inter",
+    "@fontsource-variable/space-grotesk",
+    "tw-animate-css",
+    "tailwindcss",
+    "prettier"
+  ]
+}

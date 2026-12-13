@@ -1,15 +1,10 @@
 import { expect, loginWithPassword, shot, test, testName } from './fixtures'
-import { deleteGoals, seedGoal, weekStart } from './goal-helpers'
-import { clearActiveHabits, expectTouchTarget, seedHabit, seedLog, warsawToday } from './habit-helpers'
-import { clearTasks, seedTask } from './task-helpers'
+import { addWeeks, warsawToday, weekStart } from './helpers/date'
+import { expectTouchTarget } from './helpers/locators'
+import { clearActiveHabits, clearTasks, deleteGoals, seedGoal, seedHabit, seedLog, seedTask } from './helpers/seed'
 
 const ORIGIN = { Origin: 'http://localhost:5174' }
 let goalIds: number[] = []
-
-function addWeeks(day: string, weeks: number): string {
-  const d = new Date(`${day}T00:00:00Z`)
-  return new Date(d.getTime() + weeks * 7 * 86_400_000).toISOString().slice(0, 10)
-}
 
 async function clearReviews(page: import('@playwright/test').Page) {
   for (let i = 0; i < 4; i++) {

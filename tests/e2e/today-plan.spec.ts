@@ -1,8 +1,7 @@
-import { clearActiveHabits, expectTouchTarget, seedHabit, seedLog, warsawToday } from './habit-helpers'
 import { expect, loginWithPassword, shot, test, testName } from './fixtures'
-import { clearJournal, clearPlan, deleteGoals, seedGoal } from './goal-helpers'
-import { clearTags, clearTasks, seedTask } from './task-helpers'
-import type { Page } from '@playwright/test'
+import { warsawToday } from './helpers/date'
+import { dayProgress, expectTouchTarget, top3 } from './helpers/locators'
+import { clearActiveHabits, clearJournal, clearPlan, clearTags, clearTasks, deleteGoals, seedGoal, seedHabit, seedLog, seedTask } from './helpers/seed'
 
 let goals: number[] = []
 
@@ -23,14 +22,6 @@ test.afterEach(async ({ page }) => {
   await clearTasks(page)
   await deleteGoals(page, goals)
 })
-
-function top3(page: Page) {
-  return page.getByRole('region', { name: 'Top 3 na dziś' })
-}
-
-function dayProgress(page: Page) {
-  return page.getByRole('region', { name: 'Postęp dnia' })
-}
 
 test('Top 3: pusty stan, wybór z zadań i celów dnia w Sheet (limit 3), zapis, odhaczenie zadania i celu, utrwalenie', async ({ page }, testInfo) => {
   const [a, b, c, d] = ['Napisać raport', 'Zadzwonić do lekarza', 'Kupić prezent', 'Pozmywać'].map((t) => testName(testInfo, t)) as [string, string, string, string]

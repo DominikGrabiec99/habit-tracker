@@ -5,9 +5,9 @@ describe('formatSchedule', () => {
   it('formats all schedule kinds', () => {
     expect(formatSchedule({ type: 'daily' })).toBe('codziennie')
     expect(formatSchedule({ type: 'daily' }, '18:00')).toBe('codziennie, 18:00')
-    expect(formatSchedule({ type: 'weekdays', days: [4, 3, 2, 1, 0] })).toBe('pon–pt')
-    expect(formatSchedule({ type: 'weekdays', days: [0, 2, 4] })).toBe('pon, śr, pt')
-    expect(formatSchedule({ type: 'weekdays', days: [5, 6] }, '09:30')).toBe('sob, nd, 09:30')
+    expect(formatSchedule({ type: 'weekdays', days: [4, 3, 2, 1, 0] })).toBe('pn–pt')
+    expect(formatSchedule({ type: 'weekdays', days: [0, 2, 4] })).toBe('pn, śr, pt')
+    expect(formatSchedule({ type: 'weekdays', days: [5, 6] }, '09:30')).toBe('sb, nd, 09:30')
     expect(formatSchedule({ type: 'per_week', times: 3 })).toBe('3× w tygodniu')
   })
 })

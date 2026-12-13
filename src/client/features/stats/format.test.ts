@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { formatDelta, formatRangeTitle, formatStreak, plural, seriesLabels } from './format'
+import { formatDelta, formatRangeTitle, formatStreak, seriesLabels } from './format'
 
 describe('stats format', () => {
-  it('plural handles 1, 2–4, 5+, teens and 22', () => {
-    const f = (n: number) => plural(n, 'zadanie', 'zadania', 'zadań')
-    expect([0, 1, 2, 4, 5, 12, 14, 22, 25].map(f)).toEqual(['zadań', 'zadanie', 'zadania', 'zadania', 'zadań', 'zadań', 'zadań', 'zadania', 'zadań'])
-  })
   it('formatDelta shows sign and the comparison period', () => {
     expect(formatDelta(4, 'week')).toBe('+4 pp względem poprzedniego tygodnia')
     expect(formatDelta(-12, 'month')).toBe('−12 pp względem poprzedniego miesiąca')

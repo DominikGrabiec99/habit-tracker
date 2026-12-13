@@ -52,7 +52,7 @@ describe('buildWeekDots', () => {
   it('describes the dots for assistive tech', () => {
     const dots = buildWeekDots({ ...base, logs: [{ date: '2026-12-07', status: 'done' }] })
     expect(describeWeekDots(dots)).toBe(
-      'pon: zrobione, wt: niezrobione, śr: niezrobione, czw: jeszcze nie, pt: jeszcze nie, sob: jeszcze nie, nd: jeszcze nie',
+      'pn: zrobione, wt: niezrobione, śr: niezrobione, cz: jeszcze nie, pt: jeszcze nie, sb: jeszcze nie, nd: jeszcze nie',
     )
   })
 })

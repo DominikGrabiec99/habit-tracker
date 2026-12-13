@@ -13,8 +13,6 @@ export const OVERDUE_TODAY_LIMIT = 100
 export const DONE_PAGE_SIZE = 30
 
 export const TAG_COLORS = HABIT_COLORS
-export type TagColorKey = (typeof TAG_COLORS)[number]
-
 export type Recurrence =
   | { type: 'daily' }
   | { type: 'weekly'; day: number }

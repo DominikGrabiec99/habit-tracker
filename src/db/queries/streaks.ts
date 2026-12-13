@@ -8,7 +8,7 @@ import type { Db } from '../client'
 export const DAY_NO = (col: string) => `CAST(julianday(${col}) - 2451546.5 AS INTEGER)`
 
 /** Liczba ustawionych bitów (0–6) w wyrażeniu SQL `x`. */
-export function popcount7(x: string): string {
+function popcount7(x: string): string {
   return `(${[0, 1, 2, 3, 4, 5, 6].map((i) => `((${x} >> ${i}) & 1)`).join(' + ')})`
 }
 
@@ -33,7 +33,7 @@ function selectStreakRows(db: Db, body: SQL) {
     .from(sql`(${body}) AS streaks`)
 }
 
-export const streakRowSchema = z.object({
+const streakRowSchema = z.object({
   habit_id: z.number().int(),
   longest: z.number().int(),
   current: z.number().int(),

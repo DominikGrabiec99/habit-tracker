@@ -14,4 +14,3 @@ export const exportPartQuerySchema = z.discriminatedUnion('part', [
       .optional(),
   }),
 ])
-export type ExportPartQuery = z.infer<typeof exportPartQuerySchema>

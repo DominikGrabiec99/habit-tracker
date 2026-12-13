@@ -21,7 +21,7 @@ import {
   Sun,
   type LucideIcon,
 } from 'lucide-react'
-import { HABIT_COLORS, HABIT_ICONS, type HabitColorKey, type HabitIconKey } from '@/shared/habits'
+import type { HabitColorKey, HabitIconKey } from '@/shared/habits'
 
 export const HABIT_ICON_COMPONENTS: Record<HabitIconKey, { icon: LucideIcon; label: string }> = {
   check: { icon: Check, label: 'Znacznik' },
@@ -64,5 +64,3 @@ export function habitIcon(key: string): LucideIcon {
 export function habitColorHex(key: string): string {
   return (HABIT_COLOR_SWATCHES as Record<string, { hex: string } | undefined>)[key]?.hex ?? HABIT_COLOR_SWATCHES.green.hex
 }
-
-export { HABIT_COLORS, HABIT_ICONS }

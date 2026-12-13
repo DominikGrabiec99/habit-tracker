@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { deviceNameSchema } from './common'
 import { loginPasskeyRequestSchema } from './webauthn'
 
-export const passwordSchema = z.string().min(12, 'Hasło musi mieć co najmniej 12 znaków.').max(128, 'Hasło może mieć najwyżej 128 znaków.')
+const passwordSchema = z.string().min(12, 'Hasło musi mieć co najmniej 12 znaków.').max(128, 'Hasło może mieć najwyżej 128 znaków.')
 
 export const setupRequestSchema = z.object({
   setupCode: z.string().min(1, 'Podaj kod konfiguracji.').max(200, 'Kod konfiguracji jest za długi.'),
@@ -19,8 +19,6 @@ export const setupFormSchema = setupRequestSchema
     message: 'Hasła nie są takie same.',
     path: ['passwordConfirm'],
   })
-export type SetupFormValues = z.infer<typeof setupFormSchema>
-
 export const loginRequestSchema = z.discriminatedUnion('method', [
   z.object({
     method: z.literal('password'),
@@ -77,9 +75,7 @@ export const changePasswordFormSchema = z
       ctx.addIssue({ code: 'custom', message: 'Nowe hasło musi różnić się od obecnego.', path: ['newPassword'] })
     }
   })
-export type ChangePasswordFormValues = z.infer<typeof changePasswordFormSchema>
-
-export const sessionDtoSchema = z.object({
+const sessionDtoSchema = z.object({
   id: z.string(),
   deviceName: z.string().nullable(),
   createdAt: z.string(),
@@ -89,7 +85,7 @@ export const sessionDtoSchema = z.object({
 export type SessionDto = z.infer<typeof sessionDtoSchema>
 export const sessionsResponseSchema = z.object({ items: z.array(sessionDtoSchema) })
 
-export const passkeyDtoSchema = z.object({
+const passkeyDtoSchema = z.object({
   credentialId: z.string(),
   deviceName: z.string().nullable(),
   createdAt: z.string(),

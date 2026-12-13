@@ -1,47 +1,34 @@
-import { capitalizeFirst } from '@/client/lib/date'
+import { capitalizeFirst, isValidDay, weekdayIndex } from '@/client/lib/date'
 import type { RecurrenceInput } from '@/shared/schemas/tasks'
-import { DAY_SHORT_PL } from '@/client/features/habits/format'
-
-function isPaucal(count: number): boolean {
-  const mod10 = count % 10
-  const mod100 = count % 100
-  return mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)
-}
+import { formatMonthShort, WEEKDAY_SHORT } from '@/client/lib/format'
+import { pluralPl } from '@/shared/plural'
 
 /** „1 podzadanie”, „2 podzadania”, „5 podzadań”, „22 podzadania”. */
 export function formatSubtasks(count: number): string {
-  if (count === 1) return '1 podzadanie'
-  return isPaucal(count) ? `${count} podzadania` : `${count} podzadań`
+  return `${count} ${pluralPl(count, 'podzadanie', 'podzadania', 'podzadań')}`
 }
 
 /** „1 zadanie”, „2 zadania”, „5 zadań”, „22 zadania”. */
 export function formatTasks(count: number): string {
-  if (count === 1) return '1 zadanie'
-  return isPaucal(count) ? `${count} zadania` : `${count} zadań`
+  return `${count} ${pluralPl(count, 'zadanie', 'zadania', 'zadań')}`
 }
-
-const dateFormatter = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
 
 /** „pt, 19 gru” dla dnia YYYY-MM-DD. */
 export function formatTaskDate(day: string): string {
-  const [y, m, d] = day.split('-').map(Number)
-  if (!y || !m || !d) return day
-  return dateFormatter
-    .format(new Date(Date.UTC(y, m - 1, d)))
-    .replace('.', '')
-    .replace('.', '')
+  if (!isValidDay(day)) return day
+  return `${WEEKDAY_SHORT[weekdayIndex(day)]}, ${Number(day.slice(8, 10))} ${formatMonthShort(day)}`
 }
 
-/** „codziennie”, „co tydzień (pt)”, „pon, śr, pt”, „co miesiąc (31.)”. */
+/** „codziennie”, „co tydzień (pt)”, „pn, śr, pt”, „co miesiąc (31.)”. */
 export function formatRecurrence(rule: RecurrenceInput): string {
   switch (rule.type) {
     case 'daily':
       return 'codziennie'
     case 'weekly':
-      return `co tydzień (${DAY_SHORT_PL[rule.day] ?? ''})`
+      return `co tydzień (${WEEKDAY_SHORT[rule.day] ?? ''})`
     case 'weekdays': {
       const days = [...rule.days].sort((a, b) => a - b)
-      return days.map((d) => DAY_SHORT_PL[d]).join(', ')
+      return days.map((d) => WEEKDAY_SHORT[d]).join(', ')
     }
     case 'monthly':
       return `co miesiąc (${rule.monthDay}.)`

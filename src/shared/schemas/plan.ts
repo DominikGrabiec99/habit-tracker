@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { PLAN_SIZE } from '../goals'
 
-export const planItemInputSchema = z.union([
+const planItemInputSchema = z.union([
   z.object({ taskId: z.number().int().positive() }).strict(),
   z.object({ goalId: z.number().int().positive() }).strict(),
 ])

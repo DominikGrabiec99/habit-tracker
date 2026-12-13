@@ -1,3 +1,4 @@
+import { pluralPl } from '@/shared/plural'
 import { formatTaskDate } from '@/client/features/tasks/format'
 import { PROJECT_STATUS_LABELS } from '@/shared/projects'
 import type { MilestoneDto, ProjectDto } from '@/shared/schemas/projects'
@@ -16,10 +17,5 @@ export function isMilestoneOverdue(milestone: Pick<MilestoneDto, 'dueDate' | 'do
 /** „3 z 5 zadań” — podpis pod paskiem postępu. */
 export function formatProjectCounts(project: Pick<ProjectDto, 'tasksDone' | 'tasksTotal'>): string {
   if (project.tasksTotal === 0) return 'Brak zadań'
-  return `${project.tasksDone} z ${project.tasksTotal} ${pluralTasksGenitive(project.tasksTotal)}`
-}
-
-function pluralTasksGenitive(total: number): string {
-  if (total === 1) return 'zadania'
-  return 'zadań'
+  return `${project.tasksDone} z ${project.tasksTotal} ${pluralPl(project.tasksTotal, 'zadania', 'zadań', 'zadań')}`
 }
