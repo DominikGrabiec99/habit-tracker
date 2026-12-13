@@ -5,7 +5,7 @@ import { loginPasskeyRequestSchema } from './webauthn'
 const passwordSchema = z.string().min(12, 'Hasło musi mieć co najmniej 12 znaków.').max(128, 'Hasło może mieć najwyżej 128 znaków.')
 
 export const setupRequestSchema = z.object({
-  setupCode: z.string().min(1, 'Podaj kod konfiguracji.').max(200, 'Kod konfiguracji jest za długi.'),
+  setupCode: z.string().trim().min(1, 'Podaj kod konfiguracji.').max(200, 'Kod konfiguracji jest za długi.'),
   password: passwordSchema,
   deviceName: deviceNameSchema,
 })

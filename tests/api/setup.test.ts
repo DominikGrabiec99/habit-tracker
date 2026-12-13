@@ -43,6 +43,11 @@ describe('POST /api/setup', () => {
     expect(await status.json()).toEqual({ configured: true, hasPasskey: false })
   })
 
+  it('ignores surrounding whitespace in the typed or pasted setup code', async () => {
+    const res = await call('/api/setup', { body: { ...valid, setupCode: `  ${TEST_SETUP_CODE}\n` } })
+    expect(res.status).toBe(201)
+  })
+
   it('returns 403 SETUP_DONE on every later call, even with an invalid body', async () => {
     await call('/api/setup', { body: valid })
     for (const body of [valid, { nonsense: true }]) {
