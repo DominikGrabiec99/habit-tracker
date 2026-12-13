@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyTaskFormValues, suggestRecurrence, toRawInput, validateTaskForm } from './taskForm'
+import { emptyTaskFormValues, suggestRecurrence, toRawInput, validateTaskForm } from './taskFormModel'
 
 describe('taskForm', () => {
   it('validates with the shared schema (title, time without date)', () => {

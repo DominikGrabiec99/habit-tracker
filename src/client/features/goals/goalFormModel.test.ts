@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyGoalFormValues, toRawInput, validateGoalForm, valuesFromGoal } from './goalForm'
+import { emptyGoalFormValues, toRawInput, validateGoalForm, valuesFromGoal } from './goalFormModel'
 import type { GoalDto } from '@/shared/schemas/goals'
 
 describe('goal form', () => {

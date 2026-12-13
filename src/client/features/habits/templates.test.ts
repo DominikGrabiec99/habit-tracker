@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateHabitForm, emptyFormValues } from './habitForm'
+import { validateHabitForm, emptyFormValues } from './habitFormModel'
 import { applyNutritionTemplate, NUTRITION_CATEGORY, NUTRITION_TEMPLATES } from './templates'
 
 describe('nutrition templates', () => {

@@ -6,7 +6,7 @@ import { SelectField } from '@/client/components/molecules/SelectField'
 import { GOAL_TITLE_MAX, GOAL_UNIT_MAX, periodStartFor } from '@/shared/goals'
 import type { GoalInput, GoalPeriod, GoalSource } from '@/shared/schemas/goals'
 import { formatPeriodTitle, PERIOD_LABEL } from './format'
-import { validateGoalForm, type GoalFormErrors, type GoalFormValues } from './goalForm'
+import { validateGoalForm, type GoalFormErrors, type GoalFormValues } from './goalFormModel'
 
 export interface GoalFormProps {
   initialValues: GoalFormValues

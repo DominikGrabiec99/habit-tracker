@@ -8,7 +8,7 @@ import type { HabitInput, HabitsListResponse } from '@/shared/schemas/habits'
 import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
 import { formatNumber } from '@/client/lib/format'
 import { habitsApi } from './api'
-import { valuesFromHabit, validateHabitForm } from './habitForm'
+import { valuesFromHabit, validateHabitForm } from './habitFormModel'
 
 function invalidateHabitData(qc: QueryClient) {
   return Promise.all([

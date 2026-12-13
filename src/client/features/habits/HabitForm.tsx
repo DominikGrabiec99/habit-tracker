@@ -10,7 +10,7 @@ import type { HabitInput } from '@/shared/schemas/habits'
 import { HABIT_COLOR_SWATCHES, HABIT_ICON_COMPONENTS } from './catalog'
 import { DAY_TOGGLE_PL } from './format'
 import { NUTRITION_TEMPLATES, applyNutritionTemplate } from './templates'
-import { emptyFormValues, validateHabitForm, type HabitFormErrors, type HabitFormValues } from './habitForm'
+import { emptyFormValues, validateHabitForm, type HabitFormErrors, type HabitFormValues } from './habitFormModel'
 
 function Group({ legend, error, hint, children }: { legend: string; error?: string; hint?: string; children: ReactNode }) {
   return (

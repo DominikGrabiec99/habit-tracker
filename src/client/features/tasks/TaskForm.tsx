@@ -13,7 +13,7 @@ import type { TagDto, TaskInput } from '@/shared/schemas/tasks'
 import { TASK_NOTES_MAX } from '@/shared/tasks'
 import { RecurrenceField } from './RecurrenceField'
 import { TagPicker } from './TagPicker'
-import { emptyTaskFormValues, validateTaskForm, type TaskFormErrors, type TaskFormValues } from './taskForm'
+import { emptyTaskFormValues, validateTaskForm, type TaskFormErrors, type TaskFormValues } from './taskFormModel'
 
 export interface TaskFormProps {
   initialValues?: TaskFormValues

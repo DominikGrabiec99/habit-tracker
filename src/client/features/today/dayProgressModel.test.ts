@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
-import { computeDayProgress, habitProgress, planProgress } from './dayProgress'
+import { computeDayProgress, habitProgress, planProgress } from './dayProgressModel'
 
 function item(status: 'done' | 'partial' | 'skipped' | 'freeze' | null): TodayHabit {
   return {

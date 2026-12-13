@@ -6,7 +6,7 @@ import type { HabitListItem } from '@/shared/schemas/habits'
 import { formatSchedule, formatStreak, formatStreakCount, streakUnitLabel } from './format'
 import { HabitIconBadge } from './HabitIconBadge'
 import { WeekDots } from './WeekDots'
-import { buildWeekDots } from './weekDots'
+import { buildWeekDots } from './weekDotsModel'
 
 export interface HabitRowProps {
   habit: HabitListItem
