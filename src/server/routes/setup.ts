@@ -32,7 +32,8 @@ setupRoutes.post('/', async (c) => {
   if (settings['password_hash']) throw new AppError(403, ERROR_CODES.SETUP_DONE, 'Konto jest już skonfigurowane.')
 
   // 2. Brak sekretu na serwerze.
-  const setupCode = c.env.SETUP_CODE
+  // trim: sekret wklejony w terminalu (np. PowerShell) może mieć końcowy znak nowej linii.
+  const setupCode = c.env.SETUP_CODE?.trim()
   if (!setupCode) throw new AppError(503, ERROR_CODES.SETUP_UNAVAILABLE, 'Konfiguracja jest niedostępna: brak SETUP_CODE na serwerze.')
 
   // 3. Walidacja (błędne body nie zużywa prób).

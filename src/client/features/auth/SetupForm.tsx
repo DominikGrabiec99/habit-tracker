@@ -70,6 +70,7 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
         type="text"
         autoComplete="one-time-code"
         autoCapitalize="none"
+        autoCorrect="off"
         spellCheck={false}
         value={values.setupCode}
         onChange={(e) => set('setupCode')(e.target.value)}
