@@ -10,6 +10,7 @@ import { isApiError } from '@/client/lib/api'
 import { setupFormSchema } from '@/shared/schemas/auth'
 import { fieldErrors } from './forms'
 import { useSetupMutation } from './hooks'
+import { newPasswordFeedback } from './newPasswordFeedback'
 import { isPasskeySupported } from './passkey'
 
 type Values = { setupCode: string; password: string; passwordConfirm: string }
@@ -21,6 +22,8 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
   const [values, setValues] = useState<Values>({ setupCode: '', password: '', passwordConfirm: '' })
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [touched, setTouched] = useState({ password: false, confirm: false })
+  const feedback = newPasswordFeedback(values.password, values.passwordConfirm, touched)
 
   const set = (field: Field) => (value: string) => {
     setValues((v) => ({ ...v, [field]: value }))
@@ -38,9 +41,12 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
     setFormError(null)
+    setTouched({ password: true, confirm: true })
     const parsed = setupFormSchema.safeParse(values)
-    if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error) as Partial<Record<Field, string>>)
+    const live = newPasswordFeedback(values.password, values.passwordConfirm, { password: true, confirm: true })
+    if (!parsed.success || live.passwordError || live.confirmError) {
+      const schemaErrors = parsed.success ? {} : (fieldErrors(parsed.error) as Partial<Record<Field, string>>)
+      setErrors({ ...schemaErrors, password: live.passwordError, passwordConfirm: live.confirmError })
       return
     }
     mutation.mutate(
@@ -84,9 +90,9 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
         autoComplete="new-password"
         value={values.password}
         onChange={(e) => set('password')(e.target.value)}
-        onBlur={() => validateField('password')}
-        error={errors.password}
-        hint="Co najmniej 12 znaków"
+        onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+        error={errors.password ?? feedback.passwordError}
+        hint={errors.password ?? feedback.passwordError ? undefined : feedback.passwordHint}
       />
       <PasswordInput
         label="Powtórz hasło"
@@ -94,8 +100,9 @@ export function SetupForm({ onCreated }: { onCreated: () => void }) {
         autoComplete="new-password"
         value={values.passwordConfirm}
         onChange={(e) => set('passwordConfirm')(e.target.value)}
-        onBlur={() => validateField('passwordConfirm')}
-        error={errors.passwordConfirm}
+        onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
+        error={errors.passwordConfirm ?? feedback.confirmError}
+        hint={errors.passwordConfirm ?? feedback.confirmError ? undefined : feedback.confirmHint}
       />
       {formError ? (
         <p role="alert" className="rounded-ctl bg-warning-bg px-3.5 py-3 text-[15px] text-destructive">

@@ -4,6 +4,7 @@ import { Button } from '@/client/components/atoms/Button'
 import { Card, CardDescription, CardTitle } from '@/client/components/molecules/Card'
 import { PasswordInput } from '@/client/components/molecules/PasswordInput'
 import { isApiError } from '@/client/lib/api'
+import { newPasswordFeedback } from '@/client/features/auth/newPasswordFeedback'
 import { changePasswordFormSchema } from '@/shared/schemas/auth'
 import { useChangePassword } from './hooks'
 
@@ -15,6 +16,8 @@ export function PasswordSection() {
   const change = useChangePassword()
   const [values, setValues] = useState(EMPTY)
   const [errors, setErrors] = useState<Partial<Record<Field | 'form', string>>>({})
+  const [touched, setTouched] = useState({ password: false, confirm: false })
+  const feedback = newPasswordFeedback(values.newPassword, values.newPasswordConfirm, touched)
 
   const set = (field: Field) => (value: string) => {
     setValues((v) => ({ ...v, [field]: value }))
@@ -24,13 +27,17 @@ export function PasswordSection() {
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
     if (change.isPending) return
+    setTouched({ password: true, confirm: true })
     const parsed = changePasswordFormSchema.safeParse(values)
-    if (!parsed.success) {
+    const live = newPasswordFeedback(values.newPassword, values.newPasswordConfirm, { password: true, confirm: true })
+    if (!parsed.success || live.passwordError || live.confirmError) {
       const next: Partial<Record<Field, string>> = {}
-      for (const issue of parsed.error.issues) {
+      for (const issue of parsed.success ? [] : parsed.error.issues) {
         const key = issue.path.map(String).join('.') as Field
         next[key] ??= issue.message
       }
+      if (live.passwordError) next.newPassword = live.passwordError
+      if (live.confirmError) next.newPasswordConfirm = live.confirmError
       setErrors(next)
       return
     }
@@ -40,6 +47,7 @@ export function PasswordSection() {
       {
         onSuccess: () => {
           setValues(EMPTY)
+          setTouched({ password: false, confirm: false })
           toast.success('Hasło zmienione. Pozostałe urządzenia zostały wylogowane.')
         },
         onError: (error) => {
@@ -72,8 +80,9 @@ export function PasswordSection() {
             autoComplete="new-password"
             value={values.newPassword}
             onChange={(e) => set('newPassword')(e.target.value)}
-            error={errors.newPassword}
-            hint="Co najmniej 12 znaków"
+            onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+            error={errors.newPassword ?? feedback.passwordError}
+            hint={errors.newPassword ?? feedback.passwordError ? undefined : feedback.passwordHint}
           />
           <PasswordInput
             label="Powtórz nowe hasło"
@@ -81,7 +90,9 @@ export function PasswordSection() {
             autoComplete="new-password"
             value={values.newPasswordConfirm}
             onChange={(e) => set('newPasswordConfirm')(e.target.value)}
-            error={errors.newPasswordConfirm}
+            onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
+            error={errors.newPasswordConfirm ?? feedback.confirmError}
+            hint={errors.newPasswordConfirm ?? feedback.confirmError ? undefined : feedback.confirmHint}
           />
           {errors.form ? (
             <p role="alert" className="rounded-ctl bg-warning-bg px-3.5 py-3 text-[15px] text-destructive">
