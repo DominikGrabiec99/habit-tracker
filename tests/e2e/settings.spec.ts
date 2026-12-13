@@ -1,6 +1,6 @@
 import { E2E_PASSWORD, expect, loginWithPassword, shot, test, testName } from './fixtures'
-import { clearActiveHabits, seedHabit, warsawToday } from './habit-helpers'
-import { clearTasks, seedTask } from './task-helpers'
+import { warsawToday } from './helpers/date'
+import { clearActiveHabits, clearTasks, seedHabit, seedTask } from './helpers/seed'
 
 const ORIGIN = { Origin: 'http://localhost:5174' }
 const NEW_PASSWORD = 'nowe-e2e-haslo-98765'

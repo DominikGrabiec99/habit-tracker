@@ -14,7 +14,7 @@ const dueDate = z
   .nullish()
   .transform((v) => v ?? null)
 
-export const projectStatusSchema = z.enum(PROJECT_STATUSES)
+const projectStatusSchema = z.enum(PROJECT_STATUSES)
 
 export const projectInputSchema = z.object({
   name: z.string().trim().min(1, 'Podaj nazwę projektu.').max(PROJECT_NAME_MAX, `Nazwa może mieć najwyżej ${PROJECT_NAME_MAX} znaków.`),
@@ -43,7 +43,7 @@ export type MilestoneInputRaw = z.input<typeof milestoneInputSchema>
 
 export const milestoneDoneSchema = z.object({ done: z.boolean() })
 
-export const projectDtoSchema = z.object({
+const projectDtoSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   description: z.string().nullable(),
@@ -58,7 +58,7 @@ export const projectDtoSchema = z.object({
 })
 export type ProjectDto = z.infer<typeof projectDtoSchema>
 
-export const milestoneDtoSchema = z.object({
+const milestoneDtoSchema = z.object({
   id: z.number().int(),
   title: z.string(),
   dueDate: z.string().nullable(),
@@ -68,8 +68,6 @@ export const milestoneDtoSchema = z.object({
 export type MilestoneDto = z.infer<typeof milestoneDtoSchema>
 
 export const projectsListResponseSchema = z.object({ items: z.array(projectDtoSchema) })
-export type ProjectsListResponse = z.infer<typeof projectsListResponseSchema>
-
 export const projectDetailResponseSchema = z.object({
   project: projectDtoSchema,
   milestones: z.array(milestoneDtoSchema),

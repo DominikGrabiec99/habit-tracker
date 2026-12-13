@@ -23,7 +23,7 @@ export async function consumeChallenge(db: Db, id: string, purpose: Purpose, now
   return row.challenge
 }
 
-export const MAX_ACTIVE_CHALLENGES = 20
+const MAX_ACTIVE_CHALLENGES = 20
 
 /**
  * Wstawia wyzwanie tylko, gdy niewygasłych z tego samego IP jest mniej niż `max` (licznik po indeksie

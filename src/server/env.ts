@@ -15,13 +15,13 @@ export interface Env {
   VAPID_SUBJECT?: string
 }
 
-export interface SessionInfo {
+interface SessionInfo {
   id: string
   deviceName: string | null
   createdAt: string
 }
 
-export interface Variables {
+interface Variables {
   session: SessionInfo
 }
 

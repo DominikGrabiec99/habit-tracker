@@ -1,6 +1,7 @@
 import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-client'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
 import { del, get, set } from 'idb-keyval'
+import { shouldPersistQuery } from './persistWhitelist'
 
 /** Cache zapytań trzymamy w IndexedDB do 7 dni (odczyt offline). */
 export const PERSIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
@@ -9,7 +10,7 @@ const THROTTLE_MS = 1000
 /** Gdy true, zapisy do IndexedDB są pomijane (trwa czyszczenie po wylogowaniu). */
 let writesBlocked = false
 
-export const persister = createAsyncStoragePersister({
+const persister = createAsyncStoragePersister({
   key: PERSIST_KEY,
   throttleTime: THROTTLE_MS,
   storage: {
@@ -27,7 +28,7 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   // Nowy build = świeży cache (kształt danych mógł się zmienić).
   buster: __APP_VERSION__,
   dehydrateOptions: {
-    shouldDehydrateQuery: (query) => query.state.status === 'success' && query.queryKey[0] !== 'browser',
+    shouldDehydrateQuery: (query) => query.state.status === 'success' && shouldPersistQuery(query.queryKey),
     // Mutacji nie persystujemy (odhaczenia offline nie są kolejkowane).
     shouldDehydrateMutation: () => false,
   },

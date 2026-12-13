@@ -27,7 +27,7 @@ export const app = new Hono<AppEnv>().basePath('/api')
 app.onError(onError)
 app.notFound(notFound)
 
-export const MAX_BODY_BYTES = 16 * 1024
+const MAX_BODY_BYTES = 16 * 1024
 
 app.use(
   bodyLimit({

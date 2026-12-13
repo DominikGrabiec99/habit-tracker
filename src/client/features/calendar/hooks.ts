@@ -2,13 +2,14 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { toast } from 'sonner'
 import { saveErrorMessage } from '@/client/lib/messages'
 import { queryKeys } from '@/client/lib/queryKeys'
+import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import { invalidateTaskData } from '@/client/features/tasks/hooks'
 import { tasksApi } from '@/client/features/tasks/api'
 import type { CalendarResponse, ScheduleInput } from '@/shared/schemas/calendar'
 import type { TaskDto } from '@/shared/schemas/tasks'
 
 /** Czysta funkcja łatania odpowiedzi kalendarza: zmienia termin zadania i zostawia je tylko w pasującym zakresie. */
-export function patchSchedule(data: CalendarResponse, id: number, schedule: ScheduleInput): CalendarResponse {
+function patchSchedule(data: CalendarResponse, id: number, schedule: ScheduleInput): CalendarResponse {
   const current = data.items.find((t) => t.id === id)
   if (!current) return data
   const moved: TaskDto = {
@@ -35,22 +36,22 @@ export function useRescheduleTask() {
     mutationKey: ['taskSchedule'],
     mutationFn: ({ id, schedule }: { id: number; schedule: ScheduleInput }) => tasksApi.schedule(id, schedule),
     scope: { id: 'task-schedule' },
-    onMutate: async ({ id, schedule }) => {
-      await qc.cancelQueries({ queryKey: queryKeys.calendar })
-      const previous = snapshot(qc)
-      qc.setQueriesData<CalendarResponse>({ queryKey: queryKeys.calendar }, (d) => (d ? patchSchedule(d, id, schedule) : d))
-      return { previous }
-    },
-    onError: (error, _vars, context) => {
-      for (const [key, data] of context?.previous ?? []) qc.setQueryData(key, data)
-      toast.error(saveErrorMessage(error))
-    },
+    ...optimisticMutation<{ id: number; schedule: ScheduleInput }, ReturnType<typeof snapshot>>({
+      queryClient: qc,
+      mutationKey: ['taskSchedule'],
+      cancel: [queryKeys.calendar],
+      snapshot: () => snapshot(qc),
+      apply: ({ id, schedule }) =>
+        qc.setQueriesData<CalendarResponse>({ queryKey: queryKeys.calendar }, (d) => (d ? patchSchedule(d, id, schedule) : d)),
+      rollback: (_vars, previous) => {
+        for (const [key, data] of previous) qc.setQueryData(key, data)
+      },
+      errorMessage: saveErrorMessage,
+      settled: ({ id }) => void qc.invalidateQueries({ queryKey: queryKeys.taskDetail(id), refetchType: 'none' }),
+      invalidate: () => invalidateTaskData(qc, { tags: false }),
+    }),
     onSuccess: () => {
       toast.success('Przeniesiono zadanie')
-    },
-    onSettled: (_data, _error, { id }) => {
-      void qc.invalidateQueries({ queryKey: queryKeys.taskDetail(id), refetchType: 'none' })
-      if (qc.isMutating({ mutationKey: ['taskSchedule'] }) === 1) void invalidateTaskData(qc)
     },
   })
 }

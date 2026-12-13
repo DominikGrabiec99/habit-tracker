@@ -2,8 +2,8 @@
 // Ta sama logika (w skrócie) jest w skrypcie inline w index.html — uruchamia się przed pierwszym renderem.
 
 export type ThemePreference = 'light' | 'dark' | 'system'
-export const THEME_STORAGE_KEY = 'ht-theme'
-export const THEME_COLORS = { light: '#F6F5F1', dark: '#121413' } as const
+const THEME_STORAGE_KEY = 'ht-theme'
+const THEME_COLORS = { light: '#F6F5F1', dark: '#121413' } as const
 export const THEME_LABELS: Record<ThemePreference, string> = { light: 'Jasny', dark: 'Ciemny', system: 'Systemowy' }
 
 export function isThemePreference(value: unknown): value is ThemePreference {
@@ -30,7 +30,7 @@ function systemPrefersDark(): boolean {
 }
 
 /** Ustawia klasę `dark` i `theme-color` zgodnie z preferencją. */
-export function applyTheme(preference: ThemePreference): 'light' | 'dark' {
+function applyTheme(preference: ThemePreference): 'light' | 'dark' {
   const theme = resolveTheme(preference, systemPrefersDark())
   document.documentElement.classList.toggle('dark', theme === 'dark')
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme])

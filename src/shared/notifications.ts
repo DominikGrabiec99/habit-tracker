@@ -1,6 +1,6 @@
 import { z } from 'zod'
-
-const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Podaj godzinę w formacie GG:MM.')
+import { pluralPl } from './plural'
+import { timeSchema } from './schemas/common'
 
 const slotSchema = z.object({ enabled: z.boolean(), time: timeSchema })
 
@@ -37,11 +37,7 @@ export function parseNotificationSettings(raw: string | undefined): Notification
 export const NOTIFICATION_WINDOW_MINUTES = 15
 
 export function pluralTasks(n: number): string {
-  if (n === 1) return '1 zadanie'
-  const last = n % 10
-  const lastTwo = n % 100
-  if (last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14)) return `${n} zadania`
-  return `${n} zadań`
+  return `${n} ${pluralPl(n, 'zadanie', 'zadania', 'zadań')}`
 }
 
 export type PushPayload = {

@@ -1,17 +1,10 @@
 import type { Locator, Page } from '@playwright/test'
-import { clearActiveHabits, expectTouchTarget, seedHabit, warsawToday } from './habit-helpers'
 import { expect, loginWithPassword, shot, test, testName } from './fixtures'
-import { clearTags, clearTasks, seedTag, seedTask } from './task-helpers'
+import { warsawToday, weekDay } from './helpers/date'
+import { expectTouchTarget } from './helpers/locators'
+import { clearActiveHabits, clearTags, clearTasks, seedHabit, seedTag, seedTask } from './helpers/seed'
 
 const ORIGIN = { Origin: 'http://localhost:5174' }
-
-/** Poniedziałek bieżącego tygodnia (Europe/Warsaw) + offset dni. */
-function weekDay(offset: number): string {
-  const today = warsawToday()
-  const [y, m, d] = today.split('-').map(Number)
-  const dow = (new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay() + 6) % 7
-  return warsawToday(offset - dow)
-}
 
 test.beforeEach(async ({ page }) => {
   await loginWithPassword(page)

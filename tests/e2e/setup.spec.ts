@@ -1,5 +1,6 @@
 import { addVirtualAuthenticator, E2E_PASSWORD, E2E_SETUP_CODE, expect, shot, test } from './fixtures'
 
+
 // Przed właściwą konfiguracją (konto jeszcze nie istnieje): bez WebAuthn karta „Krok 2” w ogóle się nie pokazuje.
 test('bez obsługi WebAuthn formularz konfiguracji nie obiecuje klucza dostępu', async ({ page }) => {
   await page.addInitScript(() => {

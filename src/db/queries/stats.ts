@@ -69,7 +69,7 @@ export function loggedOnQuery(db: Db, day: string) {
  * SQL zwracający dzień Warszawy (YYYY-MM-DD) dla kolumny z ISO UTC. Offset (+1 / +2 h) wynika z okien
  * czasu letniego policzonych w `shared/date` — w SQLite nie ma stref czasowych.
  */
-export function warsawDaySql(col: string, years: readonly number[]): string {
+function warsawDaySql(col: string, years: readonly number[]): string {
   const whens = years
     .map((y) => {
       const { start, end } = warsawDstWindow(y)

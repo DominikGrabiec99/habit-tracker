@@ -4,14 +4,17 @@ import { activeLogsInRangeQuery, deleteLogQuery, logsInRangeQuery, lowerStartDat
 import {
   activeHabitsQuery,
   activeStats,
+  activeStatsQuery,
   archiveHabit,
   archivedHabitsQuery,
   findHabit,
+  habitByIdQuery,
   insertHabit,
+  parseActiveStats,
   reorderHabits,
   restoreHabit,
   toHabitDto,
-  updateHabit,
+  updateHabitQuery,
 } from '@/db/queries/habits'
 import {
   dailyCompletionQuery,
@@ -137,14 +140,13 @@ habitRoutes.put('/:id{[0-9]+}', async (c) => {
   const db = getDb(c.env.DB)
   const id = idParam(c)
   const input = await parseJson(c, habitInputSchema)
-  const existing = await findHabit(db, id)
+  // Jeden batch: UPDATE (tylko aktywny nawyk tego samego typu) + odczyt do rozróżnienia 404 od zmiany typu.
+  const [updated, found] = await db.batch([updateHabitQuery(db, id, input, nowIso()), habitByIdQuery(db, id)])
+  const [row] = updated
+  if (row) return c.json({ habit: toHabitDto(row) })
+  const existing = found[0]
   if (!existing || existing.archivedAt) throw notFoundHabit()
-  if (existing.type !== input.type) {
-    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Nie można zmienić typu nawyku.', 'type')
-  }
-  const row = await updateHabit(db, id, input, nowIso())
-  if (!row) throw notFoundHabit()
-  return c.json({ habit: toHabitDto(row) })
+  throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Nie można zmienić typu nawyku.', 'type')
 })
 
 habitRoutes.post('/:id{[0-9]+}/archive', async (c) => {
@@ -156,10 +158,11 @@ habitRoutes.post('/:id{[0-9]+}/archive', async (c) => {
 habitRoutes.post('/:id{[0-9]+}/restore', async (c) => {
   const db = getDb(c.env.DB)
   const id = idParam(c)
-  const existing = await findHabit(db, id)
+  const [found, statsRows] = await db.batch([habitByIdQuery(db, id), activeStatsQuery(db)])
+  const existing = found[0]
   if (!existing) throw notFoundHabit()
   if (!existing.archivedAt) throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Nawyk nie jest zarchiwizowany.')
-  const { count, maxSort } = await activeStats(db)
+  const { count, maxSort } = parseActiveStats(statsRows)
   if (count >= MAX_ACTIVE_HABITS) {
     throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, `Możesz mieć najwyżej ${MAX_ACTIVE_HABITS} aktywnych nawyków.`)
   }

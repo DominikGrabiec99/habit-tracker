@@ -4,8 +4,8 @@ import type { AppEnv } from '../env'
 import { isLocalHostname } from './origin'
 
 /** Nazwa bazowa; na https (produkcja) i lokalnie na localhost ciasteczko ma prefiks `__Host-`. */
-export const SESSION_COOKIE = 'ht_session'
-export const SESSION_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
+const SESSION_COOKIE = 'ht_session'
+const SESSION_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
 
 /**
  * Prefiks `__Host-` wymaga `Secure`, `Path=/` i braku `Domain` — zabezpiecza przed nadpisaniem ciasteczka

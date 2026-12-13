@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { guessDeviceName } from '@/client/lib/device'
 import { queryKeys } from '@/client/lib/queryKeys'
+import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import type { NotificationSettings } from '@/shared/notifications'
 import { icsApi, notificationSettingsApi, passkeysApi, passwordApi, pushApi, sessionsApi } from './api'
 import { getLocalEndpoint, subscribeThisDevice, unsubscribeThisDevice, type PermissionState } from './push'
@@ -78,16 +79,14 @@ export function useSaveNotificationSettings() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: notificationSettingsApi.save,
-    onMutate: async (next) => {
-      await qc.cancelQueries({ queryKey: queryKeys.notificationSettings })
-      const previous = qc.getQueryData<NotificationSettings>(queryKeys.notificationSettings)
-      qc.setQueryData(queryKeys.notificationSettings, next)
-      return { previous }
-    },
-    onError: (_e, _next, ctx) => {
-      if (ctx?.previous) qc.setQueryData(queryKeys.notificationSettings, ctx.previous)
-    },
-    onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.notificationSettings }),
+    ...optimisticMutation<NotificationSettings, NotificationSettings>({
+      queryClient: qc,
+      cancel: [queryKeys.notificationSettings],
+      snapshot: () => qc.getQueryData<NotificationSettings>(queryKeys.notificationSettings),
+      apply: (next) => qc.setQueryData(queryKeys.notificationSettings, next),
+      rollback: (_next, previous) => qc.setQueryData(queryKeys.notificationSettings, previous),
+      invalidate: () => qc.invalidateQueries({ queryKey: queryKeys.notificationSettings }),
+    }),
   })
 }
 

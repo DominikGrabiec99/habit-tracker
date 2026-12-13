@@ -15,7 +15,7 @@ export interface IcsTask {
   updatedAt: string
 }
 
-export const ICS_DEFAULT_DURATION_MIN = 30
+const ICS_DEFAULT_DURATION_MIN = 30
 export const ICS_MAX_EVENTS = 1000
 /** Notatki dłuższe niż tyle znaków są przycinane (wielkość pliku i limity klientów kalendarza). */
 export const ICS_NOTES_MAX = 500
@@ -70,7 +70,7 @@ function compactUtc(iso: string): string {
 }
 
 /** Europe/Warsaw: CET (+01:00) i CEST (+02:00), przełączanie w ostatnią niedzielę marca i października. */
-export const VTIMEZONE_WARSAW = [
+const VTIMEZONE_WARSAW = [
   'BEGIN:VTIMEZONE',
   `TZID:${APP_TIME_ZONE}`,
   'BEGIN:DAYLIGHT',
@@ -90,7 +90,7 @@ export const VTIMEZONE_WARSAW = [
   'END:VTIMEZONE',
 ]
 
-export function eventLines(task: IcsTask): string[] {
+function eventLines(task: IcsTask): string[] {
   const summary = escapeIcsText(task.status === 'done' ? `✓ ${task.title}` : task.title)
   const lines = ['BEGIN:VEVENT', `UID:task-${task.id}@habit-tracker`, `DTSTAMP:${compactUtc(task.updatedAt)}`]
   if (task.startTime) {

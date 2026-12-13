@@ -1,8 +1,9 @@
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { Icon } from '@/client/components/atoms/Icon'
+import { pluralPl } from '@/shared/plural'
 import { cn } from '@/client/lib/utils'
 import type { StatsResponse } from '@/shared/schemas/stats'
-import { formatDecimal, formatDelta, plural } from './format'
+import { formatDecimal, formatDelta } from './format'
 
 function Tile({ value, label, children, className }: { value: string; label: string; children?: React.ReactNode; className?: string }) {
   return (
@@ -35,7 +36,7 @@ export function StatTiles({ stats }: { stats: StatsResponse }) {
           <p className="text-sm text-muted-foreground">Brak danych do porównania</p>
         )}
       </Tile>
-      <Tile value={String(tasks.done)} label={plural(tasks.done, 'zadanie zrobione', 'zadania zrobione', 'zadań zrobionych')}>
+      <Tile value={String(tasks.done)} label={pluralPl(tasks.done, 'zadanie zrobione', 'zadania zrobione', 'zadań zrobionych')}>
         <p className="text-sm text-muted-foreground">
           {tasks.onTime} na czas · {tasks.late} po terminie
         </p>
@@ -44,7 +45,7 @@ export function StatTiles({ stats }: { stats: StatsResponse }) {
         value={longest ? String(longest.length) : '—'}
         label={
           longest
-            ? `${plural(longest.length, longest.unit === 'days' ? 'dzień' : 'tydzień', longest.unit === 'days' ? 'dni' : 'tygodnie', longest.unit === 'days' ? 'dni' : 'tygodni')} najdłuższa seria`
+            ? `${pluralPl(longest.length, longest.unit === 'days' ? 'dzień' : 'tydzień', longest.unit === 'days' ? 'dni' : 'tygodnie', longest.unit === 'days' ? 'dni' : 'tygodni')} najdłuższa seria`
             : 'najdłuższa seria'
         }
       >

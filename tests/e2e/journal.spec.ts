@@ -1,6 +1,7 @@
 import { expect, loginWithPassword, shot, test } from './fixtures'
-import { clearJournal, saveJournal } from './goal-helpers'
-import { expectTouchTarget, warsawToday } from './habit-helpers'
+import { warsawToday } from './helpers/date'
+import { expectTouchTarget } from './helpers/locators'
+import { clearJournal, saveJournal } from './helpers/seed'
 
 test.beforeEach(async ({ page }) => {
   await loginWithPassword(page)

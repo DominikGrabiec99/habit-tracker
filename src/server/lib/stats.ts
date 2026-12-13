@@ -48,7 +48,7 @@ function firstMondayFrom(day: string): string {
 }
 
 /** Poniedziałki tygodni przypisanych do okresu (tydzień należy do okresu, w którym wypada jego poniedziałek). */
-export function mondaysIn(period: Period, today: string): string[] {
+function mondaysIn(period: Period, today: string): string[] {
   const out: string[] = []
   const end = effectiveEnd(period, today)
   for (let m = firstMondayFrom(period.from); m <= end; m = addDays(m, 7)) out.push(m)

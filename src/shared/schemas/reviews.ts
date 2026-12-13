@@ -3,7 +3,7 @@ import { addDays, startOfWeek } from '../date'
 
 export const REVIEW_TEXT_MAX = 2000
 /** Ile ostatnich tygodni (łącznie z bieżącym) można przeglądać i edytować. */
-export const REVIEW_EDIT_WEEKS = 4
+const REVIEW_EDIT_WEEKS = 4
 
 const text = (label: string) =>
   z
@@ -17,7 +17,7 @@ export const reviewInputSchema = z.object({ wentWell: text('Pole'), toImprove: t
 export type ReviewInput = z.output<typeof reviewInputSchema>
 export type ReviewInputRaw = z.input<typeof reviewInputSchema>
 
-export const reviewSchema = z.object({
+const reviewSchema = z.object({
   weekStart: z.string(),
   wentWell: z.string().nullable(),
   toImprove: z.string().nullable(),
@@ -25,8 +25,6 @@ export const reviewSchema = z.object({
 })
 export type Review = z.infer<typeof reviewSchema>
 export const reviewResponseSchema = z.object({ review: reviewSchema.nullable() })
-export const reviewsListResponseSchema = z.object({ items: z.array(reviewSchema) })
-
 /** Poniedziałek najstarszego edytowalnego tygodnia (dziś − 3 tygodnie). */
 export function oldestReviewWeek(today: string): string {
   return addDays(startOfWeek(today), -7 * (REVIEW_EDIT_WEEKS - 1))

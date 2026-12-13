@@ -5,7 +5,8 @@ import { Card, CardTitle } from '@/client/components/molecules/Card'
 import { ErrorState } from '@/client/components/organisms/ErrorState'
 import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
 import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
-import { PeriodNav } from '@/client/features/goals/PeriodNav'
+import { PeriodNav } from '@/client/components/molecules/PeriodNav'
+import { formatPeriodTitle, PERIOD_NAV_LABEL } from '@/client/features/goals/format'
 import { useCurrentDay } from '@/client/features/today/useCurrentDay'
 import { isApiError } from '@/client/lib/api'
 import { addDays, startOfWeek } from '@/client/lib/date'
@@ -33,12 +34,13 @@ export function ReviewScreen() {
       <ScreenHeader title="Przegląd tygodnia" />
       <div className="flex flex-col gap-4 pb-4">
         <PeriodNav
-          period="week"
-          start={weekStart}
+          title={formatPeriodTitle('week', weekStart)}
+          prevLabel={PERIOD_NAV_LABEL.week.prev}
+          nextLabel={PERIOD_NAV_LABEL.week.next}
           prevDisabled={weekStart <= oldest}
           nextDisabled={weekStart >= thisWeek}
           onShift={(delta) => setWeek(addDays(weekStart, 7 * delta))}
-          onToday={weekStart === thisWeek ? undefined : () => setWeek(null)}
+          onCurrent={weekStart === thisWeek ? undefined : () => setWeek(null)}
         />
         {offline ? <OfflineNotice /> : null}
         <Card role="region" aria-labelledby="review-numbers">

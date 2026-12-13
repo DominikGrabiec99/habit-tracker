@@ -2,15 +2,16 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { toast } from 'sonner'
 import { saveErrorMessage } from '@/client/lib/messages'
 import { queryKeys } from '@/client/lib/queryKeys'
+import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import type { MilestoneInputRaw, ProjectDetailResponse, ProjectInputRaw } from '@/shared/schemas/projects'
 import { projectsApi } from './api'
 
-export function invalidateProjectData(qc: QueryClient) {
+function invalidateProjectData(qc: QueryClient) {
   return qc.invalidateQueries({ queryKey: queryKeys.projects })
 }
 
 /** Zmienia stan kamienia milowego w szczegółach projektu i przelicza licznik w projekcie. */
-export function patchMilestoneDone(data: ProjectDetailResponse, id: number, done: boolean): ProjectDetailResponse {
+function patchMilestoneDone(data: ProjectDetailResponse, id: number, done: boolean): ProjectDetailResponse {
   const milestones = data.milestones.map((m) => (m.id === id ? { ...m, done, doneAt: done ? (m.doneAt ?? new Date().toISOString()) : null } : m))
   return { ...data, milestones, project: { ...data.project, milestonesDone: milestones.filter((m) => m.done).length } }
 }
@@ -91,18 +92,17 @@ export function useMilestoneDoneMutation(projectId: number, id: number) {
     mutationKey: ['milestoneDone'],
     scope: { id: `milestone-${id}` },
     mutationFn: ({ done }: { done: boolean }) => projectsApi.setMilestoneDone(projectId, id, done),
-    onMutate: async ({ done }) => {
-      await qc.cancelQueries({ queryKey: key })
-      const previous = qc.getQueryData<ProjectDetailResponse>(key)
-      if (previous) qc.setQueryData<ProjectDetailResponse>(key, patchMilestoneDone(previous, id, done))
-      return { previous }
-    },
-    onError: (error, _vars, context) => {
-      if (context?.previous) qc.setQueryData(key, context.previous)
-      toast.error(saveErrorMessage(error))
-    },
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: ['milestoneDone'] }) === 1) void invalidateProjectData(qc)
-    },
+    ...optimisticMutation<{ done: boolean }, ProjectDetailResponse>({
+      queryClient: qc,
+      mutationKey: ['milestoneDone'],
+      cancel: [key],
+      snapshot: () => qc.getQueryData<ProjectDetailResponse>(key),
+      apply: ({ done }, previous) => {
+        if (previous) qc.setQueryData<ProjectDetailResponse>(key, patchMilestoneDone(previous, id, done))
+      },
+      rollback: (_vars, previous) => qc.setQueryData(key, previous),
+      errorMessage: saveErrorMessage,
+      invalidate: () => invalidateProjectData(qc),
+    }),
   })
 }

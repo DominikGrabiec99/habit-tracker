@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { queryKeys } from '@/client/lib/queryKeys'
+import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import { saveErrorMessage } from '@/client/lib/messages'
 import type { GoalDto, GoalInputRaw, GoalsResponse } from '@/shared/schemas/goals'
 import type { TodayResponse } from '@/shared/schemas/today'
@@ -44,7 +45,7 @@ export function patchTodayGoal(data: TodayResponse, id: number, fn: (goal: GoalD
 
 // --- Cache ----------------------------------------------------------------------------------
 
-export function invalidateGoalData(qc: QueryClient) {
+function invalidateGoalData(qc: QueryClient) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: queryKeys.goals }),
     qc.invalidateQueries({ queryKey: queryKeys.today }),
@@ -112,22 +113,17 @@ export function useGoalProgressMutation(id: number) {
     mutationKey: ['goalProgress'],
     scope: { id: `goal-${id}` },
     mutationFn: ({ value }: { value: number }) => goalsApi.setProgress(id, value),
-    onMutate: async ({ value }) => {
-      await qc.cancelQueries({ queryKey: queryKeys.goals })
-      const previous = readGoal(qc, id)?.value
-      patchGoalEverywhere(qc, id, (g) => withProgressValue(g, value))
-      return { previous }
-    },
-    onError: (error, { value }, context) => {
-      if (context?.previous !== undefined && readGoal(qc, id)?.value === value) {
-        const previous = context.previous
-        patchGoalEverywhere(qc, id, (g) => withProgressValue(g, previous))
-      }
-      toast.error(saveErrorMessage(error))
-    },
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: ['goalProgress'] }) === 1) void invalidateGoalData(qc)
-    },
+    ...optimisticMutation<{ value: number }, number>({
+      queryClient: qc,
+      mutationKey: ['goalProgress'],
+      cancel: [queryKeys.goals],
+      snapshot: () => readGoal(qc, id)?.value,
+      apply: ({ value }) => patchGoalEverywhere(qc, id, (g) => withProgressValue(g, value)),
+      isApplied: ({ value }) => readGoal(qc, id)?.value === value,
+      rollback: (_vars, previous) => patchGoalEverywhere(qc, id, (g) => withProgressValue(g, previous)),
+      errorMessage: saveErrorMessage,
+      invalidate: () => invalidateGoalData(qc),
+    }),
   })
 }
 
@@ -138,22 +134,16 @@ export function useGoalStatusMutation(id: number) {
     mutationKey: ['goalStatus'],
     scope: { id: `goal-${id}` },
     mutationFn: ({ status }: { status: GoalDto['status'] }) => goalsApi.setStatus(id, status),
-    onMutate: async ({ status }) => {
-      await qc.cancelQueries({ queryKey: queryKeys.goals })
-      await qc.cancelQueries({ queryKey: queryKeys.today })
-      const previous = readGoal(qc, id)
-      patchGoalEverywhere(qc, id, (g) => withGoalStatus(g, status))
-      return { previous }
-    },
-    onError: (error, { status }, context) => {
-      if (context?.previous && readGoal(qc, id)?.status === status) {
-        const previous = context.previous
-        patchGoalEverywhere(qc, id, () => previous)
-      }
-      toast.error(saveErrorMessage(error))
-    },
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: ['goalStatus'] }) === 1) void invalidateGoalData(qc)
-    },
+    ...optimisticMutation<{ status: GoalDto['status'] }, GoalDto>({
+      queryClient: qc,
+      mutationKey: ['goalStatus'],
+      cancel: [queryKeys.goals, queryKeys.today],
+      snapshot: () => readGoal(qc, id),
+      apply: ({ status }) => patchGoalEverywhere(qc, id, (g) => withGoalStatus(g, status)),
+      isApplied: ({ status }) => readGoal(qc, id)?.status === status,
+      rollback: (_vars, previous) => patchGoalEverywhere(qc, id, () => previous),
+      errorMessage: saveErrorMessage,
+      invalidate: () => invalidateGoalData(qc),
+    }),
   })
 }

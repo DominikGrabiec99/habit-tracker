@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { calendarQueryOptions } from '@/client/features/calendar/queries'
 import { CalendarScreen } from '@/client/features/calendar/CalendarScreen'
-import type { CalendarView } from '@/client/features/calendar/layout'
-import { isValidDay } from '@/client/lib/date'
+import { rangeFor, type CalendarView } from '@/client/features/calendar/layout'
+import { isValidDay, todayInWarsaw } from '@/client/lib/date'
 
 interface CalendarSearch {
   view?: CalendarView
@@ -15,6 +16,12 @@ export const Route = createFileRoute('/_app/calendar')({
     view: typeof search['view'] === 'string' && VIEWS.includes(search['view']) ? (search['view'] as CalendarView) : undefined,
     date: typeof search['date'] === 'string' && isValidDay(search['date']) ? search['date'] : undefined,
   }),
+  loaderDeps: ({ search }) => ({ view: search.view, date: search.date }),
+  // Prefetch bez await: nie blokuje nawigacji (offline dane idą z cache), błąd prefetchu nie wywala trasy.
+  loader: ({ context, deps }) => {
+    const range = rangeFor(deps.view ?? 'week', deps.date ?? todayInWarsaw())
+    void context.queryClient.prefetchQuery(calendarQueryOptions(range.from, range.to))
+  },
   component: CalendarRoute,
 })
 

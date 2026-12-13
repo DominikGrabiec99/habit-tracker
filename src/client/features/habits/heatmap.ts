@@ -4,7 +4,7 @@ import type { LogDto, Schedule } from '@/shared/schemas/habits'
 
 export type HeatCellKind = 'full' | 'partial' | 'empty' | 'future'
 
-export interface HeatCell {
+interface HeatCell {
   date: string
   kind: HeatCellKind
   label: string

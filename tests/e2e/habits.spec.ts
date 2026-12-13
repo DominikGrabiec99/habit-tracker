@@ -1,5 +1,7 @@
-import { clearActiveHabits, expectTouchTarget, seedHabit, seedLog, warsawToday } from './habit-helpers'
 import { expect, loginWithPassword, shot, test, testName } from './fixtures'
+import { warsawToday } from './helpers/date'
+import { expectTouchTarget } from './helpers/locators'
+import { clearActiveHabits, seedHabit, seedLog } from './helpers/seed'
 
 test.beforeEach(async ({ page }) => {
   await loginWithPassword(page)
@@ -200,7 +202,7 @@ test('heatmapa: 84 komórki, podsumowanie, po odhaczeniu dziś komórka zrobiona
   await expect(page.getByText('obecna seria').locator('..').getByRole('definition')).toHaveText('1 dzień')
 
   const dots = page.getByRole('region', { name: 'Twoje nawyki' }).getByRole('img', { name: /: zrobione/ })
-  await expect(dots).toHaveAttribute('aria-label', /^pon: .*nd: /)
+  await expect(dots).toHaveAttribute('aria-label', /^pn: .*nd: /)
   if (testInfo.project.name === 'mobile') await shot(page, testInfo, 'habit-detail')
 })
 
@@ -217,7 +219,7 @@ test('lista nawyków: cztery wiersze (zrzut ekranu)', async ({ page }, testInfo)
   if (testInfo.project.name === 'mobile') await shot(page, testInfo, 'habits-list')
 })
 
-test('stan Nawyki: pusta lista (mock) i błąd API z „Spróbuj ponownie”', async ({ page }) => {
+test('stan Nawyki: pusta lista (mock) i błąd API z „Spróbuj ponownie”', async ({ page, browser }, testInfo) => {
   const empty = { active: [], archived: [], week: { start: warsawToday(), end: warsawToday(), today: warsawToday() } }
   await page.route('**/api/habits', (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: empty })
@@ -225,21 +227,25 @@ test('stan Nawyki: pusta lista (mock) i błąd API z „Spróbuj ponownie”', a
   })
   await page.goto('/habits')
   await expect(page.getByText('Nie masz jeszcze nawyków')).toBeVisible()
-  await page.unroute('**/api/habits')
 
+  // Błąd API sprawdzamy w świeżym kontekście (ta sama sesja, bez cache z IndexedDB) — inaczej odtworzona
+  // pusta lista z pierwszej części przesłaniałaby ekran błędu (zależnie od momentu zapisu cache).
+  const fresh = await browser.newContext({ ...testInfo.project.use, storageState: await page.context().storageState() })
+  const errorPage = await fresh.newPage()
   let fail = true
-  await page.route('**/api/habits', (route) => {
+  await errorPage.route('**/api/habits', (route) => {
     if (route.request().method() !== 'GET') return route.continue()
     if (fail) return route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Błąd serwera.' } } })
     return route.continue()
   })
-  await page.goto('/habits')
-  const alert = page.getByRole('alert').filter({ hasText: 'Nie udało się wczytać nawyków.' })
+  await errorPage.goto('/habits')
+  const alert = errorPage.getByRole('alert').filter({ hasText: 'Nie udało się wczytać nawyków.' })
   await expect(alert).toBeVisible({ timeout: 15_000 })
   fail = false
   await alert.getByRole('button', { name: 'Spróbuj ponownie' }).click()
   await expect(alert).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Nawyki', level: 1 })).toBeVisible()
+  await expect(errorPage.getByRole('heading', { name: 'Nawyki', level: 1 })).toBeVisible()
+  await fresh.close()
 })
 
 test('cele dotyku w formularzu: ikony, kolory, dni, Stepper „razy w tygodniu”', async ({ page }) => {

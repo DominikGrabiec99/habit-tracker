@@ -1,10 +1,10 @@
 import { toast } from 'sonner'
 
-export const UPDATE_EVENT = 'ht:update-available'
+const UPDATE_EVENT = 'ht:update-available'
 const UPDATE_TOAST_ID = 'sw-update'
 
 /** Toast „Dostępna nowa wersja” z akcją „Odśwież” (`apply` aktywuje czekającego Service Workera). */
-export function showUpdateToast(apply: () => void): void {
+function showUpdateToast(apply: () => void): void {
   toast('Dostępna nowa wersja', {
     id: UPDATE_TOAST_ID,
     duration: Infinity,

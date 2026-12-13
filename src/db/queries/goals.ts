@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { GOAL_OPTIONS_LIMIT, GOAL_TASKS_LIMIT, GOALS_LIST_LIMIT, periodEnd, type GoalPeriod } from '@/shared/goals'
 import type { GoalDto, GoalInput } from '@/shared/schemas/goals'
 import type { Db } from '../client'
-import { goals, tasks, type GoalRow } from '../schema'
+import { goals, habits, tasks, type GoalRow } from '../schema'
 
 // --- Postęp celu liczony w SQL -------------------------------------------------------------
 // Fragmenty są budowane z ustalonych napisów (bez danych użytkownika), więc `sql.raw` jest bezpieczne.
@@ -32,7 +32,7 @@ function measurableSql(a: string): string {
 }
 
 /** Postęp 0..1; `depth` = ile poziomów celów podrzędnych liczyć (miesiąc → tydzień → dzień = 2). */
-export function fractionSql(a: string, depth: number): string {
+function fractionSql(a: string, depth: number): string {
   const denominator = `coalesce(${a}.target_value, ${taskTotalSql(a)})`
   const own = `(CASE WHEN ${denominator} > 0 THEN min(1.0, 1.0 * ${valueSql(a)} / ${denominator}) ELSE 0.0 END)`
   const child = `c${depth}`
@@ -45,7 +45,7 @@ export function fractionSql(a: string, depth: number): string {
 
 const A = 'goals'
 
-export function goalFields() {
+function goalFields() {
   return {
     id: goals.id,
     title: goals.title,
@@ -186,8 +186,21 @@ export function updateGoalQuery(db: Db, id: number, input: GoalInput, now: strin
     .where(eq(goals.id, id))
 }
 
+/** Ręczny postęp — tylko dla celów `manual` (pozostałe są liczone automatycznie, więc UPDATE ich nie rusza). */
 export function setProgressQuery(db: Db, id: number, value: number, now: string) {
-  return db.update(goals).set({ currentValue: value, updatedAt: now }).where(eq(goals.id, id))
+  return db
+    .update(goals)
+    .set({ currentValue: value, updatedAt: now })
+    .where(and(eq(goals.id, id), eq(goals.source, 'manual')))
+}
+
+/** Aktywny (niezarchiwizowany) nawyk o danym id — walidacja celu ze źródłem „nawyk”. */
+export function activeHabitIdQuery(db: Db, id: number) {
+  return db
+    .select({ id: habits.id })
+    .from(habits)
+    .where(and(eq(habits.id, id), isNull(habits.archivedAt)))
+    .limit(1)
 }
 
 export function setGoalStatusQuery(db: Db, id: number, status: 'todo' | 'done', now: string) {

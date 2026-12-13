@@ -1,7 +1,7 @@
 import { addDays, weekdayIndex } from '@/shared/date'
 import { scheduleToMask } from '@/shared/habits'
 import type { LogDto, Schedule } from '@/shared/schemas/habits'
-import { DAY_SHORT_PL } from './format'
+import { WEEKDAY_SHORT } from '@/client/lib/format'
 
 export type WeekDotKind = 'done' | 'missed' | 'freeze' | 'future' | 'off'
 
@@ -40,7 +40,7 @@ export function buildWeekDots({ weekStart, today, startDate, schedule, logs }: W
     else if (date < startDate || ((mask >> weekdayIndex(date)) & 1) === 0) kind = 'off'
     else if (date >= today) kind = 'future'
     else kind = 'missed'
-    return { date, kind, label: `${DAY_SHORT_PL[i]}: ${KIND_LABEL[kind]}` }
+    return { date, kind, label: `${WEEKDAY_SHORT[i]}: ${KIND_LABEL[kind]}` }
   })
 }
 

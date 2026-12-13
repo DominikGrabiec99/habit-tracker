@@ -13,7 +13,7 @@ describe('formatSubtasks', () => {
 
 describe('formatTaskDate', () => {
   it('formats weekday, day and short month without dots', () => {
-    expect(formatTaskDate('2026-12-19')).toBe('sob, 19 gru')
+    expect(formatTaskDate('2026-12-19')).toBe('sb, 19 gru')
     expect(formatTaskDate('2026-12-11')).toBe('pt, 11 gru')
   })
 })
@@ -22,7 +22,7 @@ describe('formatRecurrence', () => {
   it('describes each rule', () => {
     expect(formatRecurrence({ type: 'daily' })).toBe('codziennie')
     expect(formatRecurrence({ type: 'weekly', day: 4 })).toBe('co tydzień (pt)')
-    expect(formatRecurrence({ type: 'weekdays', days: [4, 0, 2] })).toBe('pon, śr, pt')
+    expect(formatRecurrence({ type: 'weekdays', days: [4, 0, 2] })).toBe('pn, śr, pt')
     expect(formatRecurrence({ type: 'monthly', monthDay: 31 })).toBe('co miesiąc (31.)')
   })
 })

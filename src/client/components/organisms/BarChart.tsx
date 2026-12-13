@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { cn } from '@/client/lib/utils'
 import { scaleLinear } from '@/shared/stats'
 
-export interface BarDatum {
+interface BarDatum {
   label: string
   /** 0–`max`; `null` = brak danych. */
   value: number | null

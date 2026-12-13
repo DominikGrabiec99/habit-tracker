@@ -13,7 +13,8 @@
     "test:e2e": "node scripts/e2e-reset.mjs && playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply habit-tracker --local",
-    "deploy": "vite build && wrangler deploy"
+    "deploy": "vite build && wrangler deploy",
+    "knip": "knip"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",
@@ -57,6 +58,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
     "globals": "17.15.0",
+    "knip": "6.55.0",
     "prettier": "3.10.2",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",

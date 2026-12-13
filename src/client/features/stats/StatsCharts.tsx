@@ -2,9 +2,11 @@ import { BarChart } from '@/client/components/organisms/BarChart'
 import { LineChart } from '@/client/components/organisms/LineChart'
 import { Card, CardDescription, CardTitle } from '@/client/components/molecules/Card'
 import { Progress } from '@/client/components/atoms/Progress'
+import { WEEKDAY_SHORT } from '@/client/lib/format'
+import { pluralPl } from '@/shared/plural'
 import type { StatsResponse } from '@/shared/schemas/stats'
-import { averageRate, describeSeries, isBelowAverage, WEEKDAY_NAME, WEEKDAY_SHORT, weekdayConclusion } from '@/shared/stats'
-import { formatStreak, plural, seriesLabels } from './format'
+import { averageRate, describeSeries, isBelowAverage, WEEKDAY_NAME, weekdayConclusion } from '@/shared/stats'
+import { formatStreak, seriesLabels } from './format'
 
 /** Wykres słupkowy wg dni tygodnia z tytułem-wnioskiem wygenerowanym z danych. */
 export function WeekdayCard({ stats }: { stats: StatsResponse }) {
@@ -115,7 +117,7 @@ export function MoodCard({ stats }: { stats: StatsResponse }) {
                 <div className="flex items-baseline justify-between gap-2 text-[15px]">
                   <span className="font-medium">Nastrój {m.mood}</span>
                   <span className="text-muted-foreground tabular-nums">
-                    {m.avgRate === null ? 'brak danych' : `${m.avgRate}%`} · {m.days} {plural(m.days, 'dzień', 'dni', 'dni')}
+                    {m.avgRate === null ? 'brak danych' : `${m.avgRate}%`} · {m.days} {pluralPl(m.days, 'dzień', 'dni', 'dni')}
                   </span>
                 </div>
                 <Progress value={m.avgRate ?? 0} aria-label={`Nastrój ${m.mood}: średnia realizacja ${m.avgRate ?? 0}%`} className="h-2" />

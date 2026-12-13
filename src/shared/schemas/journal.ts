@@ -1,7 +1,7 @@
 import { z } from 'zod'
+import { daySchema } from './common'
 import { JOURNAL_NOTE_MAX } from '../goals'
 
-const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const scale = z
   .number('Wybierz wartość od 1 do 5.')
   .int('Wybierz wartość od 1 do 5.')
@@ -24,15 +24,15 @@ export type JournalInput = z.output<typeof journalInputSchema>
 export type JournalInputRaw = z.input<typeof journalInputSchema>
 
 export const journalEntrySchema = z.object({
-  date: dayString,
+  date: daySchema,
   note: z.string().nullable(),
   mood: z.number().int().nullable(),
   energy: z.number().int().nullable(),
 })
 export type JournalEntry = z.infer<typeof journalEntrySchema>
 
-export const journalQuerySchema = z.object({ cursor: dayString.optional() })
-export const journalListResponseSchema = z.object({ items: z.array(journalEntrySchema), nextCursor: dayString.nullable() })
+export const journalQuerySchema = z.object({ cursor: daySchema.optional() })
+export const journalListResponseSchema = z.object({ items: z.array(journalEntrySchema), nextCursor: daySchema.nullable() })
 export type JournalListResponse = z.infer<typeof journalListResponseSchema>
 /** `entry: null` — brak wpisu z danego dnia. */
 export const journalEntryResponseSchema = z.object({ entry: journalEntrySchema.nullable() })

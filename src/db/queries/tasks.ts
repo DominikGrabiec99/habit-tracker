@@ -7,7 +7,7 @@ import { tasks, taskTags, type TaskRow } from '../schema'
 
 type RecurrenceColumns = Pick<TaskRow, 'recurrenceType' | 'recurrenceDays' | 'recurrenceMonthDay'>
 
-export function recurrenceColumns(rule: RecurrenceInput | null): RecurrenceColumns {
+function recurrenceColumns(rule: RecurrenceInput | null): RecurrenceColumns {
   if (!rule) return { recurrenceType: null, recurrenceDays: null, recurrenceMonthDay: null }
   if (rule.type === 'daily') return { recurrenceType: 'daily', recurrenceDays: null, recurrenceMonthDay: null }
   if (rule.type === 'weekly') return { recurrenceType: 'weekly', recurrenceDays: daysToMask([rule.day]), recurrenceMonthDay: null }
@@ -42,7 +42,7 @@ export type TaskListRow = Pick<
   }
 
 /** Pola listy — liczniki podzadań, tagi i flaga notatek liczone w SQL (skorelowane podzapytania po indeksach). */
-export function taskListFields() {
+function taskListFields() {
   return {
     id: tasks.id,
     title: tasks.title,

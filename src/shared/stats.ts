@@ -1,4 +1,3 @@
-import { addDays } from './date'
 import { periodEnd, shiftPeriod, periodStartFor } from './goals'
 
 export type StatsRange = 'week' | 'month' | 'year'
@@ -8,9 +7,9 @@ export const STATS_RANGES: readonly StatsRange[] = ['week', 'month', 'year']
 export const STATS_STREAK_DAYS = 365
 export const STATS_TOP_STREAKS = 3
 /** Minimalna liczba dni tygodnia z danymi, by wygenerować wniosek wykresu. */
-export const MIN_WEEKDAYS_FOR_CONCLUSION = 3
+const MIN_WEEKDAYS_FOR_CONCLUSION = 3
 /** Różnica (pp), poniżej której uznajemy realizację za wyrównaną. */
-export const EVEN_THRESHOLD_PP = 5
+const EVEN_THRESHOLD_PP = 5
 
 export interface Period {
   from: string
@@ -45,17 +44,10 @@ export function effectiveEnd(period: Period, today: string): string {
 }
 
 /** Dni (YYYY-MM-DD) od `from` do `to` włącznie. */
-export function daysBetween(from: string, to: string): string[] {
-  const out: string[] = []
-  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d)
-  return out
-}
-
 export function percent(numerator: number, denominator: number): number | null {
   return denominator > 0 ? Math.round((numerator / denominator) * 100) : null
 }
 
-export const WEEKDAY_SHORT = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'] as const
 export const WEEKDAY_NAME = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'] as const
 
 export interface WeekdayConclusion {
@@ -99,10 +91,6 @@ export function isBelowAverage(rate: number | null, average: number | null): boo
 }
 
 /** Wartość `dayIndex` należy do weekendu (sb, nd). */
-export function isWeekend(dayIndex: number): boolean {
-  return dayIndex >= 5
-}
-
 /** Skala liniowa domena → zakres (zakres może być odwrócony, np. oś Y w SVG). */
 export function scaleLinear(domain: readonly [number, number], range: readonly [number, number]): (value: number) => number {
   const [d0, d1] = domain

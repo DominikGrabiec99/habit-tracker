@@ -1,5 +1,5 @@
-import { seedHabit } from './habit-helpers'
 import { expect, loginWithPassword, shot, test, testName } from './fixtures'
+import { seedHabit } from './helpers/seed'
 
 // Ten plik działa na buildzie produkcyjnym (`vite preview`, projekt `pwa`) — tylko tam jest Service Worker.
 

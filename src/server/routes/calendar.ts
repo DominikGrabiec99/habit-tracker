@@ -20,8 +20,8 @@ import { AppError, parseQuery } from '../middleware/errors'
 
 export const ICS_TOKEN_KEY = 'ics_token'
 /** Zakres subskrypcji: dziś − 30 … dziś + 180 dni. */
-export const ICS_DAYS_BACK = 30
-export const ICS_DAYS_AHEAD = 180
+const ICS_DAYS_BACK = 30
+const ICS_DAYS_AHEAD = 180
 
 export const calendarRoutes = new Hono<AppEnv>()
 

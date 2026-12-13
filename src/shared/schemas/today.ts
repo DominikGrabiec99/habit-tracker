@@ -1,11 +1,12 @@
 import { z } from 'zod'
+import { daySchema } from './common'
 import { scheduleSchema } from './habits'
 import { goalDtoSchema } from './goals'
 import { journalEntrySchema } from './journal'
 import { planItemDtoSchema } from './plan'
 import { tagDtoSchema, taskDtoSchema } from './tasks'
 
-export const todayHabitSchema = z.object({
+const todayHabitSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   icon: z.string(),
@@ -26,7 +27,7 @@ export type TodayHabit = z.infer<typeof todayHabitSchema>
 
 /** `z.object` usuwa nieznane klucze — pola dodane w kolejnych etapach (tasks, plan, journal) nie łamią klienta. */
 export const todayResponseSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: daySchema,
   habits: z.object({ items: z.array(todayHabitSchema) }),
   tasks: z
     .object({ items: z.array(taskDtoSchema), overdue: z.array(taskDtoSchema), tags: z.array(tagDtoSchema) })

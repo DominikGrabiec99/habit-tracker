@@ -27,7 +27,7 @@ export type HabitIconKey = (typeof HABIT_ICONS)[number]
 export const HABIT_COLORS = ['green', 'blue', 'teal', 'purple', 'pink', 'red', 'orange', 'graphite'] as const
 export type HabitColorKey = (typeof HABIT_COLORS)[number]
 
-export const HEATMAP_WEEKS = 12
+const HEATMAP_WEEKS = 12
 export const HEATMAP_DAYS = HEATMAP_WEEKS * 7
 /** Ile dni wstecz (od dziś) można zapisać/poprawić wpis. */
 export const LOG_BACKFILL_DAYS = 7

@@ -3,7 +3,7 @@ import { isStandalone } from '@/client/lib/standalone'
 
 export type PushSupport = 'supported' | 'unsupported' | 'needs-install'
 
-export function isIos(ua: string = navigator.userAgent): boolean {
+function isIos(ua: string = navigator.userAgent): boolean {
   return /iPhone|iPad|iPod/.test(ua)
 }
 
@@ -20,7 +20,7 @@ export function currentPermission(): PermissionState {
   return 'Notification' in window ? Notification.permission : 'denied'
 }
 
-export function urlBase64ToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
+function urlBase64ToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
   const padded = base64Url.padEnd(base64Url.length + ((4 - (base64Url.length % 4)) % 4), '=').replace(/-/g, '+').replace(/_/g, '/')
   const raw = atob(padded)
   const out = new Uint8Array(new ArrayBuffer(raw.length))

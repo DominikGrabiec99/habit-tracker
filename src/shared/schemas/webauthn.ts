@@ -58,4 +58,3 @@ export const passkeyOptionsResponseSchema = z.object({
   challengeId: z.string(),
   options: z.record(z.string(), z.unknown()),
 })
-export type PasskeyOptionsResponse = z.infer<typeof passkeyOptionsResponseSchema>

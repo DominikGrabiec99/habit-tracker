@@ -1,6 +1,6 @@
 import { isApiError } from './api'
 
-export const MSG_SAVE_FAILED = 'Nie udało się zapisać, spróbuj ponownie.'
+const MSG_SAVE_FAILED = 'Nie udało się zapisać, spróbuj ponownie.'
 export const MSG_OFFLINE = 'Brak połączenia — nie zapisano zmian.'
 
 /** Komunikat dla nieudanego zapisu: offline vs. błąd serwera. */

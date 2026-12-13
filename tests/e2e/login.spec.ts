@@ -1,5 +1,6 @@
 import { E2E_PASSWORD, expect, loginWithPassword, shot, test } from './fixtures'
 
+
 // Uwaga na throttle (5 złych prób = blokada 15 min): cały plik robi 1 złą próbę
 // na projekt (mobile, desktop), a udane logowanie zeruje licznik.
 

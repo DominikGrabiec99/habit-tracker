@@ -12,10 +12,10 @@ export const HOUR_HEIGHT = 56
 export const PX_PER_MIN = HOUR_HEIGHT / 60
 export const GRID_HEIGHT = (GRID_END_MIN - GRID_START_MIN) * PX_PER_MIN
 /** Zadanie bez czasu trwania zajmuje 30 minut. */
-export const DEFAULT_DURATION_MIN = 30
+const DEFAULT_DURATION_MIN = 30
 /** Najmniejsza wysokość bloku (min), żeby krótkie zadanie dało się dotknąć i przeczytać. */
-export const MIN_VISUAL_MIN = 25
-export const DRAG_STEP_MIN = 15
+const MIN_VISUAL_MIN = 25
+const DRAG_STEP_MIN = 15
 export const QUICK_ADD_STEP_MIN = 30
 
 export function timeToMinutes(time: string): number {

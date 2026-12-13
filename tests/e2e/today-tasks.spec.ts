@@ -1,7 +1,7 @@
-import { clearActiveHabits, expectTouchTarget, MSG_OFFLINE, MSG_SAVE_FAILED, seedHabit, warsawToday } from './habit-helpers'
 import { expect, loginWithPassword, shot, test, testName } from './fixtures'
-import { clearTags, clearTasks, seedTag, seedTask } from './task-helpers'
-import type { Page } from '@playwright/test'
+import { warsawToday } from './helpers/date'
+import { MSG_OFFLINE, MSG_SAVE_FAILED, dayProgress, expectTouchTarget, listRow } from './helpers/locators'
+import { clearActiveHabits, clearTags, clearTasks, seedHabit, seedTag, seedTask } from './helpers/seed'
 
 test.beforeEach(async ({ page }) => {
   await loginWithPassword(page)
@@ -16,14 +16,6 @@ test.afterEach(async ({ page }) => {
   await clearTasks(page)
   await clearTags(page)
 })
-
-function dayProgress(page: Page) {
-  return page.getByRole('region', { name: 'Postęp dnia' })
-}
-
-function row(page: Page, title: string) {
-  return page.getByRole('listitem').filter({ hasText: title })
-}
 
 test('szybkie dodawanie: walidacja pustego tytułu, Termin Dziś/Jutro/Bez daty, Pilne, Enter wysyła, toast', async ({ page }, testInfo) => {
   const a = testName(testInfo, 'Kupić mleko')
@@ -117,12 +109,12 @@ test('meta wiersza: godzina, „Pilne”, liczba podzadań, ikona „Powtarzane�
   await seedTask(page, { title: rec, date: today, recurrence: { type: 'daily' } })
   await page.goto('/today')
 
-  await expect(row(page, timed).getByText('09:30')).toBeVisible()
-  await expect(row(page, urgent).getByText('Pilne', { exact: true })).toBeVisible()
-  await expect(row(page, subs).getByText('2 podzadania')).toBeVisible()
-  await expect(row(page, subsOne).getByText('1 podzadanie')).toBeVisible()
-  await expect(row(page, rec).getByRole('img', { name: 'Powtarzane' })).toBeVisible()
-  await expect(row(page, timed).getByRole('img', { name: 'Powtarzane' })).toHaveCount(0)
+  await expect(listRow(page, timed).getByText('09:30')).toBeVisible()
+  await expect(listRow(page, urgent).getByText('Pilne', { exact: true })).toBeVisible()
+  await expect(listRow(page, subs).getByText('2 podzadania')).toBeVisible()
+  await expect(listRow(page, subsOne).getByText('1 podzadanie')).toBeVisible()
+  await expect(listRow(page, rec).getByRole('img', { name: 'Powtarzane' })).toBeVisible()
+  await expect(listRow(page, timed).getByRole('img', { name: 'Powtarzane' })).toHaveCount(0)
 })
 
 test('zaległe: „Na jutro” przenosi zadanie, sekcja znika, toast', async ({ page }, testInfo) => {
@@ -212,7 +204,7 @@ test('TaskSheet: edycja pól, nowy tag, podzadania (dodaj, odhacz, usuń), zapis
   await expect(page.getByText('Zapisano zmiany')).toBeVisible()
   await expect(sheet).toBeHidden()
 
-  const r = row(page, renamed)
+  const r = listRow(page, renamed)
   await expect(r.getByText('Pilne', { exact: true })).toBeVisible()
   await expect(r.getByText('09:30')).toBeVisible()
   await expect(r.getByText('1 podzadanie')).toBeVisible()
@@ -367,7 +359,7 @@ test('rollback: 500 na PATCH status cofa checkbox i pokazuje toast; offline (abo
   const title = testName(testInfo, 'Zadanie rollback')
   await seedTask(page, { title, date: warsawToday() })
   await page.goto('/today')
-  const checkbox = row(page, title).getByRole('checkbox')
+  const checkbox = listRow(page, title).getByRole('checkbox')
   await expect(checkbox).not.toBeChecked()
 
   await page.route('**/api/tasks/*/status', async (route) => {
@@ -393,7 +385,7 @@ test('rollback: 500 na PATCH status cofa checkbox i pokazuje toast; offline (abo
   await checkbox.click()
   await expect(checkbox).toBeChecked()
   await page.reload()
-  await expect(row(page, title).getByRole('checkbox')).toBeChecked()
+  await expect(listRow(page, title).getByRole('checkbox')).toBeChecked()
 })
 
 test('cele dotyku: checkbox, „Dodaj zadanie”, tytuł-wiersz, kosz podzadania, chipy filtra mają min. 44 px', async ({ page }, testInfo) => {
@@ -404,18 +396,18 @@ test('cele dotyku: checkbox, „Dodaj zadanie”, tytuł-wiersz, kosz podzadania
   await page.goto('/today')
 
   await expectTouchTarget(page.getByRole('button', { name: 'Dodaj zadanie' }), 'Dodaj zadanie')
-  await expectTouchTarget(row(page, title).getByRole('button', { name: title }), 'tytuł-wiersz')
+  await expectTouchTarget(listRow(page, title).getByRole('button', { name: title }), 'tytuł-wiersz')
   // checkbox 20 px ma powiększony obszar dotyku (after:-inset-3): klik 10 px od krawędzi nadal go przełącza
-  const checkbox = row(page, title).getByRole('checkbox')
+  const checkbox = listRow(page, title).getByRole('checkbox')
   const box = (await checkbox.boundingBox())!
   expect(box.width).toBeLessThan(30)
   await page.mouse.click(box.x - 10, box.y + box.height / 2)
   await expect(checkbox).toBeChecked()
   await page.mouse.click(box.x + box.width + 10, box.y + box.height / 2)
   await expect(checkbox).not.toBeChecked()
-  expect((await row(page, title).boundingBox())!.height, 'wiersz zadania').toBeGreaterThanOrEqual(43.5)
+  expect((await listRow(page, title).boundingBox())!.height, 'wiersz zadania').toBeGreaterThanOrEqual(43.5)
 
-  await row(page, title).getByRole('button', { name: title }).click()
+  await listRow(page, title).getByRole('button', { name: title }).click()
   const sheet = page.getByRole('dialog', { name: 'Edytuj zadanie' })
   await expectTouchTarget(sheet.getByRole('button', { name: 'Usuń podzadanie: Podzadanie dotyk' }), 'kosz podzadania')
   await sheet.getByRole('button', { name: 'Zamknij' }).click()

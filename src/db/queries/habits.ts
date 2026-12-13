@@ -5,12 +5,12 @@ import type { Db } from '../client'
 import { habits, type HabitRow } from '../schema'
 
 /** 7 zaznaczonych dni to po prostu „codziennie”. */
-export function normalizeSchedule(schedule: Schedule): Schedule {
+function normalizeSchedule(schedule: Schedule): Schedule {
   if (schedule.type === 'weekdays' && new Set(schedule.days).size === 7) return { type: 'daily' }
   return schedule
 }
 
-export function scheduleColumns(schedule: Schedule): Pick<HabitRow, 'scheduleType' | 'scheduleDays' | 'perWeek'> {
+function scheduleColumns(schedule: Schedule): Pick<HabitRow, 'scheduleType' | 'scheduleDays' | 'perWeek'> {
   const s = normalizeSchedule(schedule)
   if (s.type === 'daily') return { scheduleType: 'daily', scheduleDays: ALL_DAYS_MASK, perWeek: null }
   if (s.type === 'weekdays') return { scheduleType: 'weekdays', scheduleDays: daysToMask(s.days), perWeek: null }
@@ -71,18 +71,29 @@ export function archivedHabitsQuery(db: Db) {
     .limit(100)
 }
 
+export function habitByIdQuery(db: Db, id: number) {
+  return db.select().from(habits).where(eq(habits.id, id)).limit(1)
+}
+
 export async function findHabit(db: Db, id: number): Promise<HabitRow | undefined> {
-  const rows = await db.select().from(habits).where(eq(habits.id, id)).limit(1)
+  const rows = await habitByIdQuery(db, id)
   return rows[0]
 }
 
 /** Liczba aktywnych nawyków i największy `sort` — jedno zapytanie po indeksie (archived_at, sort). */
-export async function activeStats(db: Db): Promise<{ count: number; maxSort: number }> {
-  const rows = await db
+export function activeStatsQuery(db: Db) {
+  return db
     .select({ count: sql<number>`count(*)`, maxSort: sql<number>`coalesce(max(${habits.sort}), 0)` })
     .from(habits)
     .where(isNull(habits.archivedAt))
+}
+
+export function parseActiveStats(rows: { count: number; maxSort: number }[]): { count: number; maxSort: number } {
   return { count: Number(rows[0]?.count ?? 0), maxSort: Number(rows[0]?.maxSort ?? 0) }
+}
+
+export async function activeStats(db: Db): Promise<{ count: number; maxSort: number }> {
+  return parseActiveStats(await activeStatsQuery(db))
 }
 
 export async function insertHabit(db: Db, input: HabitInput, sort: number, today: string, now: string): Promise<HabitRow> {
@@ -95,13 +106,13 @@ export async function insertHabit(db: Db, input: HabitInput, sort: number, today
   return row
 }
 
-export async function updateHabit(db: Db, id: number, input: HabitInput, now: string): Promise<HabitRow | undefined> {
-  const rows = await db
+/** Aktualizuje aktywny nawyk tego samego typu (typu nie wolno zmienić); inaczej UPDATE nic nie zmienia. */
+export function updateHabitQuery(db: Db, id: number, input: HabitInput, now: string) {
+  return db
     .update(habits)
     .set({ ...inputColumns(input), updatedAt: now })
-    .where(and(eq(habits.id, id), isNull(habits.archivedAt)))
+    .where(and(eq(habits.id, id), isNull(habits.archivedAt), eq(habits.type, input.type)))
     .returning()
-  return rows[0]
 }
 
 export async function archiveHabit(db: Db, id: number, now: string): Promise<HabitRow | undefined> {

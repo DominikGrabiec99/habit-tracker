@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type InfiniteData, type QueryClient } from
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { queryKeys } from '@/client/lib/queryKeys'
+import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import { saveErrorMessage } from '@/client/lib/messages'
 import { projectProgress } from '@/shared/projects'
 import type { ProjectDetailResponse } from '@/shared/schemas/projects'
@@ -29,7 +30,7 @@ export function withStatus(task: TaskDto, status: TaskStatus, now: string): Task
   return { ...task, status, completedAt: status === 'done' ? (task.completedAt ?? now) : null }
 }
 
-export function mapTask(items: TaskDto[], id: number, fn: (task: TaskDto) => TaskDto): TaskDto[] {
+function mapTask(items: TaskDto[], id: number, fn: (task: TaskDto) => TaskDto): TaskDto[] {
   return items.map((t) => (t.id === id ? fn(t) : t))
 }
 
@@ -55,7 +56,7 @@ export function patchDonePages(
 }
 
 /** Zadanie w szczegółach projektu: zmienia wiersz i licznik postępu projektu (zrobione / wszystkie). */
-export function patchProjectDetail(data: ProjectDetailResponse, id: number, fn: (task: TaskDto) => TaskDto): ProjectDetailResponse {
+function patchProjectDetail(data: ProjectDetailResponse, id: number, fn: (task: TaskDto) => TaskDto): ProjectDetailResponse {
   const before = data.tasks.find((t) => t.id === id)
   if (!before) return data
   const after = fn(before)
@@ -68,7 +69,7 @@ export function patchProjectDetail(data: ProjectDetailResponse, id: number, fn: 
   }
 }
 
-export function patchDetail(data: TaskDetailResponse, fn: (task: TaskDto) => TaskDto): TaskDetailResponse {
+function patchDetail(data: TaskDetailResponse, fn: (task: TaskDto) => TaskDto): TaskDetailResponse {
   return { task: { ...data.task, ...fn(data.task) } }
 }
 
@@ -85,10 +86,11 @@ export function adjustSubtaskDone(task: TaskDto, delta: number): TaskDto {
 
 // --- Cache ----------------------------------------------------------------------------------
 
-export function invalidateTaskData(qc: QueryClient) {
+/** `tags: false` — zmiana, która nie rusza tagów (status, termin): lista tagów nie jest odświeżana. */
+export function invalidateTaskData(qc: QueryClient, { tags = true }: { tags?: boolean } = {}) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: queryKeys.tasks }),
-    qc.invalidateQueries({ queryKey: queryKeys.tags }),
+    ...(tags ? [qc.invalidateQueries({ queryKey: queryKeys.tags })] : []),
     qc.invalidateQueries({ queryKey: queryKeys.today }),
     // Postęp celów ze źródłem „zadania”.
     qc.invalidateQueries({ queryKey: queryKeys.goals }),
@@ -229,21 +231,17 @@ export function useTaskStatusMutation(id: number, options: { undoToast?: boolean
     mutationKey: ['taskStatus'],
     scope: { id: `task-${id}` },
     mutationFn: ({ status }: { status: TaskStatus }) => tasksApi.setStatus(id, status),
-    onMutate: async ({ status }) => {
-      await qc.cancelQueries({ queryKey: queryKeys.tasks })
-      await qc.cancelQueries({ queryKey: queryKeys.today })
-      await qc.cancelQueries({ queryKey: queryKeys.projectDetailAll })
-      const previous = readStatus(qc, id)
-      patchEverywhere(qc, id, (t) => withStatus(t, status, new Date().toISOString()), status)
-      return { previous }
-    },
-    onError: (error, { status }, context) => {
-      if (context?.previous && readStatus(qc, id) === status) {
-        const previous = context.previous
-        patchEverywhere(qc, id, (t) => withStatus(t, previous, new Date().toISOString()), previous)
-      }
-      toast.error(saveErrorMessage(error))
-    },
+    ...optimisticMutation<{ status: TaskStatus }, TaskStatus>({
+      queryClient: qc,
+      cancel: [queryKeys.tasks, queryKeys.today, queryKeys.projectDetailAll],
+      snapshot: () => readStatus(qc, id),
+      apply: ({ status }) => patchEverywhere(qc, id, (t) => withStatus(t, status, new Date().toISOString()), status),
+      isApplied: ({ status }) => readStatus(qc, id) === status,
+      rollback: (_vars, previous) => patchEverywhere(qc, id, (t) => withStatus(t, previous, new Date().toISOString()), previous),
+      errorMessage: saveErrorMessage,
+      mutationKey: ['taskStatus'],
+      invalidate: () => invalidateTaskData(qc, { tags: false }),
+    }),
     onSuccess: (_data, { status }) => {
       if (options.undoToast && status === 'done') {
         toast('Zrobione', {
@@ -253,9 +251,6 @@ export function useTaskStatusMutation(id: number, options: { undoToast?: boolean
           },
         })
       }
-    },
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: ['taskStatus'] }) === 1) void invalidateTaskData(qc)
     },
   })
   // „Cofnij” w toaście wywołuje tę samą mutację (optimistic update, scope, wycofanie błędu).
@@ -290,7 +285,7 @@ export function useSubtaskStatusMutation(parentId: number, id: number) {
       toast.error(saveErrorMessage(error))
     },
     onSettled: () => {
-      if (qc.isMutating({ mutationKey: ['taskStatus'] }) === 1) void invalidateTaskData(qc)
+      if (qc.isMutating({ mutationKey: ['taskStatus'] }) === 1) void invalidateTaskData(qc, { tags: false })
     },
   })
 }
