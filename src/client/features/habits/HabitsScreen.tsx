@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/client/components/atoms/Button'
-import { Icon } from '@/client/components/atoms/Icon'
 import { EmptyState } from '@/client/components/organisms/EmptyState'
 import { ErrorState } from '@/client/components/organisms/ErrorState'
 import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
+import { Fab } from '@/client/components/organisms/Fab'
 import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 import { isApiError } from '@/client/lib/api'
 import { useOnline } from '@/client/lib/useOnline'
@@ -62,17 +61,7 @@ export function HabitsScreen({ selectedId, onSelect }: HabitsScreenProps) {
     reorder.mutate(next)
   }
 
-  const header = (
-    <ScreenHeader
-      title="Nawyki"
-      action={
-        <Button variant="dark" onClick={openCreate}>
-          <Icon icon={Plus} size={18} />
-          Nowy nawyk
-        </Button>
-      }
-    />
-  )
+  const header = <ScreenHeader title="Nawyki" />
 
   // networkMode 'online' pauzuje zapytania offline (fetchStatus 'paused') — nie ma wtedy błędu sieci.
   const offline = !online || query.fetchStatus === 'paused' || (query.isError && isApiError(query.error) && query.error.isNetwork)
@@ -132,6 +121,7 @@ export function HabitsScreen({ selectedId, onSelect }: HabitsScreenProps) {
     <>
       {header}
       {body}
+      <Fab label="Nowy nawyk" onClick={openCreate} />
       <HabitFormSheet open={formOpen} onOpenChange={setFormOpen} habit={editing} />
     </>
   )

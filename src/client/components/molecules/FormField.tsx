@@ -19,7 +19,7 @@ export function FormField({ label, error, hint, trailing, id, className, ...rest
   const errorId = `${inputId}-error`
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={inputId}>{label}</Label>
       <div className="relative">
         <Input

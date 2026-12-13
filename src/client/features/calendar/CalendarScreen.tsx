@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { Fab } from '@/client/components/organisms/Fab'
 import { ErrorState } from '@/client/components/organisms/ErrorState'
 import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
 import { isApiError } from '@/client/lib/api'
@@ -53,7 +54,8 @@ export function CalendarScreen({ view, date, onChange }: CalendarScreenProps) {
   const untimed = useMemo(() => items.filter((t) => t.startTime === null), [items])
 
   const offline = !online || query.fetchStatus === 'paused' || (query.isError && isApiError(query.error) && query.error.isNetwork)
-  const addDay = today >= range.from && today <= range.to ? today : day
+  // Widok dnia: dodajemy na wybrany dzień; tydzień/miesiąc: na dziś, jeśli jest w zakresie.
+  const addDay = view !== 'day' && today >= range.from && today <= range.to ? today : day
 
   const openTask = (task: TaskDto) => setOpenId(task.id)
   const goDay = (target: string) => onChange({ view: 'day', date: target }, { push: true })
@@ -101,9 +103,9 @@ export function CalendarScreen({ view, date, onChange }: CalendarScreenProps) {
         onShift={(delta) => onChange({ date: shiftDate(view, day, delta) })}
         onToday={() => onChange({ date: undefined })}
         onViewChange={(next) => onChange({ view: next })}
-        onAdd={() => setAdd({ initial: { date: addDay, startTime: null } })}
       />
       {body}
+      <Fab label="Dodaj zadanie" onClick={() => setAdd({ initial: { date: addDay, startTime: null } })} />
       <AddTaskFlow open={add !== null} onOpenChange={(o) => !o && setAdd(null)} initial={add?.initial} />
       <TaskSheet open={openId !== null} onOpenChange={(o) => !o && setOpenId(null)} taskId={openId ?? undefined} />
     </>

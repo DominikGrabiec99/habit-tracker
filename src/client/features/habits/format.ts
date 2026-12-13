@@ -1,3 +1,4 @@
+import { pluralPl } from '@/shared/plural'
 import { formatNumber, WEEKDAY_SHORT } from '@/client/lib/format'
 import type { Schedule } from '@/shared/schemas/habits'
 
@@ -23,15 +24,29 @@ function displayScale(unit: string, target: number): { factor: number; unit: str
   return { factor: 1, unit }
 }
 
+/** Formy [1, 2–4, 5+] jednostek, które da się odmienić; każda forma (w tym wpisana przez użytkownika) wskazuje na całą trójkę. */
+const UNIT_FORMS: readonly (readonly [string, string, string])[] = [
+  ['porcja', 'porcje', 'porcji'],
+  ['szklanka', 'szklanki', 'szklanek'],
+  ['strona', 'strony', 'stron'],
+]
+const UNIT_FORMS_BY_NAME = new Map(UNIT_FORMS.flatMap((forms) => forms.map((name) => [name, forms] as const)))
+
+/** Odmienia jednostkę przy liczbie (porcja/porcje/porcji); jednostki spoza mapy (ml, g, km…) bez zmian. */
+export function formatUnit(count: number, unit: string): string {
+  const forms = UNIT_FORMS_BY_NAME.get(unit.trim().toLowerCase())
+  return forms ? pluralPl(count, forms[0], forms[1], forms[2]) : unit
+}
+
 /** „1,5 / 2 l” — postęp ilościowy z przecinkiem dziesiętnym. */
 export function formatQuantity(value: number, target: number, unit: string): string {
   const scale = displayScale(unit, target)
-  return `${formatNumber(value / scale.factor)} / ${formatNumber(target / scale.factor)} ${scale.unit}`
+  return `${formatNumber(value / scale.factor)} / ${formatNumber(target / scale.factor)} ${formatUnit(target / scale.factor, scale.unit)}`
 }
 
 /** „+250 ml” — krok zawsze w jednostce bazowej. */
 export function formatStepLabel(step: number, unit: string): string {
-  return `+${formatNumber(step)} ${unit}`
+  return `+${formatNumber(step)} ${formatUnit(step, unit)}`
 }
 
 /** Sama jednostka serii: „dzień”/„dni”, „tydz.”/„tyg.”. */
