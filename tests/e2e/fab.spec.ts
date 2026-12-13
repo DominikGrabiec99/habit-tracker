@@ -108,3 +108,12 @@ test('przycisk kroku odmienia „porcja/porcje/porcji”', async ({ page }, test
   await expect(page.getByRole('button', { name: `Dodaj 5 porcji: ${testName(testInfo, 'Zboża')}` })).toHaveText('+5 porcji')
   await expect(page.getByText('0 / 5 porcji').first()).toBeVisible()
 })
+
+test('na Dziś sekcja Nawyki ma „+” jak Zadania i otwiera arkusz nowego nawyku', async ({ page }, testInfo) => {
+  await seedHabit(page, { name: testName(testInfo, 'Spacer') })
+  await page.goto('/today')
+  const add = page.getByRole('region', { name: 'Nawyki' }).getByRole('button', { name: 'Dodaj nawyk' })
+  await expectTouchTarget(add, 'Dodaj nawyk')
+  await add.click()
+  await expect(page.getByRole('dialog', { name: 'Nowy nawyk' })).toBeVisible()
+})

@@ -78,7 +78,7 @@ export function TodayScreen() {
         <DayProgress progress={computeDayProgress(data)} />
         <TopThreeSection items={data.plan.items} onPlan={() => setPlanOpen(true)} />
         {items.length > 0 ? (
-          <TodayHabitsSection items={items} date={date} onMore={(h) => setMoreHabitId(h.id)} />
+          <TodayHabitsSection items={items} date={date} onMore={(h) => setMoreHabitId(h.id)} onAdd={() => setFormOpen(true)} />
         ) : (
           <NoHabitsToday onAdd={() => setFormOpen(true)} />
         )}
