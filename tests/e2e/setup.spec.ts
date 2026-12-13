@@ -88,10 +88,10 @@ test('konfiguracja → klucz dostępu → Dziś → wylogowanie → logowanie kl
     await expect(page.getByText('Masz już dodany klucz dostępu.')).toBeVisible()
     await shot(page, testInfo, 'settings')
 
-    await page.getByRole('button', { name: 'Wyloguj' }).click()
+    await page.getByRole('button', { name: 'Wyloguj', exact: true }).click()
     await expect(page.getByText('Na pewno chcesz się wylogować z tego urządzenia?')).toBeVisible()
     await shot(page, testInfo, 'settings-logout-confirm')
-    await page.getByRole('button', { name: 'Wyloguj' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Wyloguj', exact: true }).click()
     await expect(page).toHaveURL(/\/login/)
     await expect(page.getByRole('heading', { name: 'Logowanie' })).toBeVisible()
     await shot(page, testInfo, 'login')

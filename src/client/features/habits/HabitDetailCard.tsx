@@ -12,6 +12,8 @@ import { buildHeatmap } from './heatmap'
 import { Heatmap } from './Heatmap'
 import { HabitIconBadge } from './HabitIconBadge'
 import { HabitStats } from './HabitStats'
+import { HabitValuesCard } from './HabitValuesCard'
+import { ProgressionNotice } from './ProgressionNotice'
 import { habitDetailQueryOptions } from './queries'
 
 export function HabitDetailCard({ habitId, onEdit }: { habitId: number; onEdit: (habit: HabitDto) => void }) {
@@ -29,7 +31,7 @@ export function HabitDetailCard({ habitId, onEdit }: { habitId: number; onEdit: 
       </Card>
     )
   }
-  const { habit, stats, heatmap } = query.data
+  const { habit, stats, heatmap, progression } = query.data
   const map = buildHeatmap({ from: heatmap.from, today: heatmap.today, startDate: habit.startDate, schedule: habit.schedule, logs: heatmap.logs })
 
   return (
@@ -46,6 +48,14 @@ export function HabitDetailCard({ habitId, onEdit }: { habitId: number; onEdit: 
       </div>
       <Heatmap heatmap={map} />
       <HabitStats stats={stats} />
+      {habit.type === 'quantity' ? (
+        <>
+          {progression ? (
+            <ProgressionNotice habitId={habit.id} habitName={habit.name} unit={habit.unit} suggestedTarget={progression.suggestedTarget} />
+          ) : null}
+          <HabitValuesCard habitId={habit.id} />
+        </>
+      ) : null}
     </Card>
   )
 }

@@ -48,6 +48,7 @@ describe('withOptimisticLog', () => {
     streakBefore: 0,
     streakCapped: false,
     weekDone: 0,
+    progression: null,
   }
 
   it('marks the streak stale when a skipped day becomes done (server zeroed streakBefore)', () => {

@@ -17,6 +17,7 @@ function item(status: 'done' | 'partial' | 'skipped' | 'freeze' | null): TodayHa
     streakBefore: 0,
     streakCapped: false,
     weekDone: 0,
+    progression: null,
   }
 }
 

@@ -16,6 +16,10 @@ export interface LineChartProps {
   /** Indeksy punktów z podpisem osi X (np. co 5. dzień). */
   ticks: readonly { index: number; label: string }[]
   max?: number
+  /** Podpis wartości na osi Y (domyślnie „50%”). */
+  formatAxis?: (value: number) => string
+  /** Pozioma linia odniesienia (np. cel) z podpisem w legendzie pod wykresem. */
+  reference?: { value: number; label: string }
 }
 
 const WIDTH = 320
@@ -26,7 +30,7 @@ const TOP = 10
 const BOTTOM = 24
 
 /** Lekki wykres liniowy w SVG (oś Y 0–100 %, siatka co 50) z tabelą danych dla czytników ekranu. */
-export function LineChart({ points, ariaLabel, caption, labelHeader, valueHeader, ticks, max = 100 }: LineChartProps) {
+export function LineChart({ points, ariaLabel, caption, labelHeader, valueHeader, ticks, max = 100, formatAxis = (v) => `${v}%`, reference }: LineChartProps) {
   const y = scaleLinear([0, max], [HEIGHT - BOTTOM, TOP])
   const xs = evenPositions(points.length, LEFT + 6, WIDTH - RIGHT - 6)
   const plot = points.map((p, i) => ({ x: xs[i] ?? 0, y: p.value === null ? null : y(p.value) }))
@@ -38,10 +42,22 @@ export function LineChart({ points, ariaLabel, caption, labelHeader, valueHeader
           <g key={g}>
             <line x1={LEFT} x2={WIDTH - RIGHT} y1={y(g)} y2={y(g)} className={g === 0 ? 'stroke-border' : 'stroke-line'} strokeWidth="1" />
             <text x={LEFT - 4} y={y(g) + 4} textAnchor="end" fontSize="11" className="fill-muted-foreground">
-              {g}%
+              {formatAxis(g)}
             </text>
           </g>
         ))}
+        {reference ? (
+          <line
+            x1={LEFT}
+            x2={WIDTH - RIGHT}
+            y1={y(Math.min(reference.value, max))}
+            y2={y(Math.min(reference.value, max))}
+            className="stroke-foreground/60"
+            strokeWidth="1.5"
+            strokeDasharray="5 4"
+            data-testid="chart-reference"
+          />
+        ) : null}
         <path d={linePath(plot)} fill="none" className="stroke-primary" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         {showDots
           ? plot.map((p, i) =>
@@ -54,6 +70,7 @@ export function LineChart({ points, ariaLabel, caption, labelHeader, valueHeader
           </text>
         ))}
       </svg>
+      {reference ? <figcaption className="text-xs text-muted-foreground">Linia przerywana: {reference.label}</figcaption> : null}
       <table className="sr-only">
         <caption>{caption}</caption>
         <thead>

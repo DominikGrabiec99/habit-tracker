@@ -6,6 +6,7 @@ import {
   loggedOnQuery,
   perDayLogsQuery,
   perWeekLogsQuery,
+  quantityTotalsQuery,
   statsHabitsQuery,
   tasksDoneQuery,
   tasksOpenQuery,
@@ -20,7 +21,7 @@ import { buildStats, perWeekLogRange } from '../lib/stats'
 
 export const statsRoutes = new Hono<AppEnv>()
 
-/** Agregaty w SQL (jeden `db.batch()`, 10 zapytań, wszystkie po PK/indeksach); mianowniki = arytmetyka dni należnych. */
+/** Agregaty w SQL (jeden `db.batch()`, 11 zapytań, wszystkie po PK/indeksach); mianowniki = arytmetyka dni należnych. */
 statsRoutes.get('/', async (c) => {
   const { range, date } = parseQuery(c, statsQuerySchema)
   const today = todayInWarsaw()
@@ -31,7 +32,7 @@ statsRoutes.get('/', async (c) => {
   const db = getDb(c.env.DB)
   const streakScope = { habitId: null, from: addDays(today, -STATS_STREAK_DAYS), today }
   const years = [...new Set([Number(period.from.slice(0, 4)), Number(period.to.slice(0, 4))])]
-  const [habits, perDay, perWeek, logged, dailyStreaks, weeklyStreaks, tasks, openTasks, journal, moods] = await db.batch([
+  const [habits, perDay, perWeek, logged, dailyStreaks, weeklyStreaks, tasks, openTasks, journal, moods, quantity] = await db.batch([
     statsHabitsQuery(db),
     perDayLogsQuery(db, prev.from, end),
     perWeekLogsQuery(db, weeks.from, weeks.to),
@@ -42,6 +43,7 @@ statsRoutes.get('/', async (c) => {
     tasksOpenQuery(db, period.from, period.to),
     journalAveragesQuery(db, period.from, period.to),
     journalMoodsQuery(db, period.from, period.to),
+    quantityTotalsQuery(db, period.from, end, today),
   ])
   const habitById = new Map(habits.map((h) => [h.id, h]))
   const streaks = [
@@ -59,6 +61,7 @@ statsRoutes.get('/', async (c) => {
     perDay,
     perWeek,
     loggedToday: logged.map((l) => l.habitId),
+    quantityTotals: quantity,
     streaks,
     tasks: { done: Number(t?.done ?? 0), onTime: Number(t?.onTime ?? 0), late: Number(t?.late ?? 0), open: Number(openTasks[0]?.open ?? 0) },
     journal: { avgMood: j?.avgMood ?? null, avgEnergy: j?.avgEnergy ?? null, entries: Number(j?.entries ?? 0) },

@@ -2,7 +2,7 @@ import { BarChart } from '@/client/components/organisms/BarChart'
 import { LineChart } from '@/client/components/organisms/LineChart'
 import { Card, CardDescription, CardTitle } from '@/client/components/molecules/Card'
 import { Progress } from '@/client/components/atoms/Progress'
-import { WEEKDAY_SHORT } from '@/client/lib/format'
+import { formatNumber, WEEKDAY_SHORT } from '@/client/lib/format'
 import { pluralPl } from '@/shared/plural'
 import type { StatsResponse } from '@/shared/schemas/stats'
 import { averageRate, describeSeries, isBelowAverage, WEEKDAY_NAME, weekdayConclusion } from '@/shared/stats'
@@ -126,6 +126,32 @@ export function MoodCard({ stats }: { stats: StatsResponse }) {
           </ul>
         </>
       )}
+    </Card>
+  )
+}
+
+/** Nawyki ilościowe: średnia dzienna z dni należnych vs cel w wybranym okresie. */
+export function QuantityCard({ stats }: { stats: StatsResponse }) {
+  return (
+    <Card role="region" aria-labelledby="quantity-title">
+      <CardTitle id="quantity-title">Nawyki ilościowe</CardTitle>
+      <CardDescription>Średnia dzienna z dni należnych (bez dni wolnych i pominiętych) na tle celu.</CardDescription>
+      <ul className="flex flex-col gap-3">
+        {stats.quantity.map((q) => {
+          const unit = q.unit ? ` ${q.unit}` : ''
+          return (
+            <li key={q.habitId} className="flex flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-2 text-[15px]">
+                <span className="min-w-0 break-words font-medium">{q.name}</span>
+                <span className="text-muted-foreground tabular-nums">
+                  {q.average === null ? 'brak danych' : `${formatNumber(q.average, 1)} / ${formatNumber(q.target)}${unit} · ${q.percent}% celu`}
+                </span>
+              </div>
+              <Progress value={Math.min(q.percent ?? 0, 100)} aria-label={`${q.name}: ${q.percent ?? 0}% celu`} className="h-2" />
+            </li>
+          )
+        })}
+      </ul>
     </Card>
   )
 }

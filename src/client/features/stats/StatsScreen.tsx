@@ -15,7 +15,7 @@ import { PeriodNav } from '@/client/components/molecules/PeriodNav'
 import { formatRangeTitle, RANGE_LABEL, RANGE_NAV_LABEL } from './format'
 import { statsQueryOptions } from './queries'
 import { StatTiles } from './StatTiles'
-import { MoodCard, TopStreaksCard, TrendCard, WeekdayCard } from './StatsCharts'
+import { MoodCard, QuantityCard, TopStreaksCard, TrendCard, WeekdayCard } from './StatsCharts'
 import { StatsSkeleton } from './StatsSkeleton'
 
 export function StatsScreen() {
@@ -57,6 +57,7 @@ export function StatsScreen() {
         <WeekdayCard stats={data} />
         <TrendCard stats={data} />
         <TopStreaksCard stats={data} />
+        {data.quantity.length > 0 ? <QuantityCard stats={data} /> : null}
         <MoodCard stats={data} />
       </>
     )

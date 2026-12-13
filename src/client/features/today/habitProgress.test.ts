@@ -16,6 +16,7 @@ const base: TodayHabit = {
   streakBefore: 4,
   streakCapped: false,
   weekDone: 0,
+  progression: null,
 }
 
 describe('progressText', () => {

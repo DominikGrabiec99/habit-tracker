@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPercent, formatQuantity, formatSchedule, formatStepLabel, formatStreak } from './format'
+import { formatDelta, formatPercent, formatQuantity, formatSchedule, formatStepLabel, formatStreak, niceMax } from './format'
 
 describe('formatSchedule', () => {
   it('formats all schedule kinds', () => {
@@ -44,5 +44,18 @@ describe('formatStepLabel / formatStreak / formatPercent', () => {
     expect(formatPercent(null)).toBe('—')
     expect(formatPercent(0.5)).toBe('50%')
     expect(formatPercent(2 / 3)).toBe('67%')
+  })
+})
+
+describe('formatDelta / niceMax', () => {
+  it('formats the change against the previous period', () => {
+    expect(formatDelta(180, 'ml', 'poprzednie 30 dni')).toBe('+180 ml dziennie vs poprzednie 30 dni')
+    expect(formatDelta(-12.34, 'g', 'poprzednie 12 tygodni')).toBe('−12,3 g dziennie vs poprzednie 12 tygodni')
+    expect(formatDelta(0, 'ml', 'poprzednie 30 dni')).toBe('Bez zmiany średniej dziennej vs poprzednie 30 dni')
+    expect(formatDelta(null, 'ml', 'x')).toBeNull()
+  })
+
+  it('rounds the chart axis up to a nice number', () => {
+    expect([0, 3, 140, 2000, 2250, 7].map(niceMax)).toEqual([1, 5, 200, 2000, 2500, 10])
   })
 })

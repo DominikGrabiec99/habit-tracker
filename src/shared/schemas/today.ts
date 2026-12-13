@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { daySchema } from './common'
-import { scheduleSchema } from './habits'
+import { progressionSchema, scheduleSchema } from './habits'
 import { goalDtoSchema } from './goals'
 import { journalEntrySchema } from './journal'
 import { planItemDtoSchema } from './plan'
@@ -20,6 +20,8 @@ const todayHabitSchema = z.object({
   streakBefore: z.number().int(),
   streakCapped: z.boolean(),
   weekDone: z.number().int(),
+  /** Propozycja podniesienia celu (nawyki ilościowe); starsze odpowiedzi/cache bez pola = brak. */
+  progression: progressionSchema.default(null),
   /** Tylko klient: ustawiane przez optimistic update, gdy `streakBefore` przestało być wiarygodne (serwer tego nie wysyła). */
   streakStale: z.boolean().optional(),
 })

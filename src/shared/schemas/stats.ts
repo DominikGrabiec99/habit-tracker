@@ -37,6 +37,21 @@ export const statsResponseSchema = z.object({
   streaks: z.array(
     z.object({ habitId: z.number().int(), name: z.string(), unit: z.enum(['days', 'weeks']), length: z.number().int() }),
   ),
+  /** Aktywne nawyki ilościowe (dzienne i wybranych dni): średnia dzienna z dni należnych vs cel. */
+  quantity: z
+    .array(
+      z.object({
+        habitId: z.number().int(),
+        name: z.string(),
+        unit: z.string(),
+        target: z.number(),
+        average: z.number().nullable(),
+        /** Średnia jako % celu (może przekraczać 100). */
+        percent: z.number().int().nullable(),
+        days: z.number().int(),
+      }),
+    )
+    .default([]),
   mood: z.object({
     avgMood: z.number().nullable(),
     avgEnergy: z.number().nullable(),

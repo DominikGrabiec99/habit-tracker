@@ -109,8 +109,8 @@ test('wylogowanie czyści cache zapytań w IndexedDB (brak danych nawyków/zada�
   const nav = page.getByRole('navigation', { name: 'Nawigacja główna' })
   await nav.getByRole('link', { name: 'Więcej' }).click()
   await page.getByRole('navigation', { name: 'Więcej' }).getByRole('link', { name: 'Ustawienia' }).click()
-  await page.getByRole('button', { name: 'Wyloguj' }).click()
-  await page.getByRole('button', { name: 'Wyloguj' }).click()
+  await page.getByRole('button', { name: 'Wyloguj', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Wyloguj', exact: true }).click()
   await expect(page).toHaveURL(/\/login/)
 
   const readCache = () =>
