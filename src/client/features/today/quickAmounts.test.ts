@@ -11,4 +11,8 @@ describe('quickAmounts', () => {
   it('handles decimal steps without float drift', () => {
     expect(quickAmounts(0.2, 0.1, 1, 'l').map((c) => c.value)).toEqual([0.3, 0.4, 0.6, 1])
   })
+  it('hides "Do celu" once the target is reached or exceeded', () => {
+    expect(quickAmounts(2000, 250, 2000, 'ml').map((c) => c.key)).toEqual(['x1', 'x2', 'x4'])
+    expect(quickAmounts(2500, 250, 2000, 'ml').map((c) => c.key)).toEqual(['x1', 'x2', 'x4'])
+  })
 })
