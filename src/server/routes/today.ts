@@ -7,11 +7,13 @@ import { activeLogsInRangeQuery } from '@/db/queries/habitLogs'
 import { activeHabitsQuery, rowSchedule } from '@/db/queries/habits'
 import { allTagsQuery } from '@/db/queries/tags'
 import { compareTasks, overdueDoneQuery, overdueTodoQuery, toTaskDto, todayItemsQuery } from '@/db/queries/tasks'
+import { parseProgressionCounts, progressionCountsQuery } from '@/db/queries/habitValues'
 import { dailyStreaksQuery, parseStreakRows, streakWindowFrom } from '@/db/queries/streaks'
 import { isHabitDueToday } from '@/shared/habits'
 import { startOfWeek, todayInWarsaw, warsawDayStartUtc, weekdayIndex } from '@/shared/date'
 import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
 import type { AppEnv } from '../env'
+import { progressionWindowFor, toProgression } from '../lib/habitValues'
 
 export const todayRoutes = new Hono<AppEnv>()
 
@@ -31,6 +33,9 @@ todayRoutes.get('/', async (c) => {
     journalEntryQuery(db, today),
   ])
   const streaks = parseStreakRows(streakRows)
+  // Propozycja podniesienia celu: jedno dodatkowe zapytanie, tylko gdy są nawyki ilościowe z pełnym oknem 7 dni.
+  const windows = habits.flatMap((h) => progressionWindowFor(h, today) ?? [])
+  const progression = windows.length > 0 ? parseProgressionCounts(await progressionCountsQuery(db, windows)) : new Map<number, number>()
   const dow = weekdayIndex(today)
   const logsByHabit = new Map<number, typeof logs>()
   for (const l of logs) {
@@ -60,6 +65,7 @@ todayRoutes.get('/', async (c) => {
       streakBefore: perWeek ? 0 : (streaks.get(h.id)?.streak_before ?? 0),
       streakCapped: !perWeek && (streaks.get(h.id)?.capped ?? 0) === 1,
       weekDone: perWeek ? weekDone : 0,
+      progression: toProgression(h, progression.get(h.id)),
     })
   }
   const overdue = [...overdueTodo, ...overdueDone].map(toTaskDto).sort(compareTasks)

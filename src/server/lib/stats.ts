@@ -1,5 +1,5 @@
 import { addDays, dayNumber, startOfWeek, weekdayIndex } from '@/shared/date'
-import { ALL_DAYS_MASK } from '@/shared/habits'
+import { ALL_DAYS_MASK, countDueDays } from '@/shared/habits'
 import type { StatsResponse } from '@/shared/schemas/stats'
 import { effectiveEnd, percent, STATS_TOP_STREAKS, type Period, type StatsRange } from '@/shared/stats'
 
@@ -10,6 +10,9 @@ export interface StatsHabit {
   scheduleDays: number | null
   perWeek: number | null
   startDate: string
+  type: 'bool' | 'quantity'
+  target: number | null
+  unit: string | null
 }
 
 export interface StatsInput {
@@ -23,6 +26,8 @@ export interface StatsInput {
   /** Sumy `done`/`freeze` nawyków „X razy w tygodniu” per tydzień (nr = dni od 2000-01-03 / 7), z SQL. */
   perWeek: { habitId: number; w: number; done: number; fr: number }[]
   loggedToday: number[]
+  /** Nawyki ilościowe: sumy wartości z SQL w okresie (bez „per_week”). */
+  quantityTotals: { habitId: number; total: number; excl: number; todayLogged: number }[]
   streaks: { habitId: number; unit: 'days' | 'weeks'; length: number }[]
   tasks: { done: number; onTime: number; late: number; open: number }
   journal: { avgMood: number | null; avgEnergy: number | null; entries: number }
@@ -197,6 +202,17 @@ export function buildStats(input: StatsInput): StatsResponse {
     .slice(0, STATS_TOP_STREAKS)
     .map((s) => ({ habitId: s.habitId, name: names.get(s.habitId) ?? '', unit: s.unit, length: s.length }))
 
+  const totals = new Map(input.quantityTotals.map((r) => [r.habitId, r]))
+  const quantity = habits.flatMap((h) => {
+    if (h.type !== 'quantity' || h.target === null || h.scheduleType === 'per_week') return []
+    const t = totals.get(h.id)
+    // Dziś bez wpisu jeszcze trwa — nie liczy się jako 0.
+    const to = effectiveEnd(period, today) === today && !t?.todayLogged ? addDays(today, -1) : effectiveEnd(period, today)
+    const days = Math.max(countDueDays(h.startDate > period.from ? h.startDate : period.from, to, h.scheduleDays ?? ALL_DAYS_MASK) - (t?.excl ?? 0), 0)
+    const average = days > 0 ? Math.round(((t?.total ?? 0) / days) * 1000) / 1000 : null
+    return [{ habitId: h.id, name: h.name, unit: h.unit ?? '', target: h.target, average, percent: average === null ? null : percent(average, h.target), days }]
+  })
+
   return {
     range,
     from: period.from,
@@ -209,6 +225,7 @@ export function buildStats(input: StatsInput): StatsResponse {
     series: { unit: range === 'year' ? 'week' : 'day', points: series },
     tasks: input.tasks,
     streaks,
+    quantity,
     mood: {
       avgMood: input.journal.avgMood === null ? null : round1(input.journal.avgMood),
       avgEnergy: input.journal.avgEnergy === null ? null : round1(input.journal.avgEnergy),

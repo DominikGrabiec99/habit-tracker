@@ -9,6 +9,7 @@ import { HABIT_COLORS, HABIT_ICONS } from '@/shared/habits'
 import type { HabitInput } from '@/shared/schemas/habits'
 import { HABIT_COLOR_SWATCHES, HABIT_ICON_COMPONENTS } from './catalog'
 import { DAY_TOGGLE_PL } from './format'
+import { NUTRITION_TEMPLATES, applyNutritionTemplate } from './templates'
 import { emptyFormValues, validateHabitForm, type HabitFormErrors, type HabitFormValues } from './habitForm'
 
 function Group({ legend, error, hint, children }: { legend: string; error?: string; hint?: string; children: ReactNode }) {
@@ -61,6 +62,25 @@ export function HabitForm({ initialValues, editing, pending, serverErrors, categ
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      {editing ? null : (
+        <Group legend="Szybki start: żywienie">
+          <div className="flex flex-wrap gap-2">
+            {NUTRITION_TEMPLATES.map((template) => (
+              <Button
+                key={template.id}
+                variant="outline"
+                onClick={() => {
+                  setValues((v) => applyNutritionTemplate(v, template))
+                  setClientErrors({})
+                }}
+              >
+                {template.name}
+              </Button>
+            ))}
+          </div>
+        </Group>
+      )}
+
       <FormField label="Nazwa" value={values.name} onChange={(e) => set('name', e.target.value)} error={errors['name']} maxLength={60} autoComplete="off" />
 
       <Group legend="Typ" hint={editing ? 'Typu nie można zmienić po utworzeniu nawyku.' : undefined}>

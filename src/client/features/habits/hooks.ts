@@ -6,7 +6,9 @@ import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import { round3 } from '@/shared/habits'
 import type { HabitInput, HabitsListResponse } from '@/shared/schemas/habits'
 import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
+import { formatNumber } from '@/client/lib/format'
 import { habitsApi } from './api'
+import { valuesFromHabit, validateHabitForm } from './habitForm'
 
 function invalidateHabitData(qc: QueryClient) {
   return Promise.all([
@@ -36,6 +38,28 @@ export function useUpdateHabit() {
       await invalidateHabitData(qc)
       toast.success('Zapisano zmiany')
     },
+  })
+}
+
+/**
+ * Akceptacja propozycji progresji = zwykła zmiana celu przez `PUT /api/habits/:id` (dotyczy kolejnych dni, historia bez
+ * przeliczania). Pełne dane nawyku (przypomnienie, kategoria) bierzemy ze świeżych szczegółów, by ich nie zgubić.
+ */
+export function useRaiseTarget() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, target }: { id: number; target: number }) => {
+      const { habit } = await habitsApi.detail(id)
+      const result = validateHabitForm({ ...valuesFromHabit(habit), target: String(target) })
+      if ('errors' in result) throw new Error('Nieprawidłowy cel.')
+      return habitsApi.update(id, result.input)
+    },
+    onSuccess: async ({ habit }) => {
+      await invalidateHabitData(qc)
+      toast.success(`Podniesiono cel do ${formatNumber(habit.target ?? 0)} ${habit.unit ?? ''}`.trim())
+    },
+    onError: (error) =>
+      toast.error(isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zmieniono celu.' : 'Nie udało się podnieść celu, spróbuj ponownie.'),
   })
 }
 

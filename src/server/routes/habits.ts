@@ -26,20 +26,24 @@ import {
   weeklyCompletionRate,
   weeklyStreaksQuery,
 } from '@/db/queries/streaks'
+import { parseProgressionCounts, progressionCountsQuery, valuesTotalsQuery, weeklyValuesQuery } from '@/db/queries/habitValues'
 import type { HabitRow } from '@/db/schema'
 import { ERROR_CODES } from '@/shared/api-error'
 import { addDays, isValidDay, nowIso, startOfWeek, todayInWarsaw } from '@/shared/date'
+import { valuesPeriods } from '@/shared/habitValues'
 import { ALL_DAYS_MASK, heatmapFrom, LOG_BACKFILL_DAYS, MAX_ACTIVE_HABITS, round3 } from '@/shared/habits'
 import {
   habitInputSchema,
   habitLogInputSchema,
+  habitValuesQuerySchema,
   reorderSchema,
   type HabitDetailResponse,
   type HabitsListResponse,
   type LogDto,
 } from '@/shared/schemas/habits'
 import type { AppEnv } from '../env'
-import { AppError, parseJson } from '../middleware/errors'
+import { AppError, parseJson, parseQuery } from '../middleware/errors'
+import { buildHabitValues, progressionWindowFor, toProgression } from '../lib/habitValues'
 
 export const habitRoutes = new Hono<AppEnv>()
 
@@ -114,10 +118,12 @@ habitRoutes.get('/:id{[0-9]+}', async (c) => {
   const from = heatmapFrom(today)
   const perWeek = row.scheduleType === 'per_week'
   const scope = { habitId: id, from: '2000-01-01', today }
-  const [logs, streakRows, completionRows] = await db.batch([
+  const window = progressionWindowFor(row, today)
+  const [logs, streakRows, completionRows, progressionRows] = await db.batch([
     logsInRangeQuery(db, id, from, today),
     perWeek ? weeklyStreaksQuery(db, scope) : dailyStreaksQuery(db, scope),
     perWeek ? weeklyCompletionQuery(db, id, from, today) : dailyCompletionQuery(db, id, row.scheduleDays ?? ALL_DAYS_MASK, from, today),
+    progressionCountsQuery(db, window ? [window] : []),
   ])
   const streak = parseStreakRows(streakRows).get(id)
   const completionRate = perWeek
@@ -125,6 +131,7 @@ habitRoutes.get('/:id{[0-9]+}', async (c) => {
     : dailyCompletionRate(completionRows, row.startDate, row.scheduleDays ?? ALL_DAYS_MASK, today)
   const body: HabitDetailResponse = {
     habit: toHabitDto(row),
+    progression: toProgression(row, parseProgressionCounts(progressionRows).get(id)),
     stats: {
       unit: perWeek ? 'weeks' : 'days',
       currentStreak: streak?.current ?? 0,
@@ -134,6 +141,29 @@ habitRoutes.get('/:id{[0-9]+}', async (c) => {
     heatmap: { from, to: today, today, logs: logs.map(toLogDto) },
   }
   return c.json(body)
+})
+
+/** Wartości nawyku ilościowego w czasie: punkty wykresu, średnia, % dni z celem, zmiana vs poprzedni okres (jeden `db.batch()`). */
+habitRoutes.get('/:id{[0-9]+}/values', async (c) => {
+  const db = getDb(c.env.DB)
+  const id = idParam(c)
+  const { range } = parseQuery(c, habitValuesQuerySchema)
+  const row = await findHabit(db, id)
+  if (!row) throw notFoundHabit()
+  if (row.type !== 'quantity') throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Ten nawyk nie ma wartości liczbowych.')
+  const today = todayInWarsaw()
+  const mask = row.scheduleDays ?? ALL_DAYS_MASK
+  const { cur, prev } = valuesPeriods(range, today)
+  // Nieużywany w danym zakresie odczyt dostaje pusty przedział (zero wierszy), by batch miał stały kształt.
+  const none = { from: today, to: addDays(today, -1) }
+  const [totals, logs, weekly] = await db.batch([
+    valuesTotalsQuery(db, id, row.startDate, mask, cur, prev),
+    logsInRangeQuery(db, id, ...(range === '30d' ? ([cur.from, today] as const) : ([none.from, none.to] as const))),
+    weeklyValuesQuery(db, id, row.startDate, mask, range === '12w' ? cur : none),
+  ])
+  return c.json(
+    buildHabitValues({ range, today, startDate: row.startDate, mask, target: row.target, unit: row.unit, totals: totals[0], logs, weekly }),
+  )
 })
 
 habitRoutes.put('/:id{[0-9]+}', async (c) => {

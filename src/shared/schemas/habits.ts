@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { daySchema, timeSchema } from './common'
 import { HABIT_COLORS, HABIT_ICONS } from '../habits'
+import { VALUES_RANGES } from '../habitValues'
 
 const decimal = z.preprocess(
   (v) => (typeof v === 'string' ? Number(v.trim().replace(',', '.')) : v),
@@ -113,8 +114,13 @@ export const habitsListResponseSchema = z.object({
 })
 export type HabitsListResponse = z.infer<typeof habitsListResponseSchema>
 
+/** Propozycja podniesienia celu (cel osiągany przez ostatnie 7 należnych dni z rzędu). */
+export const progressionSchema = z.object({ suggestedTarget: z.number() }).nullable()
+export type Progression = z.infer<typeof progressionSchema>
+
 export const habitDetailResponseSchema = z.object({
   habit: habitDtoSchema,
+  progression: progressionSchema.default(null),
   stats: z.object({
     unit: z.enum(['days', 'weeks']),
     currentStreak: z.number().int(),
@@ -127,3 +133,25 @@ export type HabitDetailResponse = z.infer<typeof habitDetailResponseSchema>
 
 export const habitResponseSchema = z.object({ habit: habitDtoSchema })
 export const logResponseSchema = z.object({ log: logDtoSchema })
+
+export const habitValuesQuerySchema = z.object({ range: z.enum(VALUES_RANGES).default('30d') })
+
+export const habitValuesResponseSchema = z.object({
+  range: z.enum(VALUES_RANGES),
+  from: daySchema,
+  to: daySchema,
+  target: z.number().nullable(),
+  unit: z.string().nullable(),
+  /** 30d: jeden punkt na dzień; 12w: jeden na tydzień (`date` = poniedziałek). `value` null = dzień/tydzień poza rachunkiem. */
+  points: z.array(z.object({ date: daySchema, value: z.number().nullable() })),
+  /** Średnia dzienna z dni należnych (bez „dzień wolny”/„pominięte”); null = brak takich dni. */
+  average: z.number().nullable(),
+  /** % dni należnych z osiągniętym celem. */
+  achievedRate: z.number().int().nullable(),
+  /** Średnia z poprzedniego okresu o tej samej długości i różnica `average - prevAverage`. */
+  prevAverage: z.number().nullable(),
+  delta: z.number().nullable(),
+  /** Dni należne w bieżącym okresie wchodzące do średniej (do stanu „Za mało danych”). */
+  days: z.number().int(),
+})
+export type HabitValuesResponse = z.infer<typeof habitValuesResponseSchema>

@@ -53,3 +53,22 @@ export function formatStreak(count: number, unit: 'days' | 'weeks' = 'days', cap
 export function formatPercent(rate: number | null): string {
   return rate === null ? '—' : `${Math.round(rate * 100)}%`
 }
+
+/** „+180 ml dziennie vs poprzednie 30 dni”; `null` gdy brak poprzedniego okresu do porównania. */
+export function formatDelta(delta: number | null, unit: string, prevLabel: string): string | null {
+  if (delta === null) return null
+  const rounded = Math.round(delta * 10) / 10
+  const amount = `${formatNumber(Math.abs(rounded), 1)}${unit ? ` ${unit}` : ''}`
+  if (rounded === 0) return `Bez zmiany średniej dziennej vs ${prevLabel}`
+  return `${rounded > 0 ? '+' : '−'}${amount} dziennie vs ${prevLabel}`
+}
+
+/** Górna granica osi wykresu: najbliższa „ładna” wartość (1, 2, 2,5, 5 × 10^n) nie mniejsza niż `value`. */
+export function niceMax(value: number): number {
+  if (!(value > 0)) return 1
+  const exponent = Math.floor(Math.log10(value))
+  const base = 10 ** exponent
+  const fraction = value / base
+  const nice = [1, 2, 2.5, 5, 10].find((n) => fraction <= n + 1e-9) ?? 10
+  return Math.round(nice * base * 1000) / 1000
+}

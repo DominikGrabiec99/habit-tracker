@@ -321,6 +321,26 @@ Na podstawie audytu kodu z 12.12.2026 (na prośbę właściciela: bez powtórze�
 
 Pominięte świadomie (duży koszt, mały zysk): `zod/mini` na kliencie, React Compiler.
 
+### Etap 10 — Nawyki żywieniowe z postępem (zrobione)
+
+Rozbudowa istniejących nawyków ilościowych (`type='quantity'`), bez migracji i bez nowych zależności.
+
+- [x] Szablony „Szybki start: żywienie” w formularzu nowego nawyku (Woda, Białko, Warzywa, Owoce, Błonnik; kategoria „Żywienie”) — stała w `features/habits/templates.ts`, bez API.
+- [x] `HabitLogSheet`: chipy „+krok”, „+2×krok”, „+4×krok” i „Do celu”; karta Dziś bez zmian.
+- [x] `GET /api/habits/:id/values?range=30d|12w` — punkty, średnia dzienna, % dni z celem, zmiana vs poprzedni okres; agregaty w SQL, jeden `db.batch()`.
+- [x] Szczegóły nawyku: wykres liniowy z linią celu (`LineChart`), przełącznik 30 dni / 12 tygodni, stany loading / „Za mało danych” / error / offline.
+- [x] Progresja celu: propozycja „podnieść do cel + krok” po 7 należnych dniach z rzędu na poziomie celu (`progression` w szczegółach nawyku i w `/api/today`), zamykana na karcie Dziś (localStorage, 14 dni).
+- [x] `/api/stats` + ekran Statystyki: sekcja „Nawyki ilościowe” (średnia dzienna vs cel w okresie).
+- [x] Testy Vitest (API, shared, klient) i e2e (`tests/e2e/habits-nutrition.spec.ts`).
+
+Decyzje:
+- **Mianownik średniej**: dni należne od `start_date` wg harmonogramu; dzień bez wpisu = 0; `freeze`/`skipped` wypadają; dzisiaj bez wpisu jeszcze się nie liczy (jak w statystykach).
+- **„Cel osiągnięty”** w % dni = status `done` (bez przeliczania historii po zmianie celu). Progresja porównuje wartość z **obecnym** celem, więc po podniesieniu celu propozycja wraca dopiero po kolejnych 7 dniach na nowym poziomie.
+- **Okno progresji**: 7 ostatnich należnych dni przed dziś; `freeze`/`skipped` (wartość 0) przerywają serię; nie dotyczy „X razy w tygodniu”. Liczone jednym zapytaniem SQL (też dla wielu nawyków na Dziś — jedno dodatkowe zapytanie tylko przy nawykach ilościowych).
+- **Akceptacja** = zwykłe `PUT /api/habits/:id` (nowy cel dla kolejnych dni, wpisy historyczne bez zmian).
+- **Statystyki ilościowe** pomijają nawyki „X razy w tygodniu” (brak sensownej średniej dziennej). Zapytanie dochodzi do istniejącego `db.batch()` (11 zapytań).
+- Poza zakresem: nawyki z limitem „maksymalnie”, dziennik posiłków/kcal.
+
 ---
 
 ## 7. Otwarte decyzje

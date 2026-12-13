@@ -19,6 +19,9 @@ export function statsHabitsQuery(db: Db) {
       scheduleDays: habits.scheduleDays,
       perWeek: habits.perWeek,
       startDate: habits.startDate,
+      type: habits.type,
+      target: habits.target,
+      unit: habits.unit,
     })
     .from(habits)
     .where(isNull(habits.archivedAt))
@@ -119,3 +122,24 @@ export function journalMoodsQuery(db: Db, from: string, to: string) {
     .from(sql`(SELECT date, mood FROM journal WHERE date BETWEEN ${from} AND ${to} AND mood IS NOT NULL) AS moods`)
 }
 
+
+/**
+ * Nawyki ilościowe (dzienne i wybranych dni): suma wartości z dni „zrobione/częściowe”, liczba dni „wolne/pominięte”
+ * i czy dziś jest wpis — per nawyk w [from, to], tylko dni należne od `start_date`. Zakres po indeksie `habit_logs(date)`.
+ */
+export function quantityTotalsQuery(db: Db, from: string, to: string, today: string) {
+  return db
+    .select({ habitId: sql<number>`habit_id`, total: sql<number>`total`, excl: sql<number>`excl`, todayLogged: sql<number>`today_logged` })
+    .from(sql`(
+      SELECT hl.habit_id AS habit_id,
+             COALESCE(SUM(CASE WHEN hl.status IN ('done', 'partial') THEN hl.value ELSE 0 END), 0) AS total,
+             COALESCE(SUM(CASE WHEN hl.status IN ('freeze', 'skipped') THEN 1 ELSE 0 END), 0) AS excl,
+             COALESCE(SUM(CASE WHEN hl.date = ${today} THEN 1 ELSE 0 END), 0) AS today_logged
+      FROM habit_logs hl JOIN habits h ON h.id = hl.habit_id
+      WHERE hl.date BETWEEN ${from} AND ${to}
+        AND h.type = 'quantity' AND h.archived_at IS NULL AND h.schedule_type <> 'per_week'
+        AND hl.date >= h.start_date
+        AND ((COALESCE(h.schedule_days, ${ALL_DAYS_MASK}) >> (${sql.raw(DAY_NO('hl.date'))} % 7)) & 1) = 1
+      GROUP BY hl.habit_id
+    ) AS quantity_totals`)
+}

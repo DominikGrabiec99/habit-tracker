@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { formatNumber } from '@/client/lib/format'
 import { useHabitLogMutation } from '@/client/features/habits/hooks'
 import { round3 } from '@/shared/habits'
+import { quickAmounts } from './quickAmounts'
 import type { TodayHabit } from '@/shared/schemas/today'
 
 export function HabitLogSheet({ habit, date, onClose }: { habit: TodayHabit | null; date: string; onClose: () => void }) {
@@ -50,6 +51,17 @@ function HabitLogSheetBody({ habit, date, onClose }: { habit: TodayHabit; date: 
             onDecrement={() => setDraft(String(Math.max(0, round3(current - step))).replace('.', ','))}
             onIncrement={() => setDraft(String(round3(current + step)).replace('.', ','))}
           />
+          <div role="group" aria-label="Szybkie kwoty" className="flex flex-wrap gap-2">
+            {quickAmounts(current, step, habit.target ?? 0, habit.unit ?? '').map((chip) => (
+              <Button
+                key={chip.key}
+                variant="outline"
+                onClick={() => run({ type: 'set', value: chip.value })}
+              >
+                {chip.label}
+              </Button>
+            ))}
+          </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="habit-log-value">Ustaw wartość</Label>
             <div className="flex gap-2">

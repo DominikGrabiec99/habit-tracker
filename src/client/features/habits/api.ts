@@ -1,6 +1,8 @@
 import { apiFetch } from '@/client/lib/api'
+import type { ValuesRange } from '@/shared/habitValues'
 import {
   habitDetailResponseSchema,
+  habitValuesResponseSchema,
   habitResponseSchema,
   habitsListResponseSchema,
   logResponseSchema,
@@ -11,6 +13,7 @@ import {
 export const habitsApi = {
   list: () => apiFetch('/api/habits', { schema: habitsListResponseSchema }),
   detail: (id: number) => apiFetch(`/api/habits/${id}`, { schema: habitDetailResponseSchema }),
+  values: (id: number, range: ValuesRange) => apiFetch(`/api/habits/${id}/values?range=${range}`, { schema: habitValuesResponseSchema }),
   create: (body: HabitInput) => apiFetch('/api/habits', { method: 'POST', body, schema: habitResponseSchema }),
   update: (id: number, body: HabitInput) => apiFetch(`/api/habits/${id}`, { method: 'PUT', body, schema: habitResponseSchema }),
   archive: (id: number) => apiFetch(`/api/habits/${id}/archive`, { method: 'POST', schema: habitResponseSchema }),

@@ -1,9 +1,15 @@
 import { Link } from '@tanstack/react-router'
 import { Button } from '@/client/components/atoms/Button'
+import { useState } from 'react'
+import { dismissProgression, isProgressionDismissed } from '@/client/features/habits/progression'
+import { ProgressionNotice } from '@/client/features/habits/ProgressionNotice'
 import type { TodayHabit } from '@/shared/schemas/today'
 import { TodayHabitCard } from './TodayHabitCard'
 
 export function TodayHabitsSection({ items, date, onMore }: { items: TodayHabit[]; date: string; onMore: (habit: TodayHabit) => void }) {
+  const [, setDismissals] = useState(0)
+  // Jedna dyskretna propozycja naraz (pierwszy nawyk, którego propozycja nie została zamknięta).
+  const suggestion = items.find((h) => h.progression && !isProgressionDismissed(h.id, date))
   return (
     <section aria-labelledby="today-habits-title" className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -21,6 +27,18 @@ export function TodayHabitsSection({ items, date, onMore }: { items: TodayHabit[
           </li>
         ))}
       </ul>
+      {suggestion?.progression ? (
+        <ProgressionNotice
+          habitId={suggestion.id}
+          habitName={suggestion.name}
+          unit={suggestion.unit}
+          suggestedTarget={suggestion.progression.suggestedTarget}
+          onDismiss={() => {
+            dismissProgression(suggestion.id, date)
+            setDismissals((n) => n + 1)
+          }}
+        />
+      ) : null}
     </section>
   )
 }

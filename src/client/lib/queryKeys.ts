@@ -5,6 +5,7 @@ export const queryKeys = {
   habits: ['habits'] as const,
   habitsList: ['habits', 'list'] as const,
   habitDetail: (id: number) => ['habits', 'detail', id] as const,
+  habitValues: (id: number, range: string) => ['habits', 'values', id, range] as const,
   tasks: ['tasks'] as const,
   tasksOpen: ['tasks', 'open'] as const,
   tasksDone: (tagId: number | null) => ['tasks', 'done', tagId] as const,
