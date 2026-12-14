@@ -17,7 +17,7 @@ export function DayHabits({ habits, day }: { habits: CalendarHabit[]; day: strin
           {due.map((h) => (
             <li key={h.id} className="flex min-h-11 items-center gap-3 rounded-card border border-line bg-card px-3 py-2">
               <HabitIconBadge icon={h.icon} color={h.color} size={32} />
-              <span className="text-[15px]">{h.name}</span>
+              <span className="min-w-0 break-words text-[15px]">{h.name}</span>
             </li>
           ))}
         </ul>

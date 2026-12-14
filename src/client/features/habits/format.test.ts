@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDelta, formatPercent, formatQuantity, formatSchedule, formatStepLabel, formatStreak, niceMax } from './format'
+import { formatDelta, formatPercent, formatQuantity, formatSchedule, formatStepLabel, formatUnit, formatStreak, niceMax } from './format'
 
 describe('formatSchedule', () => {
   it('formats all schedule kinds', () => {
@@ -57,5 +57,32 @@ describe('formatDelta / niceMax', () => {
 
   it('rounds the chart axis up to a nice number', () => {
     expect([0, 3, 140, 2000, 2250, 7].map(niceMax)).toEqual([1, 5, 200, 2000, 2500, 10])
+  })
+})
+
+describe('formatUnit / porcje', () => {
+  it('inflects inflectable units by count, whatever form was typed', () => {
+    expect(formatUnit(1, 'porcji')).toBe('porcja')
+    expect(formatUnit(2, 'porcji')).toBe('porcje')
+    expect(formatUnit(5, 'porcja')).toBe('porcji')
+    expect(formatUnit(22, 'porcje')).toBe('porcje')
+    expect(formatUnit(12, 'porcje')).toBe('porcji')
+    expect(formatUnit(1, 'Szklanek')).toBe('szklanka')
+    expect(formatUnit(3, 'szklanka')).toBe('szklanki')
+    expect(formatUnit(5, 'strony')).toBe('stron')
+  })
+  it('leaves ml/g/km and unknown units alone', () => {
+    expect(formatUnit(1, 'ml')).toBe('ml')
+    expect(formatUnit(2, 'g')).toBe('g')
+    expect(formatUnit(1, 'km')).toBe('km')
+    expect(formatUnit(1, 'kroków')).toBe('kroków')
+  })
+  it('formats step labels and quantities', () => {
+    expect(formatStepLabel(1, 'porcji')).toBe('+1 porcja')
+    expect(formatStepLabel(2, 'porcji')).toBe('+2 porcje')
+    expect(formatStepLabel(5, 'porcji')).toBe('+5 porcji')
+    expect(formatStepLabel(250, 'ml')).toBe('+250 ml')
+    expect(formatQuantity(5, 5, 'porcji')).toBe('5 / 5 porcji')
+    expect(formatQuantity(1, 2, 'porcji')).toBe('1 / 2 porcje')
   })
 })

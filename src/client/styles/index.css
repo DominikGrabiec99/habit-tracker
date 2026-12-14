@@ -8,6 +8,28 @@
   #root {
     min-height: 100%;
   }
+  /* Globalne zabezpieczenie przed poziomym „pływaniem” (clip, nie hidden — nie tworzy kontenera przewijania, więc sticky działa). */
+  html,
+  body {
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+  /* iOS Safari: natywne pola daty/godziny mają własną minimalną szerokość i ignorują `width`. */
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  input[type='date']::-webkit-date-and-time-value,
+  input[type='time']::-webkit-date-and-time-value,
+  input[type='datetime-local']::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.5em;
+  }
   body {
     background-color: var(--background);
     color: var(--foreground);

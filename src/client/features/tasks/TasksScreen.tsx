@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { ListTodo, Plus } from 'lucide-react'
+import { ListTodo } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/client/components/atoms/Button'
 import { Icon } from '@/client/components/atoms/Icon'
 import { EmptyState } from '@/client/components/organisms/EmptyState'
 import { ErrorState } from '@/client/components/organisms/ErrorState'
 import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
+import { Fab } from '@/client/components/organisms/Fab'
 import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 import { isApiError } from '@/client/lib/api'
 import { useCurrentDay } from '@/client/features/today/useCurrentDay'
@@ -89,16 +90,9 @@ export function TasksScreen() {
 
   return (
     <>
-      <ScreenHeader
-        title="Zadania"
-        action={
-          <Button variant="dark" onClick={() => setAddOpen(true)}>
-            <Icon icon={Plus} size={18} />
-            Nowe zadanie
-          </Button>
-        }
-      />
+      <ScreenHeader title="Zadania" />
       {body}
+      <Fab label="Nowe zadanie" onClick={() => setAddOpen(true)} />
       <AddTaskFlow open={addOpen} onOpenChange={setAddOpen} />
       <TaskSheet open={openId !== null} onOpenChange={(o) => !o && setOpenId(null)} taskId={openId ?? undefined} />
     </>

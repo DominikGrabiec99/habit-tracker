@@ -6,7 +6,7 @@ import { cn } from '@/client/lib/utils'
 
 /** Klasy tła pod oknem — wspólne dla Dialog, Sheet i AlertDialog. */
 export const overlayClassName =
-  'fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0'
+  'fixed inset-0 z-50 touch-none overscroll-contain bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0'
 
 /** Tło (overlay) okna modalnego opartego na Radix Dialog (Dialog i Sheet). */
 export function ModalOverlay({ className, ...props }: ComponentProps<typeof DialogPrimitive.Overlay>) {

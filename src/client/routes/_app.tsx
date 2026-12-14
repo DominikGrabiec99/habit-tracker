@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_app')({
 function AppLayout() {
   return (
     <>
-      <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+      <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+9rem)]">
         <Outlet />
       </main>
       <AppBottomNav />

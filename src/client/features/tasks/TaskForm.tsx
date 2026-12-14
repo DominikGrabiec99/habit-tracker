@@ -87,7 +87,7 @@ export function TaskForm({ initialValues, tags, goals, projects, pending, server
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
         <FormField
           label="Godzina"
           type="time"

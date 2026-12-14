@@ -1,12 +1,21 @@
 import { Link } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
 import { Button } from '@/client/components/atoms/Button'
+import { Icon } from '@/client/components/atoms/Icon'
 import { useState } from 'react'
 import { dismissProgression, isProgressionDismissed } from '@/client/features/habits/progression'
 import { ProgressionNotice } from '@/client/features/habits/ProgressionNotice'
 import type { TodayHabit } from '@/shared/schemas/today'
 import { TodayHabitCard } from './TodayHabitCard'
 
-export function TodayHabitsSection({ items, date, onMore }: { items: TodayHabit[]; date: string; onMore: (habit: TodayHabit) => void }) {
+interface TodayHabitsSectionProps {
+  items: TodayHabit[]
+  date: string
+  onMore: (habit: TodayHabit) => void
+  onAdd: () => void
+}
+
+export function TodayHabitsSection({ items, date, onMore, onAdd }: TodayHabitsSectionProps) {
   const [, setDismissals] = useState(0)
   // Jedna dyskretna propozycja naraz (pierwszy nawyk, którego propozycja nie została zamknięta).
   const suggestion = items.find((h) => h.progression && !isProgressionDismissed(h.id, date))
@@ -16,9 +25,14 @@ export function TodayHabitsSection({ items, date, onMore }: { items: TodayHabit[
         <h2 id="today-habits-title" className="font-display text-lg font-semibold">
           Nawyki
         </h2>
-        <Button asChild variant="ghost" className="px-2">
-          <Link to="/habits">Wszystkie</Link>
-        </Button>
+        <div className="flex items-center">
+          <Button variant="ghost" size="icon" aria-label="Dodaj nawyk" onClick={onAdd}>
+            <Icon icon={Plus} size={20} />
+          </Button>
+          <Button asChild variant="ghost" className="px-2">
+            <Link to="/habits">Wszystkie</Link>
+          </Button>
+        </div>
       </div>
       <ul className="grid grid-cols-2 gap-3">
         {items.map((habit) => (

@@ -17,7 +17,7 @@ export function ProjectCard({ project }: { project: ProjectDto }) {
         className="flex min-h-11 flex-col gap-2.5 rounded-card border border-line bg-card p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <span className="flex items-start justify-between gap-2">
-          <span className="text-base font-semibold break-words">{project.name}</span>
+          <span className="min-w-0 text-base font-semibold break-words">{project.name}</span>
           <span className="flex shrink-0 items-center gap-1 text-[15px] font-semibold text-accent-dark tabular-nums">
             {project.progress}%
             <Icon icon={ChevronRight} className="text-muted-foreground" />

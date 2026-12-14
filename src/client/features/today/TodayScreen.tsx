@@ -5,6 +5,7 @@ import { Button } from '@/client/components/atoms/Button'
 import { EmptyState } from '@/client/components/organisms/EmptyState'
 import { ErrorState } from '@/client/components/organisms/ErrorState'
 import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
+import { Fab } from '@/client/components/organisms/Fab'
 import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
 import { HabitFormSheet } from '@/client/features/habits/HabitFormSheet'
 import { habitsListQueryOptions } from '@/client/features/habits/queries'
@@ -14,6 +15,7 @@ import { isApiError } from '@/client/lib/api'
 import { useOnline } from '@/client/lib/useOnline'
 import { formatDayLongPl, capitalizeFirst } from '@/client/lib/date'
 import type { TodayHabit } from '@/shared/schemas/today'
+import { AddMenuSheet } from './AddMenuSheet'
 import { computeDayProgress } from './dayProgressModel'
 import { DayGoalsSection } from './DayGoalsSection'
 import { DaySummarySheet } from './DaySummarySheet'
@@ -32,6 +34,7 @@ export function TodayScreen() {
   const online = useOnline()
   const query = useQuery(todayQueryOptions)
   const [formOpen, setFormOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [moreHabitId, setMoreHabitId] = useState<number | null>(null)
   const [addTaskOpen, setAddTaskOpen] = useState(false)
   const [openTaskId, setOpenTaskId] = useState<number | null>(null)
@@ -75,7 +78,7 @@ export function TodayScreen() {
         <DayProgress progress={computeDayProgress(data)} />
         <TopThreeSection items={data.plan.items} onPlan={() => setPlanOpen(true)} />
         {items.length > 0 ? (
-          <TodayHabitsSection items={items} date={date} onMore={(h) => setMoreHabitId(h.id)} />
+          <TodayHabitsSection items={items} date={date} onMore={(h) => setMoreHabitId(h.id)} onAdd={() => setFormOpen(true)} />
         ) : (
           <NoHabitsToday onAdd={() => setFormOpen(true)} />
         )}
@@ -107,6 +110,16 @@ export function TodayScreen() {
       {body}
       <HabitLogSheet habit={moreHabit} date={date} onClose={() => setMoreHabitId(null)} />
       <HabitFormSheet open={formOpen} onOpenChange={setFormOpen} />
+      <Fab label="Dodaj" onClick={() => setMenuOpen(true)} />
+      <AddMenuSheet
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        onPick={(kind) => {
+          setMenuOpen(false)
+          if (kind === 'task') setAddTaskOpen(true)
+          else setFormOpen(true)
+        }}
+      />
       <AddTaskFlow open={addTaskOpen} onOpenChange={setAddTaskOpen} />
       {data ? <PlanSheet open={planOpen} onOpenChange={setPlanOpen} today={data} /> : null}
       {data ? <DaySummarySheet open={summaryShown} onOpenChange={onSummaryOpenChange} today={data} /> : null}

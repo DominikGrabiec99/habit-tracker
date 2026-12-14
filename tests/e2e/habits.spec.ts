@@ -26,6 +26,8 @@ test('dodanie nawyku tak/nie: walidacja pustej nazwy przy polu, potem toast i wi
 
   await expect(page.getByText('Dodano nawyk')).toBeVisible()
   await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(/\/today$/) // po dodaniu wracamy na Dziś
+  await page.goto('/habits')
   const list = page.getByRole('region', { name: 'Twoje nawyki' })
   await expect(list.getByRole('button', { name })).toContainText('codziennie, 18:00')
 })
@@ -61,6 +63,8 @@ test('dodanie nawyku „3× w tygodniu”', async ({ page }, testInfo) => {
   await expect(dialog.getByText('3×')).toBeVisible()
   await dialog.getByRole('button', { name: 'Dodaj nawyk' }).click()
   await expect(page.getByText('Dodano nawyk')).toBeVisible()
+  await expect(page).toHaveURL(/\/today$/)
+  await page.goto('/habits')
   const row = page.getByRole('region', { name: 'Twoje nawyki' }).getByRole('button', { name })
   await expect(row).toContainText('3× w tygodniu')
   await expect(row.getByLabel('0 z 3 w tym tygodniu')).toBeVisible()

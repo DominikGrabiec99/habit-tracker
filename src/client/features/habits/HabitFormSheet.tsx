@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/client/components/atoms/Button'
@@ -25,6 +26,7 @@ function errorsFrom(error: unknown): HabitFormErrors {
 }
 
 export function HabitFormSheet({ open, onOpenChange, habit }: HabitFormSheetProps) {
+  const navigate = useNavigate()
   const create = useCreateHabit()
   const update = useUpdateHabit()
   const archive = useArchiveHabit()
@@ -65,7 +67,14 @@ export function HabitFormSheet({ open, onOpenChange, habit }: HabitFormSheetProp
           submitLabel={editing ? 'Zapisz zmiany' : 'Dodaj nawyk'}
           onSubmit={(input) => {
             if (habit) update.mutate({ id: habit.id, input }, { onSuccess: () => onOpenChange(false) })
-            else create.mutate(input, { onSuccess: () => onOpenChange(false) })
+            else
+              // Nowy nawyk: zamknij arkusz i wróć na Dziś (toast „Dodano nawyk” pokazuje hook).
+              create.mutate(input, {
+                onSuccess: () => {
+                  onOpenChange(false)
+                  void navigate({ to: '/today' })
+                },
+              })
           }}
           archiveSlot={
             habit ? (

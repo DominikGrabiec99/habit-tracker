@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/client/components/atoms/Button'
 import { Icon } from '@/client/components/atoms/Icon'
 import { ToggleGroup, ToggleGroupItem } from '@/client/components/atoms/ToggleGroup'
@@ -12,24 +12,15 @@ export interface CalendarHeaderProps {
   onShift: (delta: -1 | 1) => void
   onToday: () => void
   onViewChange: (view: CalendarView) => void
-  onAdd: () => void
 }
 
-/** Zakres („7–13 grudnia” nad „Grudzień 2026”), ← Dziś →, przełącznik widoku i dodawanie. */
-export function CalendarHeader({ view, date, onShift, onToday, onViewChange, onAdd }: CalendarHeaderProps) {
+/** Zakres („7–13 grudnia” nad „Grudzień 2026”), ← Dziś →, przełącznik widoku . */
+export function CalendarHeader({ view, date, onShift, onToday, onViewChange }: CalendarHeaderProps) {
   const { title, subtitle } = formatRange(view, date)
   const labels = navLabels(view)
   return (
     <>
-      <ScreenHeader
-        title={title}
-        subtitle={subtitle ?? undefined}
-        action={
-          <Button variant="dark" size="icon" aria-label="Dodaj zadanie" onClick={onAdd}>
-            <Icon icon={Plus} size={20} />
-          </Button>
-        }
-      />
+      <ScreenHeader title={title} subtitle={subtitle ?? undefined} />
       <div className="flex flex-col gap-3 pb-3">
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" aria-label={labels.prev} onClick={() => onShift(-1)}>
