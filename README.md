@@ -58,7 +58,7 @@ Robi właściciel, jednorazowo, z własnego komputera (agenci niczego nie wdraż
 5. `npx wrangler d1 migrations apply habit-tracker --remote`
 6. Ustaw sekrety (każde polecenie zapyta o wartość):
    ```bash
-   openssl rand -base64 32              # wartość dla SETUP_CODE — zapisz ją, wpiszesz ją w kroku 9
+   node -e "console.log(require('crypto').randomBytes(12).toString('hex'))"   # wartość dla SETUP_CODE (działa też w PowerShellu) — zapisz ją, wpiszesz ją w kroku 9
    npx wrangler secret put SETUP_CODE
    npx wrangler secret put VAPID_PRIVATE_KEY
    npx wrangler secret put VAPID_SUBJECT   # np. mailto:ty@example.com
@@ -74,6 +74,20 @@ Uwagi:
 - Passkey jest związany z domeną (rpID = hostname z `PUBLIC_ORIGIN`, nie z nagłówka `Host`). Po zmianie domeny (zmień też `PUBLIC_ORIGIN` i wdróż ponownie; np. z `*.workers.dev` na własną) trzeba dodać klucz od nowa; hasło zadziała zawsze.
 - Każda kolejna migracja musi być zastosowana zdalnie (`migrations apply ... --remote`) **przed** wdrożeniem kodu, który jej używa.
 - Sekrety tylko przez `wrangler secret` (produkcja) i `.dev.vars` (lokalnie) — nigdy w repo ani `wrangler.toml`.
+
+## Automatyczne wdrożenie (GitHub Actions)
+
+Po pierwszym wdrożeniu każde wgranie do `main` (merge PR) samo wdraża aplikację: `.github/workflows/deploy.yml` uruchamia lint, typecheck i testy, potem migracje D1 (`--remote`) i `npm run deploy`. Gdy testy nie przejdą, nic nie jest wdrażane. Ręcznie: GitHub → Actions → Deploy → „Run workflow”.
+
+Konfiguracja jednorazowa:
+
+1. **Token Cloudflare:** dash.cloudflare.com → My Profile → API Tokens → Create Token → szablon „Edit Cloudflare Workers” → dodaj uprawnienie **Account → D1 → Edit** → Create. Skopiuj token (pokazuje się raz).
+2. **Account ID:** dash.cloudflare.com → Workers & Pages → prawa kolumna „Account ID”.
+3. GitHub → repo → Settings → Secrets and variables → Actions:
+   - zakładka **Secrets** → New repository secret: `CLOUDFLARE_API_TOKEN` (z kroku 1), `CLOUDFLARE_ACCOUNT_ID` (z kroku 2),
+   - zakładka **Variables** → New repository variable: `D1_DATABASE_ID` (to samo co lokalnie w `wrangler.toml`), `PUBLIC_ORIGIN` (np. `https://habit-tracker.<subdomena>.workers.dev`), `VAPID_PUBLIC_KEY` (klucz publiczny).
+
+W repo `wrangler.toml` zostaje z placeholderami — workflow podmienia je (`scripts/ci-wrangler-config.mjs`) tylko na czas wdrożenia. Sekrety Workera (`SETUP_CODE`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) zostają w Cloudflare i nie trafiają do GitHuba.
 
 ## Powiadomienia (Web Push)
 
