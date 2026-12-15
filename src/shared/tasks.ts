@@ -10,6 +10,8 @@ export const MAX_SUBTASKS = 30
 /** Lista otwartych zadań: pobieramy limit + 1, żeby wykryć obcięcie. */
 export const OPEN_TASKS_LIMIT = 500
 export const OVERDUE_TODAY_LIMIT = 100
+/** Najwięcej zadań kopiowanych jednym „Skopiuj dzień”. */
+export const COPY_DAY_LIMIT = 100
 export const DONE_PAGE_SIZE = 30
 
 export const TAG_COLORS = HABIT_COLORS

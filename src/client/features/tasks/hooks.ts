@@ -8,6 +8,7 @@ import { projectProgress } from '@/shared/projects'
 import type { ProjectDetailResponse } from '@/shared/schemas/projects'
 import type { TodayResponse } from '@/shared/schemas/today'
 import type {
+  CopyDayInput,
   MoveScope,
   TagInput,
   TaskDetailDto,
@@ -95,6 +96,8 @@ export function invalidateTaskData(qc: QueryClient, { tags = true }: { tags?: bo
     // Postęp celów ze źródłem „zadania”.
     qc.invalidateQueries({ queryKey: queryKeys.goals }),
     qc.invalidateQueries({ queryKey: queryKeys.calendar }),
+    // Top 3 innych dni (kalendarz) pokazuje stan i tytuły zadań.
+    qc.invalidateQueries({ queryKey: queryKeys.plan }),
     // Postęp projektów (zrobione / wszystkie zadania projektu).
     qc.invalidateQueries({ queryKey: queryKeys.projects }),
   ])
@@ -180,6 +183,15 @@ export function useMoveTaskToTomorrow() {
       await invalidateTaskData(qc)
       toast.success('Przeniesiono na jutro')
     },
+  })
+}
+
+/** Kopiowanie dnia: odświeża zadania, kalendarz i plan; komunikat sukcesu pokazuje wywołujący (ma nawigację). */
+export function useCopyDay() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CopyDayInput) => tasksApi.copyDay(input),
+    onSuccess: () => invalidateTaskData(qc, { tags: false }),
   })
 }
 

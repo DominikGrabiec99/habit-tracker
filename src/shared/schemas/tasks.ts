@@ -81,6 +81,18 @@ export type TaskInputRaw = z.input<typeof taskInputSchema>
 export const subtaskInputSchema = z.object({ title })
 export const taskTitleSchema = z.object({ title })
 export const taskStatusSchema = z.object({ status: z.enum(['todo', 'done']) })
+export const copyDaySchema = z
+  .object({ from: day, to: day })
+  .refine((v) => v.from !== v.to, { path: ['to'], message: 'Wybierz inny dzień niż źródłowy.' })
+export type CopyDayInput = z.infer<typeof copyDaySchema>
+export const copyDayResponseSchema = z.object({
+  copied: z.number().int(),
+  skipped: z.number().int(),
+  planCopied: z.boolean(),
+  to: daySchema,
+})
+export type CopyDayResponse = z.infer<typeof copyDayResponseSchema>
+
 export const moveToTomorrowSchema = z.object({
   scope: z.enum(['overdue', 'today_and_overdue']).default('today_and_overdue'),
 })

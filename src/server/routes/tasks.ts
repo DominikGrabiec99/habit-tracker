@@ -1,3 +1,4 @@
+import { eq, sql } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { getDb } from '@/db/client'
 import { findGoal } from '@/db/queries/goals'
@@ -6,6 +7,9 @@ import { scheduleTaskQuery } from '@/db/queries/calendar'
 import { allTagsQuery } from '@/db/queries/tags'
 import {
   completeRecurringStatements,
+  copyDayStatements,
+  copySourceQuery,
+  dayTitlesQuery,
   deleteOpenSuccessorQuery,
   deleteTaskQuery,
   doneCursor,
@@ -35,17 +39,21 @@ import {
 import { ERROR_CODES } from '@/shared/api-error'
 import { scheduleInputSchema } from '@/shared/schemas/calendar'
 import { addDays, nowIso, todayInWarsaw } from '@/shared/date'
+import { PLAN_MAX_DAYS_AHEAD } from '@/shared/goals'
+import { dailyPlanItems } from '@/db/schema'
 import {
+  copyDaySchema,
   doneQuerySchema,
   moveToTomorrowSchema,
   subtaskInputSchema,
   taskInputSchema,
   taskStatusSchema,
   taskTitleSchema,
+  type CopyDayResponse,
   type TasksDoneResponse,
   type TasksListResponse,
 } from '@/shared/schemas/tasks'
-import { DONE_PAGE_SIZE, MAX_SUBTASKS, nextOccurrence, OPEN_TASKS_LIMIT } from '@/shared/tasks'
+import { COPY_DAY_LIMIT, DONE_PAGE_SIZE, MAX_SUBTASKS, nextOccurrence, OPEN_TASKS_LIMIT } from '@/shared/tasks'
 import type { AppEnv } from '../env'
 import { AppError, parseJson, parseQuery } from '../middleware/errors'
 
@@ -95,6 +103,46 @@ taskRoutes.post('/move-to-tomorrow', async (c) => {
   const date = addDays(today, 1)
   const moved = await moveManyQuery(getDb(c.env.DB), date, today, scope === 'today_and_overdue', nowIso())
   return c.json({ moved: moved.length, date })
+})
+
+/**
+ * Kopiuje zadania dnia `from` na dzień `to` (jako nowe `todo`, z podzadaniami, tagami, projektem). Pomija powtarzalne
+ * i takie, które na `to` już istnieją z tym samym tytułem. Kopiuje też Top 3, jeśli `to` nie ma planu.
+ * Odczyty w jednym batchu, zapis w drugim (transakcja) — łącznie kilka zapytań, niezależnie od liczby zadań.
+ */
+taskRoutes.post('/copy-day', async (c) => {
+  const { from, to } = await parseJson(c, copyDaySchema)
+  if (to > addDays(todayInWarsaw(), PLAN_MAX_DAYS_AHEAD)) {
+    throw invalid(`Zadania można skopiować najwyżej ${PLAN_MAX_DAYS_AHEAD} dni naprzód.`, 'to')
+  }
+  const db = getDb(c.env.DB)
+  const [source, existing, planRows] = await db.batch([
+    copySourceQuery(db, from),
+    dayTitlesQuery(db, to),
+    db.select({ n: sql<number>`count(*)` }).from(dailyPlanItems).where(eq(dailyPlanItems.date, to)),
+  ])
+  const taken = new Set(existing.map((t) => t.title))
+  const ids: number[] = []
+  let skipped = 0
+  for (const t of source) {
+    if (t.recurrenceType !== null || taken.has(t.title) || ids.length >= COPY_DAY_LIMIT) {
+      skipped += 1
+      continue
+    }
+    taken.add(t.title)
+    ids.push(t.id)
+  }
+  const copyPlan = Number(planRows[0]?.n ?? 0) === 0
+  if (ids.length > 0 || copyPlan) {
+    // Plan kopiujemy też wtedy, gdy wszystkie zadania były już na dniu docelowym (mapowanie po tytule).
+    await c.env.DB.batch(copyDayStatements(c.env.DB, { ids, from, to, now: nowIso(), copyPlan }))
+  }
+  const body: CopyDayResponse = { copied: ids.length, skipped, planCopied: false, to }
+  if (copyPlan) {
+    const [plan] = await db.batch([db.select({ n: sql<number>`count(*)` }).from(dailyPlanItems).where(eq(dailyPlanItems.date, to))])
+    body.planCopied = Number(plan[0]?.n ?? 0) > 0
+  }
+  return c.json(body)
 })
 
 async function assertGoal(db: ReturnType<typeof getDb>, goalId: number | null | undefined): Promise<void> {

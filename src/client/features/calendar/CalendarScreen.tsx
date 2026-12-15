@@ -1,16 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { Copy } from 'lucide-react'
+import { Button } from '@/client/components/atoms/Button'
+import { Icon } from '@/client/components/atoms/Icon'
 import { Fab } from '@/client/components/organisms/Fab'
 import { ErrorState } from '@/client/components/organisms/ErrorState'
 import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
 import { isApiError } from '@/client/lib/api'
 import { useOnline } from '@/client/lib/useOnline'
 import { useCurrentDay } from '@/client/features/today/useCurrentDay'
+import { PlanSheet } from '@/client/features/today/PlanSheet'
 import { AddTaskFlow } from '@/client/features/tasks/AddTaskFlow'
+import { CopyDaySheet } from '@/client/features/tasks/CopyDaySheet'
+import { copyableTasks } from '@/client/features/tasks/copyDay'
 import { TaskSheet } from '@/client/features/tasks/TaskSheet'
 import type { TaskDto } from '@/shared/schemas/tasks'
 import { CalendarHeader } from './CalendarHeader'
 import { CalendarSkeleton } from './CalendarSkeleton'
+import { DayPlan } from './DayPlan'
 import { DayHabits } from './DayHabits'
 import { useRescheduleTask } from './hooks'
 import { rangeFor, shiftDate, weekDays, type CalendarView } from './layout'
@@ -45,6 +52,8 @@ export function CalendarScreen({ view, date, onChange }: CalendarScreenProps) {
   const reschedule = useRescheduleTask()
   const [add, setAdd] = useState<AddState | null>(null)
   const [openId, setOpenId] = useState<number | null>(null)
+  const [planOpen, setPlanOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
 
   const data = query.data
   const today = data?.today ?? currentDay
@@ -87,7 +96,18 @@ export function CalendarScreen({ view, date, onChange }: CalendarScreenProps) {
               onMoveTask={(task, d, startTime) => reschedule.mutate({ id: task.id, schedule: { date: d, startTime } })}
               onSelectDay={view === 'week' ? goDay : undefined}
             />
-            {view === 'day' ? <DayHabits habits={data.habits} day={day} /> : null}
+            {view === 'day' ? (
+              <>
+                <DayPlan day={day} today={today} onPlan={() => setPlanOpen(true)} />
+                {items.length > 0 ? (
+                  <Button variant="outline" className="w-full" onClick={() => setCopyOpen(true)}>
+                    <Icon icon={Copy} size={18} />
+                    Skopiuj dzień
+                  </Button>
+                ) : null}
+                <DayHabits habits={data.habits} day={day} />
+              </>
+            ) : null}
           </>
         )}
         {data.truncated ? <p className="text-sm text-muted-foreground">Pokazano pierwsze zadania z tego zakresu.</p> : null}
@@ -107,6 +127,8 @@ export function CalendarScreen({ view, date, onChange }: CalendarScreenProps) {
       {body}
       <Fab label="Dodaj zadanie" onClick={() => setAdd({ initial: { date: addDay, startTime: null } })} />
       <AddTaskFlow open={add !== null} onOpenChange={(o) => !o && setAdd(null)} initial={add?.initial} />
+      {view === 'day' ? <PlanSheet open={planOpen} onOpenChange={setPlanOpen} initialDate={day < today ? today : day} /> : null}
+      {view === 'day' ? <CopyDaySheet open={copyOpen} onOpenChange={setCopyOpen} from={day} count={copyableTasks(items).length} /> : null}
       <TaskSheet open={openId !== null} onOpenChange={(o) => !o && setOpenId(null)} taskId={openId ?? undefined} />
     </>
   )

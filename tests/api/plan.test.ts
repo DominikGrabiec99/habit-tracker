@@ -119,13 +119,49 @@ describe('/api/plan/:date', () => {
     })
   })
 
-  it('accepts only today or tomorrow (Warsaw day)', async () => {
+  it('accepts days from today up to 30 days ahead (Warsaw day)', async () => {
     expect((await put('2026-12-12', { items: [] })).status).toBe(200)
-    expect((await put('2026-12-10', { items: [] })).status).toBe(400)
-    expect((await put('2026-12-13', { items: [] })).status).toBe(400)
-    vi.setSystemTime(new Date('2026-12-11T23:30:00Z')) // w Warszawie już 12 grudnia
     expect((await put('2026-12-13', { items: [] })).status).toBe(200)
+    expect((await put('2027-01-10', { items: [] })).status).toBe(200)
+    expect((await put('2026-12-10', { items: [] })).status).toBe(400)
+    expect((await put('2027-01-11', { items: [] })).status).toBe(400)
+    vi.setSystemTime(new Date('2026-12-11T23:30:00Z')) // w Warszawie już 12 grudnia
+    expect((await put('2027-01-11', { items: [] })).status).toBe(200)
     expect((await put('2026-12-11', { items: [] })).status).toBe(400)
+  })
+
+  describe('GET /api/plan/:date/candidates', () => {
+    const candidates = (date: string, withCookie = true) => call(`/api/plan/${date}/candidates`, withCookie ? { cookie } : {})
+
+    it('requires a session (401)', async () => {
+      expect((await candidates('2026-12-13', false)).status).toBe(401)
+    })
+
+    it('returns tasks and day goals of that day plus the current plan', async () => {
+      const a = await createTask(cookie, { title: 'Na poniedziałek', date: '2026-12-14' })
+      await createTask(cookie, { title: 'Inny dzień', date: '2026-12-15' })
+      await createTask(cookie, { title: 'Bez daty' })
+      const goal = await createGoal(cookie, { title: 'Cel pon.', period: 'day', periodStart: '2026-12-14' })
+      await put('2026-12-14', { items: [{ taskId: a.id }] })
+      const res = await candidates('2026-12-14')
+      expect(res.status).toBe(200)
+      const body = (await res.json()) as {
+        date: string
+        plan: { items: { id: number }[] }
+        tasks: { items: { title: string }[]; overdue: unknown[] }
+        goals: { items: { id: number }[] }
+      }
+      expect(body.date).toBe('2026-12-14')
+      expect(body.tasks.items.map((t) => t.title)).toEqual(['Na poniedziałek'])
+      expect(body.goals.items.map((g) => g.id)).toEqual([goal.id])
+      expect(body.plan.items.map((i) => i.id)).toEqual([a.id])
+    })
+
+    it('rejects past days, days beyond +30 and malformed dates (400)', async () => {
+      expect((await candidates('2026-12-10')).status).toBe(400)
+      expect((await candidates('2027-01-11')).status).toBe(400)
+      expect((await candidates('nie-data')).status).toBe(400)
+    })
   })
 
   it('removing a task or goal drops it from the plan', async () => {

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Pencil } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/client/components/atoms/Button'
 import { Icon } from '@/client/components/atoms/Icon'
 import { Skeleton } from '@/client/components/atoms/Skeleton'
@@ -16,7 +16,15 @@ import { HabitValuesCard } from './HabitValuesCard'
 import { ProgressionNotice } from './ProgressionNotice'
 import { habitDetailQueryOptions } from './queries'
 
-export function HabitDetailCard({ habitId, onEdit }: { habitId: number; onEdit: (habit: HabitDto) => void }) {
+export function HabitDetailCard({
+  habitId,
+  onEdit,
+  onDelete,
+}: {
+  habitId: number
+  onEdit: (habit: HabitDto) => void
+  onDelete: (habit: HabitDto) => void
+}) {
   const query = useQuery(habitDetailQueryOptions(habitId))
 
   if (query.isPending) return <DetailSkeleton />
@@ -42,9 +50,6 @@ export function HabitDetailCard({ habitId, onEdit }: { habitId: number; onEdit: 
           <h2 className="truncate font-display text-lg font-semibold">{habit.name}</h2>
           <p className="truncate text-sm text-muted-foreground">{formatSchedule(habit.schedule, habit.reminderTime)}</p>
         </div>
-        <Button variant="outline" size="icon" aria-label={`Edytuj nawyk ${habit.name}`} onClick={() => onEdit(habit)}>
-          <Icon icon={Pencil} size={18} />
-        </Button>
       </div>
       <Heatmap heatmap={map} />
       <HabitStats stats={stats} />
@@ -56,6 +61,16 @@ export function HabitDetailCard({ habitId, onEdit }: { habitId: number; onEdit: 
           <HabitValuesCard habitId={habit.id} />
         </>
       ) : null}
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" aria-label={`Edytuj nawyk ${habit.name}`} onClick={() => onEdit(habit)}>
+          <Icon icon={Pencil} size={18} />
+          Edytuj
+        </Button>
+        <Button variant="outline" className="text-destructive hover:text-destructive" aria-label={`Usuń nawyk ${habit.name}`} onClick={() => onDelete(habit)}>
+          <Icon icon={Trash2} size={18} />
+          Usuń
+        </Button>
+      </div>
     </Card>
   )
 }

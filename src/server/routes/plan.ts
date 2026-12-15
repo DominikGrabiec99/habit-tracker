@@ -1,11 +1,13 @@
 
 import { Hono, type Context } from 'hono'
 import { getDb } from '@/db/client'
-import { goalsByIdsQuery } from '@/db/queries/goals'
+import { dayGoalsQuery, goalsByIdsQuery, toGoalDto } from '@/db/queries/goals'
 import { mainTaskIdsQuery, replacePlan, planItemsQuery, toPlanItems } from '@/db/queries/plan'
+import { toTaskDto, todayItemsQuery } from '@/db/queries/tasks'
 import { ERROR_CODES } from '@/shared/api-error'
-import { addDays, isValidDay, todayInWarsaw } from '@/shared/date'
-import { planInputSchema, type PlanResponse } from '@/shared/schemas/plan'
+import { isValidDay, todayInWarsaw } from '@/shared/date'
+import { PLAN_MAX_DAYS_AHEAD } from '@/shared/goals'
+import { isPlannableDay, planInputSchema, type PlanDayResponse, type PlanResponse } from '@/shared/schemas/plan'
 import type { AppEnv } from '../env'
 import { AppError, parseJson } from '../middleware/errors'
 
@@ -23,13 +25,34 @@ async function readPlan(c: Context<AppEnv>, date: string): Promise<PlanResponse>
   return { date, items: toPlanItems(await planItemsQuery(getDb(c.env.DB), date)) }
 }
 
+/** Dzień dozwolony do planowania (dziś … dziś + 30); wspólne dla zapisu i odczytu kandydatów. */
+function plannableDateParam(c: Context): string {
+  const date = dateParam(c)
+  if (!isPlannableDay(date, todayInWarsaw())) {
+    throw invalid(`Plan można ustawić od dziś do ${PLAN_MAX_DAYS_AHEAD} dni naprzód.`, 'date')
+  }
+  return date
+}
+
+/** Kandydaci do Top 3 dowolnego dnia: zadania i cele dnia + obecny plan (jeden batch, zapytania po indeksach). */
+planRoutes.get('/:date/candidates', async (c) => {
+  const date = plannableDateParam(c)
+  const db = getDb(c.env.DB)
+  const [tasks, goals, plan] = await db.batch([todayItemsQuery(db, date), dayGoalsQuery(db, date), planItemsQuery(db, date)])
+  const body: PlanDayResponse = {
+    date,
+    plan: { items: toPlanItems(plan) },
+    tasks: { items: tasks.map(toTaskDto), overdue: [], tags: [] },
+    goals: { items: goals.slice(0, 50).map(toGoalDto) },
+  }
+  return c.json(body)
+})
+
 planRoutes.get('/:date', async (c) => c.json(await readPlan(c, dateParam(c))))
 
-/** Zastępuje Top 3 dnia (dziś albo jutro). */
+/** Zastępuje Top 3 dnia (od dziś do dziś + 30 dni). */
 planRoutes.put('/:date', async (c) => {
-  const date = dateParam(c)
-  const today = todayInWarsaw()
-  if (date !== today && date !== addDays(today, 1)) throw invalid('Plan można ustawić tylko na dziś albo jutro.', 'date')
+  const date = plannableDateParam(c)
   const { items } = await parseJson(c, planInputSchema)
   const db = getDb(c.env.DB)
 

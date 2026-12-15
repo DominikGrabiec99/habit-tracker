@@ -1,6 +1,7 @@
 import { apiFetch } from '@/client/lib/api'
 import type { ScheduleInput } from '@/shared/schemas/calendar'
 import {
+  copyDayResponseSchema,
   moveResponseSchema,
   subtaskResponseSchema,
   tagResponseSchema,
@@ -10,6 +11,7 @@ import {
   tasksDoneResponseSchema,
   tasksListResponseSchema,
   taskStatusResponseSchema,
+  type CopyDayInput,
   type MoveScope,
   type TagInput,
   type TaskInputRaw,
@@ -36,6 +38,7 @@ export const tasksApi = {
     apiFetch(`/api/tasks/${id}/subtasks`, { method: 'POST', body: { title }, schema: subtaskResponseSchema }),
   remove: (id: number) => apiFetch(`/api/tasks/${id}`, { method: 'DELETE' }),
   moveToTomorrow: (id: number) => apiFetch(`/api/tasks/${id}/move-to-tomorrow`, { method: 'POST', schema: taskResponseSchema }),
+  copyDay: (body: CopyDayInput) => apiFetch('/api/tasks/copy-day', { method: 'POST', body, schema: copyDayResponseSchema }),
   moveManyToTomorrow: (scope: MoveScope) =>
     apiFetch('/api/tasks/move-to-tomorrow', { method: 'POST', body: { scope }, schema: moveResponseSchema }),
 }
