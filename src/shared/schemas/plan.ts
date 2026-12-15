@@ -1,5 +1,13 @@
 import { z } from 'zod'
-import { PLAN_SIZE } from '../goals'
+import { addDays } from '../date'
+import { PLAN_MAX_DAYS_AHEAD, PLAN_SIZE } from '../goals'
+import { goalDtoSchema } from './goals'
+import { tagDtoSchema, taskDtoSchema } from './tasks'
+
+/** Dzień, na który można ustawić Top 3: od dziś do dziś + `PLAN_MAX_DAYS_AHEAD`. */
+export function isPlannableDay(day: string, today: string): boolean {
+  return day >= today && day <= addDays(today, PLAN_MAX_DAYS_AHEAD)
+}
 
 const planItemInputSchema = z.union([
   z.object({ taskId: z.number().int().positive() }).strict(),
@@ -27,3 +35,12 @@ export type PlanItemDto = z.infer<typeof planItemDtoSchema>
 
 export const planResponseSchema = z.object({ date: z.string(), items: z.array(planItemDtoSchema) })
 export type PlanResponse = z.infer<typeof planResponseSchema>
+
+/** Kandydaci do Top 3 wybranego dnia — ten sam kształt co fragment odpowiedzi `/api/today` (`planCandidates`). */
+export const planDayResponseSchema = z.object({
+  date: z.string(),
+  plan: z.object({ items: z.array(planItemDtoSchema) }),
+  tasks: z.object({ items: z.array(taskDtoSchema), overdue: z.array(taskDtoSchema), tags: z.array(tagDtoSchema) }),
+  goals: z.object({ items: z.array(goalDtoSchema) }),
+})
+export type PlanDayResponse = z.infer<typeof planDayResponseSchema>

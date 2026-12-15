@@ -13,6 +13,8 @@ export const JOURNAL_NOTE_MAX = 2000
 export const JOURNAL_PAGE_SIZE = 30
 export const JOURNAL_EDIT_DAYS = 7
 export const PLAN_SIZE = 3
+/** Jak daleko naprzód można planować Top 3 i kopiować dzień. */
+export const PLAN_MAX_DAYS_AHEAD = 30
 
 /** Okres bezpośrednio wyżej w hierarchii (dzień → tydzień → miesiąc). */
 export const PARENT_PERIOD: Record<GoalPeriod, GoalPeriod | null> = { month: null, week: 'month', day: 'week' }

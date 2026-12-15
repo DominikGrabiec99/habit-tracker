@@ -2,6 +2,9 @@ import { and, asc, desc, eq, inArray, isNull, lt, lte, gte, or, sql, type SQL } 
 import { daysToMask, maskToDays } from '@/shared/habits'
 import type { RecurrenceInput, SubtaskDto, TaskDetailDto, TaskDto, TaskInput } from '@/shared/schemas/tasks'
 import { DONE_PAGE_SIZE, OPEN_TASKS_LIMIT, OVERDUE_TODAY_LIMIT } from '@/shared/tasks'
+
+/** Ile wierszy czytamy przy kopiowaniu dnia (limit kopiowania + zapas na powtarzalne i duplikaty). */
+const COPY_DAY_READ_LIMIT = 500
 import type { Db } from '../client'
 import { tasks, taskTags, type TaskRow } from '../schema'
 
@@ -370,4 +373,79 @@ export function moveManyQuery(db: Db, date: string, upTo: string, inclusive: boo
     .set({ date, updatedAt: now })
     .where(and(eq(tasks.status, 'todo'), MAIN, inclusive ? lte(tasks.date, upTo) : lt(tasks.date, upTo)))
     .returning({ id: tasks.id })
+}
+
+/** Zadania główne dnia do skopiowania (id, tytuł, czy powtarzalne); indeks (status, date). */
+export function copySourceQuery(db: Db, day: string) {
+  return db
+    .select({ id: tasks.id, title: tasks.title, recurrenceType: tasks.recurrenceType })
+    .from(tasks)
+    .where(and(inArray(tasks.status, ['todo', 'done']), eq(tasks.date, day), MAIN_NO_INDEX))
+    .orderBy(asc(tasks.id))
+    .limit(COPY_DAY_READ_LIMIT)
+}
+
+/** Tytuły zadań głównych dnia docelowego (wykrywanie duplikatów). */
+export function dayTitlesQuery(db: Db, day: string) {
+  return db
+    .select({ title: tasks.title })
+    .from(tasks)
+    .where(and(inArray(tasks.status, ['todo', 'done']), eq(tasks.date, day), MAIN_NO_INDEX))
+    .limit(COPY_DAY_READ_LIMIT)
+}
+
+/**
+ * Kopiowanie dnia jako jedna transakcja (`D1Database.batch`) — raw SQL, bo potrzebne jest `INSERT ... SELECT` z mapowaniem
+ * starych zadań na nowe. Nowe zadanie rozpoznajemy po (tytuł, data docelowa, `created_at = now`); tytuły kopiowanych są
+ * unikalne (deduplikacja w JS), a istniejące na dniu docelowym zadania o tym samym tytule są pominięte, więc mapowanie jest 1:1.
+ * Podzadania wracają jako `todo`, tagi i projekt zostają, cel (`goal_id`) nie jest kopiowany.
+ */
+export function copyDayStatements(d1: D1Database, args: { ids: number[]; to: string; from: string; now: string; copyPlan: boolean }): D1PreparedStatement[] {
+  const { ids, to, from, now, copyPlan } = args
+  const json = JSON.stringify(ids)
+  const created = `n.date = ?2 AND n.created_at = ?3 AND n.status = 'todo' AND n.parent_id IS NULL`
+  const statements = [
+    d1
+      .prepare(
+        `INSERT INTO tasks (title, notes, date, start_time, duration_min, priority, status, project_id, sort, created_at, updated_at)
+         SELECT title, notes, ?2, start_time, duration_min, priority, 'todo', project_id, sort, ?3, ?3
+         FROM tasks WHERE id IN (SELECT value FROM json_each(?1)) ORDER BY id`,
+      )
+      .bind(json, to, now),
+    d1
+      .prepare(
+        `INSERT INTO tasks (title, parent_id, status, sort, created_at, updated_at)
+         SELECT s.title, n.id, 'todo', s.sort, ?3, ?3
+         FROM tasks p JOIN tasks s ON s.parent_id = p.id JOIN tasks n ON n.title = p.title AND ${created}
+         WHERE p.id IN (SELECT value FROM json_each(?1)) ORDER BY s.id`,
+      )
+      .bind(json, to, now),
+    d1
+      .prepare(
+        `INSERT INTO task_tags (task_id, tag_id)
+         SELECT n.id, tt.tag_id
+         FROM tasks p JOIN task_tags tt ON tt.task_id = p.id JOIN tasks n ON n.title = p.title AND ${created}
+         WHERE p.id IN (SELECT value FROM json_each(?1))`,
+      )
+      .bind(json, to, now),
+  ]
+  if (copyPlan) {
+    // Pozycje planu wskazujące zadania (cele dnia są przypięte do konkretnego dnia — nie kopiujemy). Zadanie pominięte jako
+    // duplikat mapuje się na istniejące na dniu docelowym; `NOT EXISTS` pilnuje, by nie nadpisać planu dnia docelowego.
+    statements.push(
+      d1
+        .prepare(
+          `INSERT INTO daily_plan_items (date, position, task_id, goal_id)
+           SELECT ?2, ROW_NUMBER() OVER (ORDER BY dp.position), MIN(n.id), NULL
+           FROM daily_plan_items dp
+           JOIN tasks p ON p.id = dp.task_id
+           JOIN tasks n ON n.title = p.title AND n.date = ?2 AND n.status IN ('todo','done') AND n.parent_id IS NULL
+           WHERE dp.date = ?4 AND dp.task_id IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM daily_plan_items x WHERE x.date = ?2)
+           GROUP BY dp.position`,
+        )
+        .bind(json, to, now, from),
+    )
+  }
+  return statements
 }

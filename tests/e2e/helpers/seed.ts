@@ -93,8 +93,8 @@ export async function saveJournal(page: Page, date: string, data: { note?: strin
   expect(r.ok(), await r.text()).toBe(true)
 }
 
-export async function clearPlan(page: Page): Promise<void> {
-  const r = await page.request.put(`/api/plan/${warsawToday()}`, { headers: ORIGIN, data: { items: [] } })
+export async function clearPlan(page: Page, date: string = warsawToday()): Promise<void> {
+  const r = await page.request.put(`/api/plan/${date}`, { headers: ORIGIN, data: { items: [] } })
   expect(r.ok(), await r.text()).toBe(true)
 }
 

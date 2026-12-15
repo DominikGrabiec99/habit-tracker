@@ -7,6 +7,7 @@ import {
   activeStatsQuery,
   archiveHabit,
   archivedHabitsQuery,
+  deleteHabitQueries,
   findHabit,
   habitByIdQuery,
   insertHabit,
@@ -177,6 +178,13 @@ habitRoutes.put('/:id{[0-9]+}', async (c) => {
   const existing = found[0]
   if (!existing || existing.archivedAt) throw notFoundHabit()
   throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, 'Nie można zmienić typu nawyku.', 'type')
+})
+
+habitRoutes.delete('/:id{[0-9]+}', async (c) => {
+  const db = getDb(c.env.DB)
+  const [, , deleted] = await db.batch(deleteHabitQueries(db, idParam(c)))
+  if (deleted.length === 0) throw notFoundHabit()
+  return c.body(null, 204)
 })
 
 habitRoutes.post('/:id{[0-9]+}/archive', async (c) => {

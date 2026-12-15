@@ -1,4 +1,4 @@
-import { ListChecks } from 'lucide-react'
+import { CalendarPlus, ListChecks } from 'lucide-react'
 import { Button } from '@/client/components/atoms/Button'
 import { Checkbox } from '@/client/components/atoms/Checkbox'
 import { Icon } from '@/client/components/atoms/Icon'
@@ -8,7 +8,7 @@ import { cn } from '@/client/lib/utils'
 import type { PlanItemDto } from '@/shared/schemas/plan'
 
 /** Karta „Top 3 na dziś” (białe tło, nagłówek uppercase), odhaczenie zmienia zadanie albo cel. */
-export function TopThreeSection({ items, onPlan }: { items: PlanItemDto[]; onPlan: () => void }) {
+export function TopThreeSection({ items, onPlan, onPlanTomorrow }: { items: PlanItemDto[]; onPlan: () => void; onPlanTomorrow: () => void }) {
   return (
     <section aria-labelledby="today-top3-title" className="mb-5 rounded-card border border-line bg-card p-4">
       <div className="flex items-center justify-between gap-2">
@@ -36,6 +36,10 @@ export function TopThreeSection({ items, onPlan }: { items: PlanItemDto[]; onPla
           </Button>
         </div>
       )}
+      <Button variant="ghost" className="mt-2 -ml-2" onClick={onPlanTomorrow}>
+        <Icon icon={CalendarPlus} size={18} />
+        Zaplanuj jutro
+      </Button>
     </section>
   )
 }

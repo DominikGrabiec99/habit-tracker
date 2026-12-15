@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ListTodo, Plus } from 'lucide-react'
+import { Copy, ListTodo, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/client/components/atoms/Button'
 import { Icon } from '@/client/components/atoms/Icon'
@@ -16,9 +16,10 @@ export interface TodayTasksSectionProps {
   tags: TagDto[]
   onOpen: (task: TaskDto) => void
   onAdd: () => void
+  onCopyDay: () => void
 }
 
-export function TodayTasksSection({ items, overdue, tags, onOpen, onAdd }: TodayTasksSectionProps) {
+export function TodayTasksSection({ items, overdue, tags, onOpen, onAdd, onCopyDay }: TodayTasksSectionProps) {
   const move = useMoveManyToTomorrow()
   const [confirm, setConfirm] = useState(false)
   const openCount = [...items, ...overdue].filter((t) => t.status === 'todo').length
@@ -69,6 +70,12 @@ export function TodayTasksSection({ items, overdue, tags, onOpen, onAdd }: Today
       {openCount > 0 ? (
         <Button variant="outline" className="w-full" onClick={() => setConfirm(true)}>
           Przenieś niezrobione na jutro
+        </Button>
+      ) : null}
+      {items.length > 0 ? (
+        <Button variant="outline" className="w-full" onClick={onCopyDay}>
+          <Icon icon={Copy} size={18} />
+          Skopiuj dzień
         </Button>
       ) : null}
       <MoveToTomorrowDialog

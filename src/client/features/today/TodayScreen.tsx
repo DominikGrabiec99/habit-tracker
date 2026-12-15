@@ -7,13 +7,17 @@ import { ErrorState } from '@/client/components/organisms/ErrorState'
 import { OfflineNotice } from '@/client/components/organisms/OfflineNotice'
 import { Fab } from '@/client/components/organisms/Fab'
 import { ScreenHeader } from '@/client/components/organisms/ScreenHeader'
+import { DeleteHabitDialog } from '@/client/features/habits/DeleteHabitDialog'
+import { EditHabitSheet } from '@/client/features/habits/EditHabitSheet'
 import { HabitFormSheet } from '@/client/features/habits/HabitFormSheet'
 import { habitsListQueryOptions } from '@/client/features/habits/queries'
 import { AddTaskFlow } from '@/client/features/tasks/AddTaskFlow'
+import { CopyDaySheet } from '@/client/features/tasks/CopyDaySheet'
+import { copyableTasks } from '@/client/features/tasks/copyDay'
 import { TaskSheet } from '@/client/features/tasks/TaskSheet'
 import { isApiError } from '@/client/lib/api'
 import { useOnline } from '@/client/lib/useOnline'
-import { formatDayLongPl, capitalizeFirst } from '@/client/lib/date'
+import { addDays, formatDayLongPl, capitalizeFirst } from '@/client/lib/date'
 import type { TodayHabit } from '@/shared/schemas/today'
 import { AddMenuSheet } from './AddMenuSheet'
 import { computeDayProgress } from './dayProgressModel'
@@ -36,9 +40,13 @@ export function TodayScreen() {
   const [formOpen, setFormOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [moreHabitId, setMoreHabitId] = useState<number | null>(null)
+  const [editHabitId, setEditHabitId] = useState<number | null>(null)
+  const [deleteHabit, setDeleteHabit] = useState<{ id: number; name: string } | null>(null)
   const [addTaskOpen, setAddTaskOpen] = useState(false)
   const [openTaskId, setOpenTaskId] = useState<number | null>(null)
   const [planOpen, setPlanOpen] = useState(false)
+  const [planDate, setPlanDate] = useState<string | undefined>()
+  const [copyOpen, setCopyOpen] = useState(false)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const wantsSummary = useSearch({ strict: false, select: (s) => s['summary'] === 1 })
   const navigate = useNavigate()
@@ -76,7 +84,17 @@ export function TodayScreen() {
       <>
         {offline ? <OfflineNotice /> : null}
         <DayProgress progress={computeDayProgress(data)} />
-        <TopThreeSection items={data.plan.items} onPlan={() => setPlanOpen(true)} />
+        <TopThreeSection
+          items={data.plan.items}
+          onPlan={() => {
+            setPlanDate(undefined)
+            setPlanOpen(true)
+          }}
+          onPlanTomorrow={() => {
+            setPlanDate(addDays(data.date, 1))
+            setPlanOpen(true)
+          }}
+        />
         {items.length > 0 ? (
           <TodayHabitsSection items={items} date={date} onMore={(h) => setMoreHabitId(h.id)} onAdd={() => setFormOpen(true)} />
         ) : (
@@ -89,6 +107,7 @@ export function TodayScreen() {
           tags={data.tasks.tags}
           onOpen={(task) => setOpenTaskId(task.id)}
           onAdd={() => setAddTaskOpen(true)}
+          onCopyDay={() => setCopyOpen(true)}
         />
       </>
     )
@@ -108,7 +127,15 @@ export function TodayScreen() {
         }
       />
       {body}
-      <HabitLogSheet habit={moreHabit} date={date} onClose={() => setMoreHabitId(null)} />
+      <HabitLogSheet
+        habit={moreHabit}
+        date={date}
+        onClose={() => setMoreHabitId(null)}
+        onEdit={(h) => setEditHabitId(h.id)}
+        onDelete={(h) => setDeleteHabit({ id: h.id, name: h.name })}
+      />
+      <EditHabitSheet habitId={editHabitId} onClose={() => setEditHabitId(null)} />
+      <DeleteHabitDialog habit={deleteHabit} onOpenChange={(open) => !open && setDeleteHabit(null)} />
       <HabitFormSheet open={formOpen} onOpenChange={setFormOpen} />
       <Fab label="Dodaj" onClick={() => setMenuOpen(true)} />
       <AddMenuSheet
@@ -121,7 +148,8 @@ export function TodayScreen() {
         }}
       />
       <AddTaskFlow open={addTaskOpen} onOpenChange={setAddTaskOpen} />
-      {data ? <PlanSheet open={planOpen} onOpenChange={setPlanOpen} today={data} /> : null}
+      <CopyDaySheet open={copyOpen} onOpenChange={setCopyOpen} from={date} count={copyableTasks(data?.tasks.items ?? []).length} />
+      <PlanSheet open={planOpen} onOpenChange={setPlanOpen} initialDate={planDate} />
       {data ? <DaySummarySheet open={summaryShown} onOpenChange={onSummaryOpenChange} today={data} /> : null}
       <TaskSheet open={openTaskId !== null} onOpenChange={(o) => !o && setOpenTaskId(null)} taskId={openTaskId ?? undefined} />
     </>

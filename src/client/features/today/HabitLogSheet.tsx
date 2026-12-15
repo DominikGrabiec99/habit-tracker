@@ -1,4 +1,4 @@
-import { Snowflake, SkipForward, Undo2 } from 'lucide-react'
+import { Pencil, Snowflake, SkipForward, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/client/components/atoms/Button'
 import { Icon } from '@/client/components/atoms/Icon'
@@ -12,15 +12,25 @@ import { round3 } from '@/shared/habits'
 import { quickAmounts } from './quickAmounts'
 import type { TodayHabit } from '@/shared/schemas/today'
 
-export function HabitLogSheet({ habit, date, onClose }: { habit: TodayHabit | null; date: string; onClose: () => void }) {
+export interface HabitLogSheetProps {
+  habit: TodayHabit | null
+  date: string
+  onClose: () => void
+  /** Otwiera edycję nawyku (arkusz zamyka się sam). */
+  onEdit: (habit: TodayHabit) => void
+  /** Prosi o potwierdzenie usunięcia nawyku (arkusz zamyka się sam). */
+  onDelete: (habit: TodayHabit) => void
+}
+
+export function HabitLogSheet({ habit, date, onClose, onEdit, onDelete }: HabitLogSheetProps) {
   return (
     <Sheet open={habit !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent>{habit ? <HabitLogSheetBody key={habit.id} habit={habit} date={date} onClose={onClose} /> : null}</SheetContent>
+      <SheetContent>{habit ? <HabitLogSheetBody key={habit.id} habit={habit} date={date} onClose={onClose} onEdit={onEdit} onDelete={onDelete} /> : null}</SheetContent>
     </Sheet>
   )
 }
 
-function HabitLogSheetBody({ habit, date, onClose }: { habit: TodayHabit; date: string; onClose: () => void }) {
+function HabitLogSheetBody({ habit, date, onClose, onEdit, onDelete }: Omit<HabitLogSheetProps, 'habit'> & { habit: TodayHabit }) {
   const mutation = useHabitLogMutation(habit.id)
   const quantity = habit.type === 'quantity' && habit.target !== null
   const step = habit.step ?? 1
@@ -96,6 +106,29 @@ function HabitLogSheetBody({ habit, date, onClose }: { habit: TodayHabit; date: 
         <Button variant="ghost" onClick={() => run({ type: 'clear' })}>
           <Icon icon={Undo2} size={18} />
           Wyczyść dzisiejszy wpis
+        </Button>
+      </div>
+      <div role="group" aria-label="Zarządzaj nawykiem" className="flex flex-col gap-2 border-t border-line pt-4">
+        <Button
+          variant="outline"
+          onClick={() => {
+            onClose()
+            onEdit(habit)
+          }}
+        >
+          <Icon icon={Pencil} size={18} />
+          Edytuj nawyk
+        </Button>
+        <Button
+          variant="ghost"
+          className="text-destructive hover:text-destructive"
+          onClick={() => {
+            onClose()
+            onDelete(habit)
+          }}
+        >
+          <Icon icon={Trash2} size={18} />
+          Usuń nawyk
         </Button>
       </div>
     </>

@@ -10,6 +10,7 @@ import { isApiError } from '@/client/lib/api'
 import { useOnline } from '@/client/lib/useOnline'
 import type { HabitDto } from '@/shared/schemas/habits'
 import { ArchivedHabits } from './ArchivedHabits'
+import { DeleteHabitDialog } from './DeleteHabitDialog'
 import { HabitDetailCard } from './HabitDetailCard'
 import { HabitFormSheet } from './HabitFormSheet'
 import { HabitList } from './HabitList'
@@ -28,6 +29,7 @@ export function HabitsScreen({ selectedId, onSelect }: HabitsScreenProps) {
   const reorder = useReorderHabits()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<HabitDto | undefined>()
+  const [deleting, setDeleting] = useState<HabitDto | null>(null)
   const [reordering, setReordering] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -99,6 +101,7 @@ export function HabitsScreen({ selectedId, onSelect }: HabitsScreenProps) {
                     setEditing(habit)
                     setFormOpen(true)
                   }}
+                  onDelete={setDeleting}
                 />
               </div>
             ) : null}
@@ -123,6 +126,7 @@ export function HabitsScreen({ selectedId, onSelect }: HabitsScreenProps) {
       {body}
       <Fab label="Nowy nawyk" onClick={openCreate} />
       <HabitFormSheet open={formOpen} onOpenChange={setFormOpen} habit={editing} />
+      <DeleteHabitDialog habit={deleting} onOpenChange={(open) => !open && setDeleting(null)} />
     </>
   )
 }

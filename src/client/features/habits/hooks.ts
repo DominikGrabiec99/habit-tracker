@@ -93,6 +93,39 @@ export function useArchiveHabit() {
   })
 }
 
+type DeleteSnapshot = { today: TodayResponse | undefined; list: HabitsListResponse | undefined }
+
+/** Trwałe usunięcie nawyku: znika natychmiast z Dziś i z listy Nawyki, błąd przywraca poprzedni stan i pokazuje toast. */
+export function useDeleteHabit() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: ['habitDelete'],
+    mutationFn: ({ id }: { id: number }) => habitsApi.remove(id),
+    ...optimisticMutation<{ id: number }, DeleteSnapshot>({
+      queryClient: qc,
+      mutationKey: ['habitDelete'],
+      cancel: [queryKeys.today, queryKeys.habitsList],
+      snapshot: () => ({ today: qc.getQueryData<TodayResponse>(queryKeys.today), list: qc.getQueryData<HabitsListResponse>(queryKeys.habitsList) }),
+      apply: ({ id }) => {
+        qc.setQueryData<TodayResponse>(queryKeys.today, (d) => (d ? { ...d, habits: { items: d.habits.items.filter((h) => h.id !== id) } } : d))
+        qc.setQueryData<HabitsListResponse>(queryKeys.habitsList, (d) =>
+          d ? { ...d, active: d.active.filter((h) => h.id !== id), archived: d.archived.filter((h) => h.id !== id) } : d,
+        )
+      },
+      rollback: (_vars, previous) => {
+        qc.setQueryData(queryKeys.today, previous.today)
+        qc.setQueryData(queryKeys.habitsList, previous.list)
+      },
+      errorMessage: (error) => (isApiError(error) && error.isNetwork ? 'Brak połączenia — nie usunięto nawyku.' : 'Nie udało się usunąć nawyku, spróbuj ponownie.'),
+      invalidate: () => invalidateHabitData(qc),
+    }),
+    onSuccess: (_data, { id }) => {
+      qc.removeQueries({ queryKey: queryKeys.habitDetail(id) })
+      toast.success('Usunięto nawyk')
+    },
+  })
+}
+
 export function useReorderHabits() {
   const qc = useQueryClient()
   return useMutation({

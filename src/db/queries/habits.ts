@@ -2,7 +2,7 @@ import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { ALL_DAYS_MASK, daysToMask, maskToDays } from '@/shared/habits'
 import type { HabitDto, HabitInput, Schedule } from '@/shared/schemas/habits'
 import type { Db } from '../client'
-import { habits, type HabitRow } from '../schema'
+import { goals, habitLogs, habits, type HabitRow } from '../schema'
 
 /** 7 zaznaczonych dni to po prostu „codziennie”. */
 function normalizeSchedule(schedule: Schedule): Schedule {
@@ -149,4 +149,16 @@ export async function reorderHabits(db: Db, ids: number[]): Promise<boolean> {
         RETURNING id`,
   )
   return rows.length === n
+}
+
+/**
+ * Trwałe usunięcie nawyku z historią wpisów — jedna transakcja: wpisy (jawnie, bez zależności od kaskady FK),
+ * odpięcie celów (`goals.habit_id` → NULL) i sam nawyk. Zwraca usunięty wiersz (`[]` = nie istniał).
+ */
+export function deleteHabitQueries(db: Db, id: number) {
+  return [
+    db.delete(habitLogs).where(eq(habitLogs.habitId, id)),
+    db.update(goals).set({ habitId: null }).where(eq(goals.habitId, id)),
+    db.delete(habits).where(eq(habits.id, id)).returning({ id: habits.id }),
+  ] as const
 }
