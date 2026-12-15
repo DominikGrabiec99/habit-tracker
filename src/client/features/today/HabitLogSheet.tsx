@@ -15,6 +15,10 @@ import type { TodayHabit } from '@/shared/schemas/today'
 export interface HabitLogSheetProps {
   habit: TodayHabit | null
   date: string
+  /** Dzień w przyszłości: bez zmiany wpisu (tylko edycja i usuwanie nawyku). */
+  readOnly?: boolean
+  /** Dzień inny niż dziś — teksty bez „dziś”. */
+  otherDay?: boolean
   onClose: () => void
   /** Otwiera edycję nawyku (arkusz zamyka się sam). */
   onEdit: (habit: TodayHabit) => void
@@ -22,15 +26,36 @@ export interface HabitLogSheetProps {
   onDelete: (habit: TodayHabit) => void
 }
 
-export function HabitLogSheet({ habit, date, onClose, onEdit, onDelete }: HabitLogSheetProps) {
+export function HabitLogSheet({ habit, date, readOnly, otherDay, onClose, onEdit, onDelete }: HabitLogSheetProps) {
   return (
     <Sheet open={habit !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent>{habit ? <HabitLogSheetBody key={habit.id} habit={habit} date={date} onClose={onClose} onEdit={onEdit} onDelete={onDelete} /> : null}</SheetContent>
+      <SheetContent>
+        {habit ? (
+          <HabitLogSheetBody
+            key={habit.id}
+            habit={habit}
+            date={date}
+            readOnly={readOnly}
+            otherDay={otherDay}
+            onClose={onClose}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        ) : null}
+      </SheetContent>
     </Sheet>
   )
 }
 
-function HabitLogSheetBody({ habit, date, onClose, onEdit, onDelete }: Omit<HabitLogSheetProps, 'habit'> & { habit: TodayHabit }) {
+function HabitLogSheetBody({
+  habit,
+  date,
+  readOnly,
+  otherDay,
+  onClose,
+  onEdit,
+  onDelete,
+}: Omit<HabitLogSheetProps, 'habit'> & { habit: TodayHabit }) {
   const mutation = useHabitLogMutation(habit.id)
   const quantity = habit.type === 'quantity' && habit.target !== null
   const step = habit.step ?? 1
@@ -49,9 +74,11 @@ function HabitLogSheetBody({ habit, date, onClose, onEdit, onDelete }: Omit<Habi
     <>
       <SheetHeader>
         <SheetTitle>{habit.name}</SheetTitle>
-        <SheetDescription className="sr-only">Opcje wpisu na dziś.</SheetDescription>
+        <SheetDescription className="sr-only">
+          {readOnly ? 'Opcje nawyku.' : otherDay ? 'Opcje wpisu tego dnia.' : 'Opcje wpisu na dziś.'}
+        </SheetDescription>
       </SheetHeader>
-      {quantity ? (
+      {quantity && !readOnly ? (
         <div className="flex flex-col gap-3">
           <Stepper
             value={`${formatNumber(current)} ${habit.unit ?? ''}`.trim()}
@@ -63,11 +90,7 @@ function HabitLogSheetBody({ habit, date, onClose, onEdit, onDelete }: Omit<Habi
           />
           <div role="group" aria-label="Szybkie kwoty" className="flex flex-wrap gap-2">
             {quickAmounts(current, step, habit.target ?? 0, habit.unit ?? '').map((chip) => (
-              <Button
-                key={chip.key}
-                variant="outline"
-                onClick={() => run({ type: 'set', value: chip.value })}
-              >
+              <Button key={chip.key} variant="outline" onClick={() => run({ type: 'set', value: chip.value })}>
                 {chip.label}
               </Button>
             ))}
@@ -94,20 +117,22 @@ function HabitLogSheetBody({ habit, date, onClose, onEdit, onDelete }: Omit<Habi
           </div>
         </div>
       ) : null}
-      <div className="flex flex-col gap-2">
-        <Button variant="outline" onClick={() => run({ type: 'status', status: 'freeze' })}>
-          <Icon icon={Snowflake} size={18} />
-          Oznacz jako dzień wolny
-        </Button>
-        <Button variant="outline" onClick={() => run({ type: 'status', status: 'skipped' })}>
-          <Icon icon={SkipForward} size={18} />
-          Pomiń dziś
-        </Button>
-        <Button variant="ghost" onClick={() => run({ type: 'clear' })}>
-          <Icon icon={Undo2} size={18} />
-          Wyczyść dzisiejszy wpis
-        </Button>
-      </div>
+      {readOnly ? null : (
+        <div className="flex flex-col gap-2">
+          <Button variant="outline" onClick={() => run({ type: 'status', status: 'freeze' })}>
+            <Icon icon={Snowflake} size={18} />
+            Oznacz jako dzień wolny
+          </Button>
+          <Button variant="outline" onClick={() => run({ type: 'status', status: 'skipped' })}>
+            <Icon icon={SkipForward} size={18} />
+            {otherDay ? 'Pomiń ten dzień' : 'Pomiń dziś'}
+          </Button>
+          <Button variant="ghost" onClick={() => run({ type: 'clear' })}>
+            <Icon icon={Undo2} size={18} />
+            {otherDay ? 'Wyczyść wpis tego dnia' : 'Wyczyść dzisiejszy wpis'}
+          </Button>
+        </div>
+      )}
       <div role="group" aria-label="Zarządzaj nawykiem" className="flex flex-col gap-2 border-t border-line pt-4">
         <Button
           variant="outline"

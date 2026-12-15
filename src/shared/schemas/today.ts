@@ -25,6 +25,12 @@ const todayHabitSchema = z.object({
   /** Tylko klient: ustawiane przez optimistic update, gdy `streakBefore` przestało być wiarygodne (serwer tego nie wysyła). */
   streakStale: z.boolean().optional(),
 })
+/** Zakres wyboru dnia na ekranie Dziś: dziś ± 30 dni. */
+export const TODAY_RANGE_DAYS = 30
+
+/** `GET /api/today?date=` — brak daty = dziś. Zakres (względem dziś) sprawdza serwer i klient. */
+export const todayQuerySchema = z.object({ date: daySchema.optional() })
+
 export type TodayHabit = z.infer<typeof todayHabitSchema>
 
 /** `z.object` usuwa nieznane klucze — pola dodane w kolejnych etapach (tasks, plan, journal) nie łamią klienta. */

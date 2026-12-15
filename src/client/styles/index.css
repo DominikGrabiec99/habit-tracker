@@ -20,15 +20,21 @@
   input[type='datetime-local'] {
     -webkit-appearance: none;
     appearance: none;
-    display: block;
+    /* Flex centruje wewnętrzną wartość w pionie (iOS przykleja ją do górnej krawędzi); wysokość zostaje z klas Input (52 px). */
+    display: flex;
+    align-items: center;
     width: 100%;
     min-width: 0;
+    line-height: 1.5rem;
   }
   input[type='date']::-webkit-date-and-time-value,
   input[type='time']::-webkit-date-and-time-value,
   input[type='datetime-local']::-webkit-date-and-time-value {
     text-align: left;
-    min-height: 1.5em;
+    margin: 0;
+    padding: 0;
+    min-height: 0;
+    line-height: inherit;
   }
   body {
     background-color: var(--background);

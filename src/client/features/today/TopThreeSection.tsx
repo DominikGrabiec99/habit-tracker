@@ -8,38 +8,63 @@ import { cn } from '@/client/lib/utils'
 import type { PlanItemDto } from '@/shared/schemas/plan'
 
 /** Karta „Top 3 na dziś” (białe tło, nagłówek uppercase), odhaczenie zmienia zadanie albo cel. */
-export function TopThreeSection({ items, onPlan, onPlanTomorrow }: { items: PlanItemDto[]; onPlan: () => void; onPlanTomorrow: () => void }) {
+export interface TopThreeSectionProps {
+  items: PlanItemDto[]
+  /** „na dziś” / „na jutro” / „na ten dzień”. */
+  dayLabel?: string
+  /** Planowanie możliwe od dziś wzwyż (przeszłe dni tylko podgląd). */
+  canPlan?: boolean
+  /** Skrót „Zaplanuj jutro” — tylko na ekranie dnia dzisiejszego. */
+  canPlanTomorrow?: boolean
+  onPlan: () => void
+  onPlanTomorrow: () => void
+}
+
+export function TopThreeSection({
+  items,
+  dayLabel = 'na dziś',
+  canPlan = true,
+  canPlanTomorrow = true,
+  onPlan,
+  onPlanTomorrow,
+}: TopThreeSectionProps) {
   return (
     <section aria-labelledby="today-top3-title" className="mb-5 rounded-card border border-line bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 id="today-top3-title" className="text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
-          Top 3 na dziś
+          Top 3 {dayLabel}
         </h2>
-        {items.length > 0 ? (
+        {items.length > 0 && canPlan ? (
           <Button variant="ghost" onClick={onPlan}>
             Zmień
           </Button>
         ) : null}
       </div>
       {items.length > 0 ? (
-        <ul aria-label="Top 3 na dziś" className="mt-1 flex flex-col">
+        <ul aria-label={`Top 3 ${dayLabel}`} className="mt-1 flex flex-col">
           {items.map((item) =>
             item.kind === 'task' ? <TaskPlanRow key={`t${item.id}`} item={item} /> : <GoalPlanRow key={`g${item.id}`} item={item} />,
           )}
         </ul>
       ) : (
         <div className="mt-2 flex flex-col items-start gap-3">
-          <p className="text-[15px] text-muted-foreground">Wybierz do trzech najważniejszych rzeczy na dziś.</p>
-          <Button variant="outline" onClick={onPlan}>
-            <Icon icon={ListChecks} size={18} />
-            Zaplanuj dzień
-          </Button>
+          <p className="text-[15px] text-muted-foreground">
+            {canPlan ? `Wybierz do trzech najważniejszych rzeczy ${dayLabel}.` : 'Nie zaplanowano najważniejszych rzeczy tego dnia.'}
+          </p>
+          {canPlan ? (
+            <Button variant="outline" onClick={onPlan}>
+              <Icon icon={ListChecks} size={18} />
+              Zaplanuj dzień
+            </Button>
+          ) : null}
         </div>
       )}
-      <Button variant="ghost" className="mt-2 -ml-2" onClick={onPlanTomorrow}>
-        <Icon icon={CalendarPlus} size={18} />
-        Zaplanuj jutro
-      </Button>
+      {canPlanTomorrow ? (
+        <Button variant="ghost" className="mt-2 -ml-2" onClick={onPlanTomorrow}>
+          <Icon icon={CalendarPlus} size={18} />
+          Zaplanuj jutro
+        </Button>
+      ) : null}
     </section>
   )
 }
@@ -56,7 +81,9 @@ function Row({ item, onToggle }: { item: PlanItemDto; onToggle: (done: boolean) 
         onCheckedChange={(checked) => onToggle(checked === true)}
         aria-label={`${item.done ? 'Oznacz jako niezrobione' : 'Oznacz jako zrobione'}: ${item.title}`}
       />
-      <span className={cn('min-w-0 flex-1 py-2 text-[15px] font-medium break-words', item.done && 'text-muted-foreground line-through')}>{item.title}</span>
+      <span className={cn('min-w-0 flex-1 py-2 text-[15px] font-medium break-words', item.done && 'text-muted-foreground line-through')}>
+        {item.title}
+      </span>
     </li>
   )
 }

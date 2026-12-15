@@ -22,6 +22,10 @@ describe('shouldPersistQuery', () => {
     expect(shouldPersistQuery(queryKeys.projectsList, TODAY)).toBe(true)
     expect(shouldPersistQuery(queryKeys.journalList, TODAY)).toBe(true)
   })
+  it('Dziś innego dnia nie jest persystowane (offline tylko dla dziś)', () => {
+    expect(shouldPersistQuery(queryKeys.todayDay('2026-12-12'), TODAY)).toBe(false)
+    expect(shouldPersistQuery(queryKeys.todayDay('2026-12-10'), TODAY)).toBe(false)
+  })
   it('pomija statystyki, inne zakresy, szczegóły i stan przeglądarki', () => {
     for (const key of [
       queryKeys.stats('week', '2026-12-07'),

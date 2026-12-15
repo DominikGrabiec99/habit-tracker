@@ -7,6 +7,7 @@ import { queryKeys } from './queryKeys'
  * Whitelista zapytań zapisywanych w IndexedDB — tylko to, co daje odczyt offline głównych ekranów:
  * sesja, Dziś, listy nawyków i otwartych zadań, tagi, cele bieżących okresów, ustawienia powiadomień,
  * lista projektów, lista dziennika i zakres kalendarza obejmujący dziś.
+ * Dziś wybranego innego dnia (`['today', data]`) nie jest zapisywane — offline tylko dla dziś.
  * Statystyki, szczegóły, inne zakresy kalendarza i przeglądy żyją tylko w pamięci (gcTime).
  */
 export function shouldPersistQuery(queryKey: readonly unknown[], today: string = todayInWarsaw()): boolean {

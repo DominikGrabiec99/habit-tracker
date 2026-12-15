@@ -11,11 +11,13 @@ import { TodayHabitCard } from './TodayHabitCard'
 interface TodayHabitsSectionProps {
   items: TodayHabit[]
   date: string
+  /** Przyszły dzień: karty tylko do podglądu. */
+  readOnly?: boolean
   onMore: (habit: TodayHabit) => void
   onAdd: () => void
 }
 
-export function TodayHabitsSection({ items, date, onMore, onAdd }: TodayHabitsSectionProps) {
+export function TodayHabitsSection({ items, date, readOnly, onMore, onAdd }: TodayHabitsSectionProps) {
   const [, setDismissals] = useState(0)
   // Jedna dyskretna propozycja naraz (pierwszy nawyk, którego propozycja nie została zamknięta).
   const suggestion = items.find((h) => h.progression && !isProgressionDismissed(h.id, date))
@@ -37,7 +39,7 @@ export function TodayHabitsSection({ items, date, onMore, onAdd }: TodayHabitsSe
       <ul className="grid grid-cols-2 gap-3">
         {items.map((habit) => (
           <li key={habit.id}>
-            <TodayHabitCard habit={habit} date={date} onMore={onMore} />
+            <TodayHabitCard habit={habit} date={date} readOnly={readOnly} onMore={onMore} />
           </li>
         ))}
       </ul>

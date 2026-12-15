@@ -399,11 +399,14 @@ test('cele dotyku: checkbox, „Dodaj zadanie”, tytuł-wiersz, kosz podzadania
   await expectTouchTarget(listRow(page, title).getByRole('button', { name: title }), 'tytuł-wiersz')
   // checkbox 20 px ma powiększony obszar dotyku (after:-inset-3): klik 10 px od krawędzi nadal go przełącza
   const checkbox = listRow(page, title).getByRole('checkbox')
+  // Pasek tygodnia przesuwa listę w dół — środek ekranu, żeby klik nie trafił w dolną nawigację.
+  await checkbox.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   const box = (await checkbox.boundingBox())!
   expect(box.width).toBeLessThan(30)
   await page.mouse.click(box.x - 10, box.y + box.height / 2)
   await expect(checkbox).toBeChecked()
-  await page.mouse.click(box.x + box.width + 10, box.y + box.height / 2)
+  const after = (await checkbox.boundingBox())!
+  await page.mouse.click(after.x + after.width + 10, after.y + after.height / 2)
   await expect(checkbox).not.toBeChecked()
   expect((await listRow(page, title).boundingBox())!.height, 'wiersz zadania').toBeGreaterThanOrEqual(43.5)
 

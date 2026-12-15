@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { queryKeys } from '@/client/lib/queryKeys'
+import { findInTodayQueries, patchTodayQueries } from '@/client/lib/todayCache'
 import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import { saveErrorMessage } from '@/client/lib/messages'
 import type { GoalDto, GoalInputRaw, GoalsResponse } from '@/shared/schemas/goals'
@@ -46,10 +47,7 @@ export function patchTodayGoal(data: TodayResponse, id: number, fn: (goal: GoalD
 // --- Cache ----------------------------------------------------------------------------------
 
 function invalidateGoalData(qc: QueryClient) {
-  return Promise.all([
-    qc.invalidateQueries({ queryKey: queryKeys.goals }),
-    qc.invalidateQueries({ queryKey: queryKeys.today }),
-  ])
+  return Promise.all([qc.invalidateQueries({ queryKey: queryKeys.goals }), qc.invalidateQueries({ queryKey: queryKeys.today })])
 }
 
 function readGoal(qc: QueryClient, id: number): GoalDto | undefined {
@@ -57,12 +55,12 @@ function readGoal(qc: QueryClient, id: number): GoalDto | undefined {
     const found = [...(data?.items ?? []), ...(data?.parents ?? [])].find((g) => g.id === id)
     if (found) return found
   }
-  return qc.getQueryData<TodayResponse>(queryKeys.today)?.goals.items.find((g) => g.id === id)
+  return findInTodayQueries(qc, (d) => d.goals.items.find((g) => g.id === id))
 }
 
 function patchGoalEverywhere(qc: QueryClient, id: number, fn: (goal: GoalDto) => GoalDto) {
   qc.setQueriesData<GoalsResponse>({ queryKey: queryKeys.goalsListAll }, (d) => (d ? patchGoalsResponse(d, id, fn) : d))
-  qc.setQueryData<TodayResponse>(queryKeys.today, (d) => (d ? patchTodayGoal(d, id, fn) : d))
+  patchTodayQueries(qc, (d) => patchTodayGoal(d, id, fn))
 }
 
 // --- Mutacje ---------------------------------------------------------------------------------
