@@ -2,10 +2,17 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { toast } from 'sonner'
 import { isApiError } from '@/client/lib/api'
 import { queryKeys } from '@/client/lib/queryKeys'
+import {
+  findInTodayQueries,
+  patchTodayQueries,
+  restoreTodayQueries,
+  snapshotTodayQueries,
+  type TodaySnapshot,
+} from '@/client/lib/todayCache'
 import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import { round3 } from '@/shared/habits'
 import type { HabitInput, HabitsListResponse } from '@/shared/schemas/habits'
-import type { TodayHabit, TodayResponse } from '@/shared/schemas/today'
+import type { TodayHabit } from '@/shared/schemas/today'
 import { formatNumber } from '@/client/lib/format'
 import { habitsApi } from './api'
 import { valuesFromHabit, validateHabitForm } from './habitFormModel'
@@ -59,7 +66,9 @@ export function useRaiseTarget() {
       toast.success(`Podniesiono cel do ${formatNumber(habit.target ?? 0)} ${habit.unit ?? ''}`.trim())
     },
     onError: (error) =>
-      toast.error(isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zmieniono celu.' : 'Nie udało się podnieść celu, spróbuj ponownie.'),
+      toast.error(
+        isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zmieniono celu.' : 'Nie udało się podnieść celu, spróbuj ponownie.',
+      ),
   })
 }
 
@@ -93,7 +102,7 @@ export function useArchiveHabit() {
   })
 }
 
-type DeleteSnapshot = { today: TodayResponse | undefined; list: HabitsListResponse | undefined }
+type DeleteSnapshot = { today: TodaySnapshot; list: HabitsListResponse | undefined }
 
 /** Trwałe usunięcie nawyku: znika natychmiast z Dziś i z listy Nawyki, błąd przywraca poprzedni stan i pokazuje toast. */
 export function useDeleteHabit() {
@@ -105,18 +114,19 @@ export function useDeleteHabit() {
       queryClient: qc,
       mutationKey: ['habitDelete'],
       cancel: [queryKeys.today, queryKeys.habitsList],
-      snapshot: () => ({ today: qc.getQueryData<TodayResponse>(queryKeys.today), list: qc.getQueryData<HabitsListResponse>(queryKeys.habitsList) }),
+      snapshot: () => ({ today: snapshotTodayQueries(qc), list: qc.getQueryData<HabitsListResponse>(queryKeys.habitsList) }),
       apply: ({ id }) => {
-        qc.setQueryData<TodayResponse>(queryKeys.today, (d) => (d ? { ...d, habits: { items: d.habits.items.filter((h) => h.id !== id) } } : d))
+        patchTodayQueries(qc, (d) => ({ ...d, habits: { items: d.habits.items.filter((h) => h.id !== id) } }))
         qc.setQueryData<HabitsListResponse>(queryKeys.habitsList, (d) =>
           d ? { ...d, active: d.active.filter((h) => h.id !== id), archived: d.archived.filter((h) => h.id !== id) } : d,
         )
       },
       rollback: (_vars, previous) => {
-        qc.setQueryData(queryKeys.today, previous.today)
+        restoreTodayQueries(qc, previous.today)
         qc.setQueryData(queryKeys.habitsList, previous.list)
       },
-      errorMessage: (error) => (isApiError(error) && error.isNetwork ? 'Brak połączenia — nie usunięto nawyku.' : 'Nie udało się usunąć nawyku, spróbuj ponownie.'),
+      errorMessage: (error) =>
+        isApiError(error) && error.isNetwork ? 'Brak połączenia — nie usunięto nawyku.' : 'Nie udało się usunąć nawyku, spróbuj ponownie.',
       invalidate: () => invalidateHabitData(qc),
     }),
     onSuccess: (_data, { id }) => {
@@ -146,7 +156,8 @@ export function useReorderHabits() {
         qc.setQueryData<HabitsListResponse>(queryKeys.habitsList, { ...previous, active })
       },
       rollback: (_ids, previous) => qc.setQueryData(queryKeys.habitsList, previous),
-      errorMessage: (error) => (isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zmienić kolejności.'),
+      errorMessage: (error) =>
+        isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zmienić kolejności.',
       invalidate: () => qc.invalidateQueries({ queryKey: queryKeys.habitsList }),
     }),
   })
@@ -207,14 +218,20 @@ export function withOptimisticLog(habit: TodayHabit, log: TodayLog): TodayHabit 
   return { ...habit, log, ...(streakStale ? { streakStale: true } : {}) }
 }
 
-function updateTodayLog(qc: QueryClient, habitId: number, log: TodayLog) {
-  qc.setQueryData<TodayResponse>(queryKeys.today, (data) =>
-    data ? { ...data, habits: { items: data.habits.items.map((h) => (h.id === habitId ? withOptimisticLog(h, log) : h)) } } : data,
+function updateTodayLog(qc: QueryClient, habitId: number, date: string, log: TodayLog) {
+  patchTodayQueries(qc, (data) =>
+    data.date === date
+      ? { ...data, habits: { items: data.habits.items.map((h) => (h.id === habitId ? withOptimisticLog(h, log) : h)) } }
+      : data,
   )
 }
 
-function readTodayLog(qc: QueryClient, habitId: number): TodayLog | undefined {
-  return qc.getQueryData<TodayResponse>(queryKeys.today)?.habits.items.find((h) => h.id === habitId)?.log
+function readTodayHabit(qc: QueryClient, habitId: number, date: string): TodayHabit | undefined {
+  return findInTodayQueries(qc, (d) => d.habits.items.find((h) => h.id === habitId), date)
+}
+
+function readTodayLog(qc: QueryClient, habitId: number, date: string): TodayLog | undefined {
+  return readTodayHabit(qc, habitId, date)?.log
 }
 
 /**
@@ -229,10 +246,10 @@ export function useHabitLogMutation(habitId: number) {
     mutationKey: ['habitLog'],
     scope: { id: `habitLog-${habitId}` },
     mutationFn: async ({ date }: LogVariables) => {
-      const log = readTodayLog(qc, habitId)
+      const log = readTodayLog(qc, habitId, date)
       if (log === undefined) return
       if (log === null) return habitsApi.deleteLog(habitId, date)
-      const habit = qc.getQueryData<TodayResponse>(queryKeys.today)?.habits.items.find((h) => h.id === habitId)
+      const habit = readTodayHabit(qc, habitId, date)
       if (log.status === 'skipped' || log.status === 'freeze') return habitsApi.putLog(habitId, date, { status: log.status })
       if (habit?.type === 'quantity') return habitsApi.putLog(habitId, date, { value: log.value })
       return habitsApi.putLog(habitId, date, { status: 'done' })
@@ -241,19 +258,20 @@ export function useHabitLogMutation(habitId: number) {
       queryClient: qc,
       mutationKey: ['habitLog'],
       cancel: [queryKeys.today],
-      snapshot: ({ action }) => {
-        const habit = qc.getQueryData<TodayResponse>(queryKeys.today)?.habits.items.find((h) => h.id === habitId)
+      snapshot: ({ date, action }) => {
+        const habit = readTodayHabit(qc, habitId, date)
         return habit ? { previous: habit.log, applied: applyLogAction(habit, habit.log, action) } : undefined
       },
-      apply: (_vars, snapshot) => {
-        if (snapshot) updateTodayLog(qc, habitId, snapshot.applied)
+      apply: ({ date }, snapshot) => {
+        if (snapshot) updateTodayLog(qc, habitId, date, snapshot.applied)
       },
-      isApplied: (_vars, snapshot) => {
-        const current = readTodayLog(qc, habitId)
+      isApplied: ({ date }, snapshot) => {
+        const current = readTodayLog(qc, habitId, date)
         return current !== undefined && sameLog(current, snapshot.applied)
       },
-      rollback: (_vars, snapshot) => updateTodayLog(qc, habitId, snapshot.previous),
-      errorMessage: (error) => (isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zapisać, spróbuj ponownie.'),
+      rollback: ({ date }, snapshot) => updateTodayLog(qc, habitId, date, snapshot.previous),
+      errorMessage: (error) =>
+        isApiError(error) && error.isNetwork ? 'Brak połączenia — nie zapisano zmian.' : 'Nie udało się zapisać, spróbuj ponownie.',
       invalidate: () => invalidateHabitData(qc),
     }),
   })

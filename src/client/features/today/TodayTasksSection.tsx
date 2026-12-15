@@ -17,9 +17,22 @@ export interface TodayTasksSectionProps {
   onOpen: (task: TaskDto) => void
   onAdd: () => void
   onCopyDay: () => void
+  /** „dziś” / „jutro” / „ten dzień” — do tekstów; domyślnie dziś. */
+  dayLabel?: string
+  /** Inny dzień niż dziś: bez zaległych i przenoszenia na jutro. */
+  isToday?: boolean
 }
 
-export function TodayTasksSection({ items, overdue, tags, onOpen, onAdd, onCopyDay }: TodayTasksSectionProps) {
+export function TodayTasksSection({
+  items,
+  overdue,
+  tags,
+  onOpen,
+  onAdd,
+  onCopyDay,
+  dayLabel = 'dziś',
+  isToday = true,
+}: TodayTasksSectionProps) {
   const move = useMoveManyToTomorrow()
   const [confirm, setConfirm] = useState(false)
   const openCount = [...items, ...overdue].filter((t) => t.status === 'todo').length
@@ -57,17 +70,17 @@ export function TodayTasksSection({ items, overdue, tags, onOpen, onAdd, onCopyD
       ) : null}
 
       {items.length > 0 ? (
-        <TaskList tasks={items} tags={tags} onOpen={onOpen} aria-label="Zadania na dziś" />
+        <TaskList tasks={items} tags={tags} onOpen={onOpen} aria-label={`Zadania na ${dayLabel}`} />
       ) : overdue.length === 0 ? (
         <EmptyState
-          title="Brak zadań na dziś"
+          title={`Brak zadań na ${dayLabel}`}
           description="Dodaj zadanie, żeby zaplanować dzień."
           icon={<Icon icon={ListTodo} size={24} />}
           action={<Button onClick={onAdd}>Dodaj zadanie</Button>}
         />
       ) : null}
 
-      {openCount > 0 ? (
+      {openCount > 0 && isToday ? (
         <Button variant="outline" className="w-full" onClick={() => setConfirm(true)}>
           Przenieś niezrobione na jutro
         </Button>

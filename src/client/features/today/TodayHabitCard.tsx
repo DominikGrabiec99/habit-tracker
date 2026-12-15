@@ -9,9 +9,13 @@ import { formatQuantity, formatStepLabel } from '@/client/features/habits/format
 import { useHabitLogMutation } from '@/client/features/habits/hooks'
 import { progressText } from './habitProgress'
 
+const FUTURE_HINT = 'Odhaczysz w tym dniu'
+
 export interface TodayHabitCardProps {
   habit: TodayHabit
   date: string
+  /** Przyszły dzień: karta tylko do podglądu (przycisk wyłączony). */
+  readOnly?: boolean
   onMore: (habit: TodayHabit) => void
 }
 
@@ -31,24 +35,26 @@ function MoreButton({ habit, onMore, light }: { habit: TodayHabit; onMore: (habi
   )
 }
 
-export function TodayHabitCard({ habit, date, onMore }: TodayHabitCardProps) {
+export function TodayHabitCard({ habit, date, readOnly = false, onMore }: TodayHabitCardProps) {
   const mutation = useHabitLogMutation(habit.id)
   const apply = (action: Parameters<typeof mutation.mutate>[0]['action']) => mutation.mutate({ date, action })
   return habit.type === 'quantity' && habit.target ? (
-    <QuantityCard habit={habit} onIncrement={() => apply({ type: 'increment' })} onMore={onMore} />
+    <QuantityCard habit={habit} readOnly={readOnly} onIncrement={() => apply({ type: 'increment' })} onMore={onMore} />
   ) : (
-    <BoolCard habit={habit} date={date} onToggle={() => apply({ type: 'toggle' })} onMore={onMore} />
+    <BoolCard habit={habit} date={date} readOnly={readOnly} onToggle={() => apply({ type: 'toggle' })} onMore={onMore} />
   )
 }
 
 function BoolCard({
   habit,
   date,
+  readOnly,
   onToggle,
   onMore,
 }: {
   habit: TodayHabit
   date: string
+  readOnly: boolean
   onToggle: () => void
   onMore: (habit: TodayHabit) => void
 }) {
@@ -70,7 +76,9 @@ function BoolCard({
       <button
         type="button"
         aria-pressed={done}
-        aria-label={label}
+        aria-label={readOnly ? `${label}, ${FUTURE_HINT.toLowerCase()}` : label}
+        title={readOnly ? FUTURE_HINT : undefined}
+        disabled={readOnly}
         onClick={onToggle}
         className={cn(
           'flex min-h-[104px] w-full flex-col items-start justify-between gap-3 rounded-card border p-3 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50',
@@ -103,6 +111,8 @@ function BoolCard({
               <>
                 <Icon icon={SkipForward} size={12} /> Pominięte
               </>
+            ) : readOnly ? (
+              FUTURE_HINT
             ) : (
               (text ?? ' ')
             )}
@@ -114,7 +124,17 @@ function BoolCard({
   )
 }
 
-function QuantityCard({ habit, onIncrement, onMore }: { habit: TodayHabit; onIncrement: () => void; onMore: (habit: TodayHabit) => void }) {
+function QuantityCard({
+  habit,
+  readOnly,
+  onIncrement,
+  onMore,
+}: {
+  habit: TodayHabit
+  readOnly: boolean
+  onIncrement: () => void
+  onMore: (habit: TodayHabit) => void
+}) {
   const target = habit.target ?? 1
   const unit = habit.unit ?? ''
   const step = habit.step ?? 1
@@ -157,6 +177,8 @@ function QuantityCard({ habit, onIncrement, onMore }: { habit: TodayHabit; onInc
         variant={reached ? 'secondary' : 'outline'}
         aria-label={`Dodaj ${stepLabel.slice(1)}: ${habit.name}`}
         onClick={onIncrement}
+        disabled={readOnly}
+        title={readOnly ? FUTURE_HINT : undefined}
         className="w-full"
       >
         {stepLabel}

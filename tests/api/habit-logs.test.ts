@@ -53,10 +53,10 @@ describe('PUT /api/habits/:id/logs/:date', () => {
     expect(((await res.json()) as { error: { field: string } }).error.field).toBe('value')
   })
 
-  it('accepts dates in today-7..today only', async () => {
+  it('accepts dates in today-30..today only', async () => {
     const h = await createHabit(cookie)
-    expect((await putLog(cookie, h.id, '2026-12-04', { status: 'done' })).status).toBe(200)
-    for (const date of ['2026-12-03', '2026-12-12']) {
+    expect((await putLog(cookie, h.id, '2026-11-11', { status: 'done' })).status).toBe(200)
+    for (const date of ['2026-11-10', '2026-12-12']) {
       const res = await putLog(cookie, h.id, date, { status: 'done' })
       expect(res.status).toBe(400)
       expect(((await res.json()) as { error: { field: string } }).error.field).toBe('date')

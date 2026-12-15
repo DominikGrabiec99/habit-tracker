@@ -2,6 +2,8 @@ export const queryKeys = {
   me: ['auth', 'me'] as const,
   setupStatus: ['setup', 'status'] as const,
   today: ['today'] as const,
+  /** Ekran „Dziś” dla dnia innego niż dziś (dziś ma klucz `today`). */
+  todayDay: (date: string) => ['today', date] as const,
   plan: ['plan'] as const,
   planDay: (date: string) => ['plan', 'day', date] as const,
   planCandidates: (date: string) => ['plan', 'candidates', date] as const,

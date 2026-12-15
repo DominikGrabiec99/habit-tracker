@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type InfiniteData, type QueryClient } from
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { queryKeys } from '@/client/lib/queryKeys'
+import { findInTodayQueries, patchTodayQueries } from '@/client/lib/todayCache'
 import { optimisticMutation } from '@/client/lib/optimisticMutation'
 import { saveErrorMessage } from '@/client/lib/messages'
 import { projectProgress } from '@/shared/projects'
@@ -107,7 +108,7 @@ type DonePages = InfiniteData<TasksDoneResponse, string | null>
 
 /** Łata zadanie we wszystkich zbuforowanych widokach (Dziś, lista, zrobione, szczegół). */
 function patchEverywhere(qc: QueryClient, id: number, fn: (task: TaskDto) => TaskDto, status?: TaskStatus) {
-  qc.setQueryData<TodayResponse>(queryKeys.today, (d) => (d ? patchToday(d, id, fn, status) : d))
+  patchTodayQueries(qc, (d) => patchToday(d, id, fn, status))
   qc.setQueryData<TasksListResponse>(queryKeys.tasksOpen, (d) => (d ? patchOpenList(d, id, fn) : d))
   qc.setQueriesData<DonePages>({ queryKey: queryKeys.tasksDoneAll }, (d) => (d ? patchDonePages(d, id, fn) : d))
   qc.setQueryData<TaskDetailResponse>(queryKeys.taskDetail(id), (d) => (d ? patchDetail(d, fn) : d))
@@ -115,11 +116,13 @@ function patchEverywhere(qc: QueryClient, id: number, fn: (task: TaskDto) => Tas
 }
 
 function readStatus(qc: QueryClient, id: number): TaskStatus | undefined {
-  const today = qc.getQueryData<TodayResponse>(queryKeys.today)
-  const fromToday = [...(today?.tasks.items ?? []), ...(today?.tasks.overdue ?? [])].find((t) => t.id === id)
-  if (fromToday) return fromToday.status
-  const fromPlan = today?.plan.items.find((i) => i.kind === 'task' && i.id === id)
-  if (fromPlan) return fromPlan.done ? 'done' : 'todo'
+  const fromToday = findInTodayQueries(qc, (d) => [...d.tasks.items, ...d.tasks.overdue].find((t) => t.id === id)?.status)
+  if (fromToday) return fromToday
+  const fromPlan = findInTodayQueries(qc, (d) => {
+    const item = d.plan.items.find((i) => i.kind === 'task' && i.id === id)
+    return item ? (item.done ? 'done' : 'todo') : undefined
+  })
+  if (fromPlan) return fromPlan
   const open = qc.getQueryData<TasksListResponse>(queryKeys.tasksOpen)?.items.find((t) => t.id === id)
   if (open) return open.status
   for (const [, data] of qc.getQueriesData<DonePages>({ queryKey: queryKeys.tasksDoneAll })) {
