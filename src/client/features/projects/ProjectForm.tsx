@@ -56,7 +56,7 @@ export function ProjectForm({ initialValues, pending, serverErrors, submitLabel,
           </p>
         ) : null}
       </div>
-      <FormField label="Termin" type="date" value={values.dueDate} onChange={(e) => patch({ dueDate: e.target.value })} error={errors['dueDate']} />
+      <FormField label="Termin" type="date" value={values.dueDate} onChange={(e) => patch({ dueDate: e.target.value })} error={errors['dueDate']} clearLabel="Wyczyść termin" onClear={() => patch({ dueDate: '' })} />
       <SelectField label="Status" value={values.status} onChange={(e) => patch({ status: e.target.value as ProjectFormValues['status'] })} error={errors['status']}>
         {PROJECT_STATUSES.map((s) => (
           <option key={s} value={s}>

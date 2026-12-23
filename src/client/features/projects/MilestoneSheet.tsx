@@ -78,6 +78,11 @@ function MilestoneSheetBody({ projectId, milestone, onOpenChange }: Omit<Milesto
             setClientErrors({})
           }}
           error={errors['dueDate']}
+          clearLabel="Wyczyść termin"
+          onClear={() => {
+            setDueDate('')
+            setClientErrors({})
+          }}
         />
         {errors['form'] ? (
           <p role="alert" className="text-sm text-destructive">

@@ -21,7 +21,9 @@ test('dodanie nawyku tak/nie: walidacja pustej nazwy przy polu, potem toast i wi
   await expect(dialog.getByLabel('Nazwa')).toHaveAttribute('aria-invalid', 'true')
 
   await dialog.getByLabel('Nazwa').fill(name)
-  await dialog.getByLabel('Przypomnienie (opcjonalnie)').fill('18:00')
+  await dialog.getByRole('switch', { name: 'Przypomnienie' }).click()
+  await expect(dialog.getByLabel('Godzina przypomnienia')).toHaveValue('20:00')
+  await dialog.getByLabel('Godzina przypomnienia').fill('18:00')
   await dialog.getByRole('button', { name: 'Dodaj nawyk' }).click()
 
   await expect(page.getByText('Dodano nawyk')).toBeVisible()
@@ -263,6 +265,7 @@ test('cele dotyku w formularzu: ikony, kolory, dni, Stepper „razy w tygodniu�
   for (const b of await dialog.getByRole('group', { name: 'Kolor nawyku' }).getByRole('button').all()) {
     await expectTouchTarget(b, 'kolor ' + (await b.getAttribute('aria-label')))
   }
+  await expectTouchTarget(dialog.getByLabel('Własny kolor'), 'Własny kolor')
   const days = await dialog.getByRole('toolbar', { name: 'Dni tygodnia' }).getByRole('button').all()
   expect(days).toHaveLength(7)
   for (const b of days) await expectTouchTarget(b, 'dzień ' + (await b.textContent()))
@@ -270,4 +273,82 @@ test('cele dotyku w formularzu: ikony, kolory, dni, Stepper „razy w tygodniu�
   await dialog.getByRole('radio', { name: 'X razy w tyg.' }).click()
   await expectTouchTarget(dialog.getByRole('button', { name: 'Mniej razy w tygodniu' }), 'Mniej razy')
   await expectTouchTarget(dialog.getByRole('button', { name: 'Więcej razy w tygodniu' }), 'Więcej razy')
+})
+
+test('wyłączenie przypomnienia w edycji zapisuje brak przypomnienia', async ({ page }, testInfo) => {
+  const name = testName(testInfo, 'Bez alarmu')
+  await seedHabit(page, { name })
+  await page.reload()
+  const edit = page.getByRole('button', { name: `Edytuj nawyk ${name}` })
+  const dialog = page.getByRole('dialog', { name: 'Edytuj nawyk' })
+  const reminder = dialog.getByRole('switch', { name: 'Przypomnienie' })
+  const row = page.getByRole('region', { name: 'Twoje nawyki' }).getByRole('button', { name })
+
+  await edit.click()
+  await reminder.click()
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(row).toContainText('codziennie, 20:00')
+
+  await edit.click()
+  await expect(reminder).toBeChecked()
+  await reminder.click()
+  await expect(dialog.getByLabel('Godzina przypomnienia')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(row).not.toContainText('20:00')
+
+  await page.reload()
+  await edit.click()
+  await expect(reminder).not.toBeChecked()
+})
+
+test('nawyk z emoji i nowym kolorem jest widoczny na Dziś i liście', async ({ page }, testInfo) => {
+  const name = testName(testInfo, 'Gitara')
+  await page.getByRole('button', { name: 'Nowy nawyk' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Nowy nawyk' })
+  await dialog.getByLabel('Nazwa').fill(name)
+
+  await dialog.getByLabel('lub wpisz emoji').fill('🎸🎸')
+  await expect(dialog.getByText('Wpisz dokładnie jedno emoji.')).toBeVisible()
+  await dialog.getByLabel('lub wpisz emoji').fill('🎸')
+  await expect(dialog.getByRole('button', { name: 'Emoji 🎸' })).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: 'Pokaż więcej ikon' }).click()
+  await expect(dialog.getByRole('button', { name: 'Rower' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Indygo' }).click()
+  await expect(dialog.getByRole('button', { name: 'Indygo' })).toHaveAttribute('aria-pressed', 'true')
+  if (testInfo.project.name === 'mobile') {
+    await dialog.getByRole('group', { name: 'Ikona nawyku' }).scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'habit-form-icons')
+  }
+  await dialog.getByRole('button', { name: 'Dodaj nawyk' }).click()
+
+  await expect(page).toHaveURL(/\/today$/)
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Dziś', level: 1 })).toBeVisible()
+  await expect(page.getByText('🎸', { exact: true })).toBeVisible()
+  await page.goto('/habits')
+  await expect(page.getByRole('region', { name: 'Twoje nawyki' }).getByText('🎸', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: `Edytuj nawyk ${name}` }).click()
+  const edit = page.getByRole('dialog', { name: 'Edytuj nawyk' })
+  await expect(edit.getByLabel('lub wpisz emoji')).toHaveValue('🎸')
+  await expect(edit.getByRole('button', { name: 'Indygo' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('własny kolor z pickera: zaznaczony w formularzu i widoczny na karcie', async ({ page }, testInfo) => {
+  const name = testName(testInfo, 'Kolorowy')
+  await page.getByRole('button', { name: 'Nowy nawyk' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Nowy nawyk' })
+  await dialog.getByLabel('Nazwa').fill(name)
+  await dialog.getByLabel('Własny kolor').fill('#ffdd00')
+  await expect(dialog.getByLabel('Własny kolor (wybrany #ffdd00)')).toHaveValue('#ffdd00')
+  await dialog.getByRole('button', { name: 'Dodaj nawyk' }).click()
+  await expect(page).toHaveURL(/\/today$/)
+
+  await page.goto('/habits')
+  const badge = page.getByRole('region', { name: 'Twoje nawyki' }).locator('span[style*="background-color"].rounded-ctl')
+  await expect(badge).toHaveCSS('background-color', 'rgb(255, 221, 0)')
+  await expect(badge).toHaveCSS('color', 'rgb(0, 0, 0)')
+  await page.getByRole('button', { name: `Edytuj nawyk ${name}` }).click()
+  await expect(page.getByRole('dialog', { name: 'Edytuj nawyk' }).getByLabel('Własny kolor (wybrany #ffdd00)')).toBeAttached()
 })

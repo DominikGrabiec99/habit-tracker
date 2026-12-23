@@ -55,6 +55,25 @@
   --border: var(--color-border);
   --input: var(--color-border);
   --ring: var(--color-info);
+
+  /* Kolory nawyków i tagów (kontrast >= 3:1 z kartą i z ikoną `--habit-foreground`). */
+  --habit-foreground: #ffffff;
+  --habit-green: #2f6b4f;
+  --habit-blue: #2c6a9a;
+  --habit-teal: #0e7090;
+  --habit-purple: #6941c6;
+  --habit-pink: #c11574;
+  --habit-red: #b42318;
+  --habit-orange: #b54708;
+  --habit-graphite: #475467;
+  --habit-amber: #a96b00;
+  --habit-lime: #4d7c0f;
+  --habit-emerald: #047857;
+  --habit-cyan: #0784a5;
+  --habit-indigo: #4338ca;
+  --habit-violet: #86198f;
+  --habit-rose: #e11d48;
+  --habit-brown: #8b5e3c;
 }
 
 /*
@@ -85,6 +104,24 @@
   --primary-hover: #6cc49d;
   --destructive-foreground: #1b1e1c;
   --input: #6b736e;
+
+  --habit-foreground: #121413;
+  --habit-green: #4fae85;
+  --habit-blue: #5fa3d8;
+  --habit-teal: #35b0ce;
+  --habit-purple: #a78bfa;
+  --habit-pink: #f472b6;
+  --habit-red: #f27066;
+  --habit-orange: #f2945a;
+  --habit-graphite: #98a2b3;
+  --habit-amber: #e5b143;
+  --habit-lime: #94c94a;
+  --habit-emerald: #34d399;
+  --habit-cyan: #67e8f9;
+  --habit-indigo: #818cf8;
+  --habit-violet: #d98be0;
+  --habit-rose: #fb7185;
+  --habit-brown: #c79a74;
 }
 
 @theme inline {

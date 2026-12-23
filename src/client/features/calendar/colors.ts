@@ -18,6 +18,14 @@ const TONES: Record<HabitColorKey, BlockTone> = {
   red: { background: '#FBE5E2', color: '#86190F', accent: '#B42318' },
   orange: { background: '#FDEBD9', color: '#7A3004', accent: '#B54708' },
   graphite: { background: '#E8EBEF', color: '#2F3A4B', accent: '#475467' },
+  amber: { background: '#FBF0D5', color: '#6B4400', accent: '#A96B00' },
+  lime: { background: '#ECF5DC', color: '#33530A', accent: '#4D7C0F' },
+  emerald: { background: '#DDF3EA', color: '#04503A', accent: '#047857' },
+  cyan: { background: '#DDF3F9', color: '#055268', accent: '#0784A5' },
+  indigo: { background: '#E6E6FB', color: '#2B2483', accent: '#4338CA' },
+  violet: { background: '#F6E4F8', color: '#6B1472', accent: '#86198F' },
+  rose: { background: '#FDE4E9', color: '#8E1030', accent: '#E11D48' },
+  brown: { background: '#F3E9E1', color: '#5A3B25', accent: '#8B5E3C' },
 }
 
 export const DEFAULT_TONE: BlockTone = TONES.green
@@ -32,17 +40,4 @@ export function toneFor(tagIds: readonly number[], tags: readonly TagDto[], done
   const first = tagIds[0]
   const tag = first === undefined ? undefined : tags.find((t) => t.id === first)
   return (tag && (TONES as Record<string, BlockTone | undefined>)[tag.color]) || DEFAULT_TONE
-}
-
-function luminance(hex: string): number {
-  const channels = [1, 3, 5].map((i) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * (channels[0] ?? 0) + 0.7152 * (channels[1] ?? 0) + 0.0722 * (channels[2] ?? 0)
-}
-
-export function contrastRatio(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05)
 }

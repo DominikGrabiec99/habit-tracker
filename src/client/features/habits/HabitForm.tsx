@@ -1,16 +1,18 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/client/components/atoms/Button'
-import { Icon } from '@/client/components/atoms/Icon'
+import { Label } from '@/client/components/atoms/Label'
+import { Switch } from '@/client/components/atoms/Switch'
 import { ToggleGroup, ToggleGroupItem } from '@/client/components/atoms/ToggleGroup'
 import { FormField } from '@/client/components/molecules/FormField'
 import { Stepper } from '@/client/components/molecules/Stepper'
-import { cn } from '@/client/lib/utils'
-import { HABIT_COLORS, HABIT_ICONS } from '@/shared/habits'
 import type { HabitInput } from '@/shared/schemas/habits'
-import { HABIT_COLOR_SWATCHES, HABIT_ICON_COMPONENTS } from './catalog'
+import { ColorPicker } from './ColorPicker'
 import { DAY_TOGGLE_PL } from './format'
+import { IconPicker } from './IconPicker'
 import { NUTRITION_TEMPLATES, applyNutritionTemplate } from './templates'
 import { emptyFormValues, validateHabitForm, type HabitFormErrors, type HabitFormValues } from './habitFormModel'
+
+const DEFAULT_REMINDER_TIME = '20:00'
 
 function Group({ legend, error, hint, children }: { legend: string; error?: string; hint?: string; children: ReactNode }) {
   return (
@@ -44,6 +46,7 @@ export function HabitForm({ initialValues, editing, pending, serverErrors, categ
   const [values, setValues] = useState<HabitFormValues>(initialValues ?? emptyFormValues())
   const [clientErrors, setClientErrors] = useState<HabitFormErrors>({})
   const errors: HabitFormErrors = { ...serverErrors, ...clientErrors }
+  const reminderId = useId()
   const set = <K extends keyof HabitFormValues>(key: K, value: HabitFormValues[K]) => {
     setValues((v) => ({ ...v, [key]: value }))
     setClientErrors({})
@@ -143,68 +146,38 @@ export function HabitForm({ initialValues, editing, pending, serverErrors, categ
         ) : null}
       </Group>
 
-      <div className="flex flex-col gap-1.5">
-        <FormField
-          label="Przypomnienie (opcjonalnie)"
-          type="time"
-          value={values.reminderTime}
-          onChange={(e) => set('reminderTime', e.target.value)}
-          error={errors['reminderTime']}
-          hint="Powiadomienie push pojawi się po włączeniu powiadomień w Ustawieniach."
-        />
-        {values.reminderTime ? (
-          <Button variant="ghost" className="self-start" onClick={() => set('reminderTime', '')}>
-            Usuń przypomnienie
-          </Button>
+      <div className="flex flex-col gap-2">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <div className="min-w-0">
+            <Label htmlFor={reminderId}>Przypomnienie</Label>
+            <p className="text-sm text-muted-foreground">Powiadomienie push pojawi się po włączeniu powiadomień w Ustawieniach.</p>
+          </div>
+          <Switch
+            id={reminderId}
+            checked={values.reminderEnabled}
+            onCheckedChange={(enabled) => {
+              setValues((v) => ({ ...v, reminderEnabled: enabled, reminderTime: v.reminderTime || DEFAULT_REMINDER_TIME }))
+              setClientErrors({})
+            }}
+          />
+        </div>
+        {values.reminderEnabled ? (
+          <FormField
+            label="Godzina przypomnienia"
+            type="time"
+            value={values.reminderTime}
+            onChange={(e) => set('reminderTime', e.target.value)}
+            error={errors['reminderTime']}
+          />
         ) : null}
       </div>
 
       <Group legend="Ikona" error={errors['icon']}>
-        <div role="group" aria-label="Ikona nawyku" className="grid grid-cols-5 gap-2">
-          {HABIT_ICONS.map((key) => {
-            const { icon, label } = HABIT_ICON_COMPONENTS[key]
-            const selected = values.icon === key
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-label={label}
-                aria-pressed={selected}
-                onClick={() => set('icon', key)}
-                className={cn(
-                  'flex size-11 items-center justify-center justify-self-center rounded-ctl border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                  selected ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-muted',
-                )}
-              >
-                <Icon icon={icon} size={20} />
-              </button>
-            )
-          })}
-        </div>
+        <IconPicker value={values.icon} onChange={(icon) => set('icon', icon)} />
       </Group>
 
       <Group legend="Kolor" error={errors['color']}>
-        <div role="group" aria-label="Kolor nawyku" className="flex flex-wrap gap-2">
-          {HABIT_COLORS.map((key) => {
-            const { hex, label } = HABIT_COLOR_SWATCHES[key]
-            const selected = values.color === key
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-label={label}
-                aria-pressed={selected}
-                onClick={() => set('color', key)}
-                className={cn(
-                  'flex size-11 items-center justify-center rounded-full border-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                  selected ? 'border-foreground' : 'border-transparent',
-                )}
-              >
-                <span className="size-7 rounded-full" style={{ backgroundColor: hex }} />
-              </button>
-            )
-          })}
-        </div>
+        <ColorPicker value={values.color} onChange={(color) => set('color', color)} />
       </Group>
 
       <div>
