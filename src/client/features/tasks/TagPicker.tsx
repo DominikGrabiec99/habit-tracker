@@ -63,7 +63,7 @@ export function TagPicker({ tags, selected, onChange, error }: TagPickerProps) {
               <span
                 aria-hidden="true"
                 className="size-2.5 rounded-full"
-                style={{ backgroundColor: HABIT_COLOR_SWATCHES[tag.color as HabitColorKey]?.hex ?? '#5C5F63' }}
+                style={{ backgroundColor: HABIT_COLOR_SWATCHES[tag.color as HabitColorKey]?.color ?? '#5C5F63' }}
               />
               {tag.name}
             </button>
@@ -108,7 +108,7 @@ export function TagPicker({ tags, selected, onChange, error }: TagPickerProps) {
                   color === key ? 'border-foreground' : 'border-transparent',
                 )}
               >
-                <span className="size-6 rounded-full" style={{ backgroundColor: HABIT_COLOR_SWATCHES[key].hex }} />
+                <span className="size-6 rounded-full" style={{ backgroundColor: HABIT_COLOR_SWATCHES[key].color }} />
               </button>
             ))}
           </div>

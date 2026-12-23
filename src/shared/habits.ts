@@ -21,11 +21,52 @@ export const HABIT_ICONS = [
   'code-xml',
   'heart',
   'cigarette-off',
+  'bike',
+  'waves',
+  'mountain',
+  'timer',
+  'alarm-clock',
+  'sunrise',
+  'shower-head',
+  'utensils',
+  'carrot',
+  'cup-soda',
+  'candy-off',
+  'wine-off',
+  'phone-off',
+  'tv',
+  'music',
+  'guitar',
+  'palette',
+  'camera',
+  'graduation-cap',
+  'notebook-pen',
+  'wallet',
+  'piggy-bank',
+  'house',
+  'brush-cleaning',
+  'smile',
+  'flower',
+  'dog',
+  'baby',
+  'users',
+  'hand-heart',
+  'sparkles',
 ] as const
 export type HabitIconKey = (typeof HABIT_ICONS)[number]
 
-export const HABIT_COLORS = ['green', 'blue', 'teal', 'purple', 'pink', 'red', 'orange', 'graphite'] as const
+export const HABIT_COLORS = ['green', 'blue', 'teal', 'purple', 'pink', 'red', 'orange', 'graphite', 'amber', 'lime', 'emerald', 'cyan', 'indigo', 'violet', 'rose', 'brown'] as const
 export type HabitColorKey = (typeof HABIT_COLORS)[number]
+
+/** Jedna sekwencja emoji: piktogram (z wariantem, tonem skóry, tagami; łączony ZWJ), flaga albo keycap. */
+const PICTOGRAPH = String.raw`\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?[\u{E0020}-\u{E007F}]*`
+const SINGLE_EMOJI = new RegExp(String.raw`^(?:${PICTOGRAPH}(?:\u200D${PICTOGRAPH})*|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)$`, 'u')
+/** Limit długości emoji (jednostki UTF-16) — mieści m.in. rodziny i pary z tonami skóry. */
+const EMOJI_MAX_LENGTH = 16
+
+export function isSingleEmoji(value: string): boolean {
+  return value.length <= EMOJI_MAX_LENGTH && SINGLE_EMOJI.test(value)
+}
 
 const HEATMAP_WEEKS = 12
 export const HEATMAP_DAYS = HEATMAP_WEEKS * 7

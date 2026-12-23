@@ -77,6 +77,26 @@ describe('PUT /api/habits/:id', () => {
     expect(((await res.json()) as { habit: Record<string, unknown> }).habit).toMatchObject({ name: 'Nowa nazwa', schedule: { type: 'per_week', times: 2 } })
   })
 
+  it('accepts an emoji icon on create and update, and clears the reminder with null', async () => {
+    const h = await createHabit(cookie, { icon: '🏃🏽‍♀️', color: 'indigo', reminderTime: '20:00' })
+    expect(h).toMatchObject({ icon: '🏃🏽‍♀️', color: 'indigo', reminderTime: '20:00' })
+    const res = await call(`/api/habits/${h.id}`, { method: 'PUT', cookie, body: { ...BOOL_HABIT, icon: '🎸', reminderTime: null } })
+    expect(res.status).toBe(200)
+    const detail = (await (await call(`/api/habits/${h.id}`, { cookie })).json()) as { habit: Record<string, unknown> }
+    expect(detail.habit).toMatchObject({ icon: '🎸', reminderTime: null })
+    const two = await call('/api/habits', { cookie, body: { ...BOOL_HABIT, icon: '🎸🎸' } })
+    expect(two.status).toBe(400)
+    expect(((await two.json()) as { error: { field: string } }).error.field).toBe('icon')
+  })
+
+  it('stores a custom hex color lowercased and rejects other color formats', async () => {
+    const h = await createHabit(cookie, { color: '#FF8800' })
+    expect(h.color).toBe('#ff8800')
+    const res = await call(`/api/habits/${h.id}`, { method: 'PUT', cookie, body: { ...BOOL_HABIT, color: '#fff' } })
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as { error: { field: string } }).error.field).toBe('color')
+  })
+
   it('rejects a type change with field "type"', async () => {
     const h = await createHabit(cookie)
     const res = await call(`/api/habits/${h.id}`, { method: 'PUT', cookie, body: WATER_HABIT })
@@ -86,7 +106,7 @@ describe('PUT /api/habits/:id', () => {
 
   it('returns 400 for invalid body, 404 for missing, 401 without session', async () => {
     const h = await createHabit(cookie)
-    expect((await call(`/api/habits/${h.id}`, { method: 'PUT', cookie, body: { ...BOOL_HABIT, icon: 'bike' } })).status).toBe(400)
+    expect((await call(`/api/habits/${h.id}`, { method: 'PUT', cookie, body: { ...BOOL_HABIT, icon: 'nope' } })).status).toBe(400)
     const missing = await call('/api/habits/9999', { method: 'PUT', cookie, body: BOOL_HABIT })
     expect(missing.status).toBe(404)
     expect(((await missing.json()) as { error: { message: string } }).error.message).toBe('Nie znaleziono nawyku.')

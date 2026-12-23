@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_TONES, contrastRatio, DEFAULT_TONE, DONE_TONE, toneFor } from './colors'
+import { contrastRatio } from '@/client/lib/color'
+import { ALL_TONES, DEFAULT_TONE, DONE_TONE, toneFor } from './colors'
 import { formatRange, navLabels, weekdayAbbr } from './format'
 import {
   clampStart,

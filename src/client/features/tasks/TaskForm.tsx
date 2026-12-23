@@ -69,23 +69,18 @@ export function TaskForm({ initialValues, tags, goals, projects, pending, server
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <FormField
-          label="Data"
-          type="date"
-          value={values.date}
-          onChange={(e) => {
-            const date = e.target.value
-            patch(date === '' ? { date, startTime: '', durationMin: '', recurrence: 'none' } : { date })
-          }}
-          error={errors['date']}
-        />
-        {hasDate ? (
-          <Button variant="ghost" className="self-start" onClick={() => patch({ date: '', startTime: '', durationMin: '', recurrence: 'none' })}>
-            Wyczyść datę
-          </Button>
-        ) : null}
-      </div>
+      <FormField
+        label="Data"
+        type="date"
+        value={values.date}
+        onChange={(e) => {
+          const date = e.target.value
+          patch(date === '' ? { date, startTime: '', durationMin: '', recurrence: 'none' } : { date })
+        }}
+        error={errors['date']}
+        clearLabel="Wyczyść datę"
+        onClear={() => patch({ date: '', startTime: '', durationMin: '', recurrence: 'none' })}
+      />
 
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
         <FormField
@@ -95,6 +90,8 @@ export function TaskForm({ initialValues, tags, goals, projects, pending, server
           disabled={!hasDate}
           onChange={(e) => patch(e.target.value === '' ? { startTime: '', durationMin: '' } : { startTime: e.target.value })}
           error={errors['startTime']}
+          clearLabel="Wyczyść godzinę"
+          onClear={() => patch({ startTime: '', durationMin: '' })}
         />
         <FormField
           label="Czas trwania (min)"

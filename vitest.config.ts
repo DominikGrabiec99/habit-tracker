@@ -15,6 +15,8 @@ export default defineConfig(async () => {
       }),
     ],
     test: {
+      // Test kontrastu czyta tokeny z CSS (`?raw`) — bez tego Vitest podstawia pusty moduł.
+      css: { include: [/tokens\.css/] },
       include: ['tests/api/**/*.test.ts', 'src/**/*.test.ts', 'scripts/**/*.test.ts'],
       setupFiles: ['./tests/setup/apply-migrations.ts'],
     },

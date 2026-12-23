@@ -27,11 +27,21 @@ describe('validateHabitForm', () => {
     expect('errors' in r && r.errors['schedule.days']).toBe('Wybierz co najmniej jeden dzień.')
   })
 
+  it('sends a null reminder when the switch is off, even if a time is remembered', () => {
+    const base = { ...emptyFormValues(), name: 'x', reminderTime: '18:00' }
+    const off = validateHabitForm(base)
+    expect('input' in off && off.input.reminderTime).toBeNull()
+    const on = validateHabitForm({ ...base, reminderEnabled: true })
+    expect('input' in on && on.input.reminderTime).toBe('18:00')
+    const empty = validateHabitForm({ ...base, reminderEnabled: true, reminderTime: '' })
+    expect('errors' in empty && empty.errors['reminderTime']).toBeTruthy()
+  })
+
   it('roundtrips a habit into form values', () => {
     const values = valuesFromHabit({
       id: 1, name: 'Woda', icon: 'droplet', color: 'blue', category: null, type: 'quantity', target: 2.5, unit: 'l', step: 0.5,
       schedule: { type: 'per_week', times: 2 }, reminderTime: '18:00', sort: 1, startDate: '2026-12-11', archivedAt: null,
     })
-    expect(values).toMatchObject({ target: '2,5', step: '0,5', scheduleType: 'per_week', times: 2, reminderTime: '18:00' })
+    expect(values).toMatchObject({ target: '2,5', step: '0,5', scheduleType: 'per_week', times: 2, reminderEnabled: true, reminderTime: '18:00' })
   })
 })

@@ -55,7 +55,7 @@ describe('habitInputSchema', () => {
 
   it('rejects bad time, unknown icon and too long category', () => {
     expect(habitInputSchema.safeParse({ ...bool, reminderTime: '25:00' }).success).toBe(false)
-    expect(habitInputSchema.safeParse({ ...bool, icon: 'bike' }).success).toBe(false)
+    expect(habitInputSchema.safeParse({ ...bool, icon: 'nope' }).success).toBe(false)
     expect(habitInputSchema.safeParse({ ...bool, category: 'x'.repeat(31) }).success).toBe(false)
   })
 })
@@ -73,5 +73,30 @@ describe('habitLogInputSchema / reorderSchema', () => {
     expect(reorderSchema.safeParse({ ids: [1, 2, 3] }).success).toBe(true)
     expect(reorderSchema.safeParse({ ids: [1, 1] }).success).toBe(false)
     expect(reorderSchema.safeParse({ ids: [] }).success).toBe(false)
+  })
+})
+
+describe('habit icon', () => {
+  const icon = (value: string) => habitInputSchema.safeParse({ ...bool, icon: value }).success
+
+  it('accepts a lucide key or exactly one emoji', () => {
+    for (const ok of ['bike', 'check', '🎸', '❤️', '👍🏽', '👨‍👩‍👧‍👦', '🏃🏽‍♀️', '🇵🇱', '1️⃣']) expect(icon(ok), ok).toBe(true)
+  })
+
+  it('rejects two emoji, text and mixes', () => {
+    for (const bad of ['', '🎸🎸', '👍 👍', 'abc', 'a', '7', '🎸a', '🇵', '\u200D']) expect(icon(bad), bad).toBe(false)
+  })
+})
+
+describe('habit color', () => {
+  const parse = (color: string) => habitInputSchema.safeParse({ ...bool, color })
+
+  it('accepts a palette key or #rrggbb, lowercased', () => {
+    expect(parse('indigo').data?.color).toBe('indigo')
+    expect(parse('#FF8800').data?.color).toBe('#ff8800')
+  })
+
+  it('rejects other formats', () => {
+    for (const bad of ['#fff', 'red-ish', 'black', '#GGGGGG', 'ff8800', '#ff880000', '']) expect(parse(bad).success, bad).toBe(false)
   })
 })

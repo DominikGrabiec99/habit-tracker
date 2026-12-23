@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { daySchema, timeSchema } from './common'
-import { HABIT_COLORS, HABIT_ICONS } from '../habits'
+import { HABIT_COLORS, HABIT_ICONS, isSingleEmoji } from '../habits'
 import { VALUES_RANGES } from '../habitValues'
 
 const decimal = z.preprocess(
@@ -33,10 +33,27 @@ const reminderTime = timeSchema
   .nullish()
   .transform((v) => v ?? null)
 
+/** Klucz ikony lucide albo dokładnie jedno emoji. */
+const icon = z
+  .string()
+  .refine((v) => (HABIT_ICONS as readonly string[]).includes(v) || isSingleEmoji(v), 'Wybierz ikonę albo wpisz jedno emoji.')
+
+/** Klucz z palety albo własny kolor `#rrggbb` (zapisywany małymi literami). */
+const color = z.union(
+  [
+    z.enum(HABIT_COLORS),
+    z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/i)
+      .transform((v) => v.toLowerCase()),
+  ],
+  'Wybierz kolor.',
+)
+
 const base = {
   name,
-  icon: z.enum(HABIT_ICONS),
-  color: z.enum(HABIT_COLORS),
+  icon,
+  color,
   category,
   reminderTime,
   schedule: scheduleSchema,

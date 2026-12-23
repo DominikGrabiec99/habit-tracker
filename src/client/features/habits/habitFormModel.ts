@@ -1,5 +1,4 @@
 import { habitInputSchema, type HabitDto, type HabitInput } from '@/shared/schemas/habits'
-import type { HabitColorKey, HabitIconKey } from '@/shared/habits'
 
 export interface HabitFormValues {
   name: string
@@ -10,9 +9,13 @@ export interface HabitFormValues {
   scheduleType: 'daily' | 'weekdays' | 'per_week'
   days: number[]
   times: number
+  reminderEnabled: boolean
+  /** Zachowywana po wyłączeniu przełącznika, żeby ponowne włączenie przywróciło godzinę. */
   reminderTime: string
-  icon: HabitIconKey
-  color: HabitColorKey
+  /** Klucz z `HABIT_ICONS` albo emoji. */
+  icon: string
+  /** Klucz z `HABIT_COLORS` albo własny `#rrggbb`. */
+  color: string
   category: string
 }
 
@@ -28,6 +31,7 @@ export function emptyFormValues(): HabitFormValues {
     scheduleType: 'daily',
     days: [0, 1, 2, 3, 4],
     times: 3,
+    reminderEnabled: false,
     reminderTime: '',
     icon: 'check',
     color: 'green',
@@ -49,9 +53,10 @@ export function valuesFromHabit(habit: HabitDto): HabitFormValues {
     scheduleType: habit.schedule.type,
     days: habit.schedule.type === 'weekdays' ? habit.schedule.days : base.days,
     times: habit.schedule.type === 'per_week' ? habit.schedule.times : base.times,
+    reminderEnabled: habit.reminderTime !== null,
     reminderTime: habit.reminderTime ?? '',
-    icon: habit.icon as HabitIconKey,
-    color: habit.color as HabitColorKey,
+    icon: habit.icon,
+    color: habit.color,
     category: habit.category ?? '',
   }
 }
@@ -68,7 +73,7 @@ function toRaw(v: HabitFormValues) {
     icon: v.icon,
     color: v.color,
     category: v.category,
-    reminderTime: v.reminderTime === '' ? null : v.reminderTime,
+    reminderTime: v.reminderEnabled ? v.reminderTime : null,
     schedule,
   }
   return v.type === 'bool'
