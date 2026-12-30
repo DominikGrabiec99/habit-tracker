@@ -13,6 +13,10 @@ export const OVERDUE_TODAY_LIMIT = 100
 /** Najwięcej zadań kopiowanych jednym „Skopiuj dzień”. */
 export const COPY_DAY_LIMIT = 100
 export const DONE_PAGE_SIZE = 30
+/** Lista zadań bez daty do wybrania w arkuszu dodawania. */
+export const BACKLOG_LIMIT = 100
+/** Najwięcej zadań planowanych jednym żądaniem `schedule-many`. */
+export const SCHEDULE_MANY_LIMIT = 50
 
 export const TAG_COLORS = HABIT_COLORS
 export type Recurrence =

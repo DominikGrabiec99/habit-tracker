@@ -7,7 +7,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/client/components/atoms/ToggleGr
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/client/components/organisms/Sheet'
 import { isApiError } from '@/client/lib/api'
 import { addDays, todayInWarsaw } from '@/client/lib/date'
+import { PLAN_MAX_DAYS_AHEAD } from '@/shared/goals'
 import { taskInputSchema } from '@/shared/schemas/tasks'
+import { BacklogPicker } from './BacklogPicker'
 import { formatTaskMeta } from './format'
 import { useCreateTask } from './hooks'
 
@@ -27,13 +29,17 @@ export interface QuickAddSheetProps {
   onMoreOptions: (draft: TaskDraft) => void
   /** Stały termin (np. z kalendarza): zastępuje wybór Dziś / Jutro / Bez daty. */
   initial?: { date: string; startTime: string | null } | undefined
+  /** Kontekst dnia: pod formularzem pojawia się lista zadań bez daty do zaplanowania. */
+  backlogDate?: string | undefined
 }
 
-export function QuickAddSheet({ open, onOpenChange, onMoreOptions, initial }: QuickAddSheetProps) {
+export function QuickAddSheet({ open, onOpenChange, onMoreOptions, initial, backlogDate }: QuickAddSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
-        {open ? <QuickAddBody onOpenChange={onOpenChange} onMoreOptions={onMoreOptions} initial={initial} /> : null}
+        {open ? (
+          <QuickAddBody onOpenChange={onOpenChange} onMoreOptions={onMoreOptions} initial={initial} backlogDate={backlogDate} />
+        ) : null}
       </SheetContent>
     </Sheet>
   )
@@ -44,7 +50,20 @@ function dateFor(when: When): string | null {
   return when === 'today' ? today : when === 'tomorrow' ? addDays(today, 1) : null
 }
 
-function QuickAddBody({ onOpenChange, onMoreOptions, initial }: Pick<QuickAddSheetProps, 'onOpenChange' | 'onMoreOptions' | 'initial'>) {
+/** Dzień dla listy bez daty: termin z kontekstu albo z przełącznika („Bez daty” = dzień kontekstu); tylko dziś … +30. */
+function backlogTarget(backlogDate: string | undefined, initialDate: string | undefined, when: When): string | null {
+  if (backlogDate === undefined) return null
+  const target = initialDate ?? dateFor(when) ?? backlogDate
+  const today = todayInWarsaw()
+  return target >= today && target <= addDays(today, PLAN_MAX_DAYS_AHEAD) ? target : null
+}
+
+function QuickAddBody({
+  onOpenChange,
+  onMoreOptions,
+  initial,
+  backlogDate,
+}: Pick<QuickAddSheetProps, 'onOpenChange' | 'onMoreOptions' | 'initial' | 'backlogDate'>) {
   const create = useCreateTask()
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState<When>('today')
@@ -59,6 +78,7 @@ function QuickAddBody({ onOpenChange, onMoreOptions, initial }: Pick<QuickAddShe
         : 'Nie udało się dodać zadania.'
     : null
   const shownError = error ?? serverError
+  const target = backlogTarget(backlogDate, initial?.date, when)
 
   const draft = (): TaskDraft => ({
     title,
@@ -132,6 +152,7 @@ function QuickAddBody({ onOpenChange, onMoreOptions, initial }: Pick<QuickAddShe
           Więcej opcji
         </Button>
       </form>
+      {target ? <BacklogPicker date={target} keepOpen={title.trim() !== ''} onClose={() => onOpenChange(false)} /> : null}
     </>
   )
 }

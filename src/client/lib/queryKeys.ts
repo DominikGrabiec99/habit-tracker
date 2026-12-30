@@ -13,6 +13,7 @@ export const queryKeys = {
   habitValues: (id: number, range: string) => ['habits', 'values', id, range] as const,
   tasks: ['tasks'] as const,
   tasksOpen: ['tasks', 'open'] as const,
+  tasksBacklog: ['tasks', 'backlog'] as const,
   tasksDone: (tagId: number | null) => ['tasks', 'done', tagId] as const,
   tasksDoneAll: ['tasks', 'done'] as const,
   taskDetail: (id: number) => ['tasks', 'detail', id] as const,

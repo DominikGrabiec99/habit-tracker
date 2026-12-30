@@ -6,6 +6,7 @@ import { findProject } from '@/db/queries/projects'
 import { scheduleTaskQuery } from '@/db/queries/calendar'
 import { allTagsQuery } from '@/db/queries/tags'
 import {
+  backlogQuery,
   completeRecurringStatements,
   copyDayStatements,
   copySourceQuery,
@@ -23,6 +24,7 @@ import {
   openTasksQuery,
   parseDoneCursor,
   rowRecurrence,
+  scheduleManyQuery,
   setStatusQuery,
   setTagsQueries,
   subtaskStatsQuery,
@@ -45,6 +47,8 @@ import {
   copyDaySchema,
   doneQuerySchema,
   moveToTomorrowSchema,
+  scheduleManySchema,
+  type TasksBacklogResponse,
   subtaskInputSchema,
   taskInputSchema,
   taskStatusSchema,
@@ -53,7 +57,7 @@ import {
   type TasksDoneResponse,
   type TasksListResponse,
 } from '@/shared/schemas/tasks'
-import { COPY_DAY_LIMIT, DONE_PAGE_SIZE, MAX_SUBTASKS, nextOccurrence, OPEN_TASKS_LIMIT } from '@/shared/tasks'
+import { BACKLOG_LIMIT, COPY_DAY_LIMIT, DONE_PAGE_SIZE, MAX_SUBTASKS, nextOccurrence, OPEN_TASKS_LIMIT } from '@/shared/tasks'
 import type { AppEnv } from '../env'
 import { AppError, parseJson, parseQuery } from '../middleware/errors'
 
@@ -94,6 +98,28 @@ taskRoutes.get('/done', async (c) => {
     nextCursor: rows.length > DONE_PAGE_SIZE && last ? doneCursor(last) : null,
   }
   return c.json(body)
+})
+
+taskRoutes.get('/backlog', async (c) => {
+  const db = getDb(c.env.DB)
+  const [rows, tags] = await db.batch([backlogQuery(db), allTagsQuery(db)])
+  const body: TasksBacklogResponse = {
+    items: rows.slice(0, BACKLOG_LIMIT).map(toTaskDto),
+    tags,
+    truncated: rows.length > BACKLOG_LIMIT,
+  }
+  return c.json(body)
+})
+
+/** Planuje wiele zadań bez daty na dzień (dziś … dziś + 30) albo cofa je na listę (`date: null`). */
+taskRoutes.post('/schedule-many', async (c) => {
+  const { ids, date } = await parseJson(c, scheduleManySchema)
+  const today = todayInWarsaw()
+  if (date !== null && (date < today || date > addDays(today, PLAN_MAX_DAYS_AHEAD))) {
+    throw invalid(`Wybierz dzień od dziś do ${PLAN_MAX_DAYS_AHEAD} dni naprzód.`, 'date')
+  }
+  const updated = await scheduleManyQuery(getDb(c.env.DB), ids, date, nowIso())
+  return c.json({ updated: updated.length, ids: updated.map((t) => t.id), date })
 })
 
 /** Przenosi zbiorczo zadania główne (zaległe albo dzisiejsze + zaległe) na jutro. */

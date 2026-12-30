@@ -3,6 +3,7 @@ import { daySchema, timeSchema } from './common'
 import { isValidDay } from '../date'
 import {
   MAX_TAGS_PER_TASK,
+  SCHEDULE_MANY_LIMIT,
   TAG_COLORS,
   TAG_NAME_MAX,
   TASK_NOTES_MAX,
@@ -98,6 +99,16 @@ export const moveToTomorrowSchema = z.object({
 })
 export type MoveScope = z.infer<typeof moveToTomorrowSchema>['scope']
 
+/** `date: null` = z powrotem na listę bez daty. */
+export const scheduleManySchema = z.object({
+  ids: z
+    .array(z.number().int().positive())
+    .min(1, 'Wybierz co najmniej jedno zadanie.')
+    .max(SCHEDULE_MANY_LIMIT, `Można wybrać najwyżej ${SCHEDULE_MANY_LIMIT} zadań.`),
+  date: day.nullable(),
+})
+export type ScheduleManyInput = z.infer<typeof scheduleManySchema>
+
 export const tagInputSchema = z.object({
   name: z.string().trim().min(1, 'Podaj nazwę tagu.').max(TAG_NAME_MAX, `Tag może mieć najwyżej ${TAG_NAME_MAX} znaków.`),
   color: z.enum(TAG_COLORS),
@@ -168,3 +179,17 @@ export const subtaskResponseSchema = z.object({ subtask: subtaskDtoSchema })
 export const tagsResponseSchema = z.object({ tags: z.array(tagDtoSchema) })
 export const tagResponseSchema = z.object({ tag: tagDtoSchema })
 export const moveResponseSchema = z.object({ moved: z.number().int(), date: daySchema })
+
+export const tasksBacklogResponseSchema = z.object({
+  items: z.array(taskDtoSchema),
+  tags: z.array(tagDtoSchema),
+  truncated: z.boolean(),
+})
+export type TasksBacklogResponse = z.infer<typeof tasksBacklogResponseSchema>
+
+/** `ids` — tylko faktycznie zmienione zadania (na nich działa „Cofnij”). */
+export const scheduleManyResponseSchema = z.object({
+  updated: z.number().int(),
+  ids: z.array(z.number().int()),
+  date: daySchema.nullable(),
+})

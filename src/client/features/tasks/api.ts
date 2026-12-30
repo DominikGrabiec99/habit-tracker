@@ -3,6 +3,8 @@ import type { ScheduleInput } from '@/shared/schemas/calendar'
 import {
   copyDayResponseSchema,
   moveResponseSchema,
+  scheduleManyResponseSchema,
+  tasksBacklogResponseSchema,
   subtaskResponseSchema,
   tagResponseSchema,
   tagsResponseSchema,
@@ -13,6 +15,7 @@ import {
   taskStatusResponseSchema,
   type CopyDayInput,
   type MoveScope,
+  type ScheduleManyInput,
   type TagInput,
   type TaskInputRaw,
 } from '@/shared/schemas/tasks'
@@ -26,6 +29,9 @@ export const tasksApi = {
     const suffix = query.size > 0 ? `?${query.toString()}` : ''
     return apiFetch(`/api/tasks/done${suffix}`, { schema: tasksDoneResponseSchema })
   },
+  backlog: () => apiFetch('/api/tasks/backlog', { schema: tasksBacklogResponseSchema }),
+  scheduleMany: (body: ScheduleManyInput) =>
+    apiFetch('/api/tasks/schedule-many', { method: 'POST', body, schema: scheduleManyResponseSchema }),
   detail: (id: number) => apiFetch(`/api/tasks/${id}`, { schema: taskDetailResponseSchema }),
   create: (body: TaskInputRaw) => apiFetch('/api/tasks', { method: 'POST', body, schema: taskResponseSchema }),
   update: (id: number, body: TaskInputRaw) => apiFetch(`/api/tasks/${id}`, { method: 'PUT', body, schema: taskResponseSchema }),

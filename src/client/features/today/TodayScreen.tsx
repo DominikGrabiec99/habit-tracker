@@ -182,7 +182,7 @@ export function TodayScreen() {
           else setFormOpen(true)
         }}
       />
-      <AddTaskFlow open={addTaskOpen} onOpenChange={setAddTaskOpen} initial={isToday ? undefined : { date, startTime: null }} />
+      <AddTaskFlow open={addTaskOpen} onOpenChange={setAddTaskOpen} initial={isToday ? undefined : { date, startTime: null }} backlogDate={date} />
       <CopyDaySheet open={copyOpen} onOpenChange={setCopyOpen} from={date} count={copyableTasks(data?.tasks.items ?? []).length} />
       <PlanSheet open={planOpen} onOpenChange={setPlanOpen} initialDate={planDate} />
       {data && !isFuture ? <DaySummarySheet open={summaryShown} onOpenChange={onSummaryOpenChange} today={data} /> : null}

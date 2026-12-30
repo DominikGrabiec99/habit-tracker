@@ -7,11 +7,14 @@ export function AddTaskFlow({
   open,
   onOpenChange,
   initial,
+  backlogDate,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Wstępnie ustawiony termin (data i opcjonalnie godzina), np. z kliknięcia w siatkę kalendarza. */
   initial?: { date: string; startTime: string | null } | undefined
+  /** Kontekst dnia (Dziś, widok dnia) — arkusz pokazuje wtedy zadania bez daty do wybrania. */
+  backlogDate?: string | undefined
 }) {
   const [full, setFull] = useState<TaskDraft | null>(null)
   return (
@@ -20,6 +23,7 @@ export function AddTaskFlow({
         open={open}
         onOpenChange={onOpenChange}
         initial={initial}
+        backlogDate={backlogDate}
         onMoreOptions={(draft) => {
           setFull(draft)
           onOpenChange(false)
