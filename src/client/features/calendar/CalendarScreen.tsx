@@ -126,7 +126,13 @@ export function CalendarScreen({ view, date, onChange }: CalendarScreenProps) {
       />
       {body}
       <Fab label="Dodaj zadanie" onClick={() => setAdd({ initial: { date: addDay, startTime: null } })} />
-      <AddTaskFlow open={add !== null} onOpenChange={(o) => !o && setAdd(null)} initial={add?.initial} />
+      <AddTaskFlow
+        open={add !== null}
+        onOpenChange={(o) => !o && setAdd(null)}
+        initial={add?.initial}
+        // Tylko widok dnia i bez wskazanej godziny (tapnięcie w siatkę = nowe zadanie na tę godzinę).
+        backlogDate={view === 'day' && add?.initial.startTime === null ? add.initial.date : undefined}
+      />
       {view === 'day' ? <PlanSheet open={planOpen} onOpenChange={setPlanOpen} initialDate={day < today ? today : day} /> : null}
       {view === 'day' ? <CopyDaySheet open={copyOpen} onOpenChange={setCopyOpen} from={day} count={copyableTasks(items).length} /> : null}
       <TaskSheet open={openId !== null} onOpenChange={(o) => !o && setOpenId(null)} taskId={openId ?? undefined} />

@@ -8,6 +8,11 @@ export const tasksOpenQueryOptions = queryOptions({
   refetchOnWindowFocus: true,
 })
 
+export const tasksBacklogQueryOptions = queryOptions({
+  queryKey: queryKeys.tasksBacklog,
+  queryFn: tasksApi.backlog,
+})
+
 export const tasksDoneQueryOptions = (tagId: number | null) =>
   infiniteQueryOptions({
     queryKey: queryKeys.tasksDone(tagId),

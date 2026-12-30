@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, lt, lte, gte, or, sql, type SQL } from 'drizzle-orm'
 import { daysToMask, maskToDays } from '@/shared/habits'
 import type { RecurrenceInput, SubtaskDto, TaskDetailDto, TaskDto, TaskInput } from '@/shared/schemas/tasks'
-import { DONE_PAGE_SIZE, OPEN_TASKS_LIMIT, OVERDUE_TODAY_LIMIT } from '@/shared/tasks'
+import { BACKLOG_LIMIT, DONE_PAGE_SIZE, OPEN_TASKS_LIMIT, OVERDUE_TODAY_LIMIT } from '@/shared/tasks'
 
 /** Ile wierszy czytamy przy kopiowaniu dnia (limit kopiowania + zapas na powtarzalne i duplikaty). */
 const COPY_DAY_READ_LIMIT = 500
@@ -448,4 +448,33 @@ export function copyDayStatements(d1: D1Database, args: { ids: number[]; to: str
     )
   }
   return statements
+}
+
+/** Otwarte zadania główne bez daty (indeks status+date): pilne, potem najnowsze; `BACKLOG_LIMIT + 1`, by wykryć obcięcie. */
+export function backlogQuery(db: Db) {
+  return taskListSelect(db)
+    .where(and(eq(tasks.status, 'todo'), isNull(tasks.date), MAIN_NO_INDEX))
+    .orderBy(sql`${tasks.priority} = 'high' DESC`, desc(tasks.createdAt), desc(tasks.id))
+    .limit(BACKLOG_LIMIT + 1)
+}
+
+/**
+ * Zbiorcze planowanie po PK. Tylko otwarte zadania główne bez powtarzania (seria wymaga daty).
+ * Z datą rusza wyłącznie zadania bez daty — nieaktualna lista nie przesunie już zaplanowanych.
+ * `date = null` czyści też godzinę i czas trwania. Unarne plusy: planer ma zostać przy PK.
+ */
+export function scheduleManyQuery(db: Db, ids: number[], date: string | null, now: string) {
+  return db
+    .update(tasks)
+    .set({ date, updatedAt: now, ...(date === null ? { startTime: null, durationMin: null } : {}) })
+    .where(
+      and(
+        inArray(tasks.id, ids),
+        sql`+${tasks.status} = 'todo'`,
+        MAIN_NO_INDEX,
+        isNull(tasks.recurrenceType),
+        date === null ? undefined : sql`+${tasks.date} IS NULL`,
+      ),
+    )
+    .returning({ id: tasks.id })
 }

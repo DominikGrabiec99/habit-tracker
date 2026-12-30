@@ -20,6 +20,7 @@ import type {
 } from '@/shared/schemas/tasks'
 import { tagsApi, tasksApi } from './api'
 import { formatTasks } from './format'
+import { applyScheduled, snapshotScheduled, type ScheduleManyVars } from './backlog'
 
 export type TaskStatus = TaskDto['status']
 export interface TaskDetailResponse {
@@ -207,6 +208,45 @@ export function useMoveManyToTomorrow() {
       toast.success(`Przeniesiono ${formatTasks(moved)} na jutro`)
     },
   })
+}
+
+/**
+ * Planowanie zadań z listy bez daty (i cofnięcie, `date: null`) z optimistic update listy, Dziś, Zadań i kalendarza.
+ * `onScheduled` dostaje faktycznie zmienione zadania — serwer pomija np. już zaplanowane gdzie indziej.
+ */
+export function useScheduleMany(onScheduled?: (result: ScheduleManyVars, undo: () => void) => void) {
+  const qc = useQueryClient()
+  const mutateRef = useRef<(vars: ScheduleManyVars) => void>(() => undefined)
+  const mutation = useMutation({
+    mutationKey: ['taskSchedule'],
+    scope: { id: 'task-schedule' },
+    mutationFn: ({ tasks, date }: ScheduleManyVars) => tasksApi.scheduleMany({ ids: tasks.map((t) => t.id), date }),
+    ...optimisticMutation<ScheduleManyVars, ReturnType<typeof snapshotScheduled>>({
+      queryClient: qc,
+      mutationKey: ['taskSchedule'],
+      cancel: [queryKeys.tasks, queryKeys.today, queryKeys.calendar],
+      snapshot: () => snapshotScheduled(qc),
+      apply: (vars) => applyScheduled(qc, vars),
+      rollback: (_vars, previous) => {
+        for (const [key, data] of previous) qc.setQueryData(key, data)
+      },
+      errorMessage: saveErrorMessage,
+      settled: ({ tasks }) => {
+        for (const t of tasks) void qc.invalidateQueries({ queryKey: queryKeys.taskDetail(t.id), refetchType: 'none' })
+      },
+      invalidate: () => invalidateTaskData(qc, { tags: false }),
+    }),
+    onSuccess: ({ ids }, { tasks, date }) => {
+      if (date === null) return
+      const changed = tasks.filter((t) => ids.includes(t.id))
+      onScheduled?.({ tasks: changed, date }, () => mutateRef.current({ tasks: changed, date: null }))
+    },
+  })
+  const { mutate } = mutation
+  useEffect(() => {
+    mutateRef.current = mutate
+  }, [mutate])
+  return mutation
 }
 
 export function useAddSubtask(taskId: number) {
